@@ -12,7 +12,8 @@
     "mock": "node contracts/mock.mjs",
     "web": "node web/serve.mjs",
     "test": "node contracts/check.mjs && node --test",
-    "test:aws": "node --env-file-if-exists=.env tests/integration/run-aws.mjs"
+    "test:aws": "node --env-file-if-exists=.env tests/integration/run-aws.mjs",
+    "test:live": "node tests/integration/check-live.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1193.0",

@@ -29,4 +29,31 @@ The reply shows the live revision. Its `x-request-id` header matches the request
 
 All routes start with `/v1/schools/{schoolId}`. To connect the website, deploy again with `--parameter-overrides WebOrigin=https://<site>`.
 
+## Demo runs
+
+```sh
+export AWS_REGION=ap-southeast-2 TABLE_NAME=<TableName> API_URL=<ApiUrl> SITE_URL=<address of the hosted page>
+node infra/reset.mjs                        # lists what it would delete
+node infra/reset.mjs --yes                  # deletes it for good and goes back to revision 0
+node infra/seed.mjs S18                     # first run: the notices in order
+npm run test:live -- before
+node infra/seed.mjs S20
+npm run test:live -- after
+```
+
+For the second run, reset again, load `S20 S18`, and check `late`. The final plan must be the same.
+
+`test:live` only reads. It checks the status, the request ID, which website may call the API, that reviewer routes refuse signed-out callers, and the plan and its sources against `contracts/responses`.
+
+## Match a request to AWS
+
+Every request logs one line with its ID, route, status and revision, and nothing a family sent. Use the request ID shown on the page:
+
+```sh
+GROUP=$(aws cloudformation describe-stack-resource --stack-name kal-school-hai --logical-resource-id Logs --query StackResourceDetail.PhysicalResourceId --output text)
+aws logs filter-log-events --log-group-name "$GROUP" --filter-pattern '"<request ID>"' --query 'events[].message' --output text
+```
+
+In Git Bash on Windows, run `export MSYS_NO_PATHCONV=1` first.
+
 To delete everything: `sam delete --stack-name kal-school-hai --region ap-southeast-2`.

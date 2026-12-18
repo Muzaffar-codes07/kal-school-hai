@@ -7,7 +7,7 @@ import {
   DynamoDBDocumentClient, GetCommand, PutCommand, TransactGetCommand, TransactWriteCommand, UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
 import { setTimeout as wait } from 'node:timers/promises';
-import { StoreError, checkCommand, checkRequest, receiptFor, requestOf } from './errors.mjs';
+import { StoreError, checkCommand, checkRequest, receiptFor, requestOf, reviewFor } from './errors.mjs';
 
 const ATTEMPTS = 4;
 const CANCELLED = 'TransactionCanceledException';
@@ -60,25 +60,26 @@ export function createDynamoStore({ client, table, run = '' }) {
   const readHead = (schoolId) => read(schoolKey(schoolId, 'HEAD'));
   const readDraft = (schoolId, noticeId) => read(schoolKey(schoolId, `NOTICE#${noticeId}`));
 
-  // Returns the saved receipt for a retry, or throws the reason this command can't go ahead.
-  const review = async (command) => {
+  // Returns the saved receipt for a retry, or the review to save with a new revision.
+  // Throws the reason if this command can't go ahead.
+  const inspect = async (command) => {
     const { schoolId, noticeId, draftVersion, expectedRevision, idempotencyKey } = command;
     const [saved, head, draft] = await readTogether(
       receiptKey(idempotencyKey), schoolKey(schoolId, 'HEAD'), schoolKey(schoolId, `NOTICE#${noticeId}`),
     );
     const earlier = receiptFor(saved, command);
-    if (earlier) return earlier;
+    if (earlier) return { earlier };
     if (!head) throw new StoreError('SCHOOL_NOT_FOUND');
     if (head.revision !== expectedRevision) {
       throw new StoreError('STALE_REVISION', { currentRevision: head.revision });
     }
     if (!draft) throw new StoreError('DRAFT_NOT_FOUND');
     if (draft.draftVersion !== draftVersion || draft.status !== 'NEEDS_REVIEW') throw new StoreError('STALE_DRAFT');
-    return null;
+    return { review: reviewFor(command, draft.notice) };
   };
 
   // All four writes succeed together or none do.
-  const write = async (command) => {
+  const write = async (command, review) => {
     const { schoolId, noticeId, draftVersion, expectedRevision, idempotencyKey, reviewer, clauses } = command;
     const revision = expectedRevision + 1;
     const snapshot = { schoolId, revision, clauses, evidence: command.evidence ?? {} };
@@ -93,7 +94,7 @@ export function createDynamoStore({ client, table, run = '' }) {
           ExpressionAttributeNames: { '#revision': 'revision' },
           ExpressionAttributeValues: { ':expected': expectedRevision },
         } },
-        { Put: { ...isNew, Item: { ...schoolKey(schoolId, revisionKey(revision)), ...snapshot, noticeId, reviewer } } },
+        { Put: { ...isNew, Item: { ...schoolKey(schoolId, revisionKey(revision)), ...snapshot, noticeId, reviewer, ...review } } },
         { Update: {
           TableName: table,
           Key: schoolKey(schoolId, `NOTICE#${noticeId}`),
@@ -147,12 +148,15 @@ export function createDynamoStore({ client, table, run = '' }) {
     async commitRevision(command) {
       checkCommand(command);
       try {
-        return await retryCancelled(async () => (await review(command)) ?? write(command));
+        return await retryCancelled(async () => {
+          const { earlier, review } = await inspect(command);
+          return earlier ?? write(command, review);
+        });
       } catch (error) {
         if (error.code !== 'STORE_UNAVAILABLE') throw error;
         // The publish may have been saved without us hearing back, so look before reporting a failure.
-        const receipt = await retryCancelled(() => review(command));
-        if (receipt) return receipt;
+        const { earlier } = await retryCancelled(() => inspect(command));
+        if (earlier) return earlier;
         throw error;
       }
     },

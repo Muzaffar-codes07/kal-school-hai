@@ -1,4 +1,5 @@
-// What Lambda runs. A's API plugs in here once src/api is ready.
+// What Lambda runs. It answers the status check and passes everything else to the API.
+import { answer as answerApi } from '../src/api/handler.mjs';
 import { StoreError } from '../src/store/errors.mjs';
 
 const HTTP_STATUS = { SCHOOL_NOT_FOUND: 404, STORE_UNAVAILABLE: 503 };
@@ -9,7 +10,7 @@ const answer = async (store, event) => {
     if (!head) throw new StoreError('SCHOOL_NOT_FOUND');
     return { status: 200, body: { schoolId: head.schoolId, revision: head.revision } };
   }
-  return { status: 501, body: { error: 'NOT_BUILT_YET' } };
+  return answerApi(store, event);
 };
 
 export const createHandler = (store, log = console.log) => async (event, context) => {

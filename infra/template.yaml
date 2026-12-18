@@ -2,6 +2,14 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: Kal School Hai? website, API, Lambda and table
 
+Parameters:
+  # Contains the AWS account number, so pass it when deploying and never commit it.
+  ReviewerArns:
+    Type: String
+    Default: ''
+    NoEcho: true
+    Description: Who may submit and publish notices, as a comma-separated list of AWS ARNs. Empty means nobody.
+
 Resources:
   Table:
     Type: AWS::DynamoDB::Table
@@ -47,6 +55,7 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref Table
+          KSH_REVIEWER_ARNS: !Ref ReviewerArns
       Policies:
         - Statement:
             - Effect: Allow

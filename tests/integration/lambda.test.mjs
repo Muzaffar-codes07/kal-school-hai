@@ -35,9 +35,9 @@ test('a store failure is the agreed 503', async () => {
   assert.deepEqual([reply.statusCode, reply.body], [503, agreed.body]);
 });
 
-test('routes that are not built yet say so', async () => {
+test('the plan route rejects a missing body before reading the store', async () => {
   const reply = await call(createMemoryStore(), 'POST /v1/schools/{schoolId}/plans/resolve');
-  assert.deepEqual([reply.statusCode, reply.body], [501, { error: 'NOT_BUILT_YET' }]);
+  assert.deepEqual([reply.statusCode, reply.body], [400, { error: 'BAD_JSON' }]);
 });
 
 test('seeding S18 then S20 gives revision 2 with both notices approved', async () => {
@@ -59,6 +59,28 @@ test('seeding twice changes nothing', async () => {
   await seed(store, ['S18']);
   await seed(store, ['S18']);
   assert.equal((await store.readHead('sanskriti')).revision, 1);
+});
+
+test('Lambda serves the published family, checks coverage and keeps reviewer routes private', async () => {
+  const store = createMemoryStore();
+  await seed(store, ['S18']);
+  const handle = createHandler(store, () => {});
+  const send = async (routeKey, body, params) => {
+    const reply = await handle({
+      routeKey, pathParameters: { schoolId: 'sanskriti', ...params }, body: JSON.stringify(body),
+    }, { awsRequestId: 'req-2' });
+    assert.equal(reply.headers['x-request-id'], 'req-2');
+    assert.equal(reply.headers['cache-control'], 'private, no-store');
+    return [reply.statusCode, JSON.parse(reply.body)];
+  };
+  const resolve = 'POST /v1/schools/{schoolId}/plans/resolve';
+  assert.deepEqual(await send(resolve, load('requests/family')), [200, load('responses/before')]);
+  assert.deepEqual(await send(resolve, load('requests/test-yes')), [422, { error: 'UNSUPPORTED_DAY' }]);
+  assert.deepEqual(await send('GET /v1/schools/{schoolId}/revisions/{revision}/evidence/{clauseId}',
+    undefined, { revision: '1', clauseId: 'S18-exam' }), [200, load('evidence')['S18-exam']]);
+  assert.deepEqual(await send('POST /v1/schools/{schoolId}/notices', load('notices/S20')),
+    [403, { error: 'REVIEWER_REQUIRED' }]);
+  assert.equal(await store.readDraft('sanskriti', 'S20'), null);
 });
 
 // One request, returning the reply and every line it logged.
@@ -103,4 +125,38 @@ test('what a family sends is never logged', async () => {
     body: JSON.stringify(load('requests/family')),
   });
   assert.deepEqual(Object.keys(lines[0]).sort(), ['error', 'requestId', 'route', 'status']);
+});
+
+test('a listed reviewer can submit, inspect and publish, and a retry changes nothing', async (t) => {
+  const reviewer = 'arn:aws:sts::000000000000:assumed-role/Reviewer/session';
+  process.env.KSH_REVIEWER_ARNS = reviewer;
+  t.after(() => { delete process.env.KSH_REVIEWER_ARNS; });
+  const store = createMemoryStore();
+  await store.seedSchool('sanskriti');
+  const lines = [];
+  const handle = createHandler(store, (line) => lines.push(JSON.parse(line)));
+  const send = async (route, body, userArn = reviewer) => {
+    const reply = await handle({
+      routeKey: route.replace(' ', ' /v1/schools/{schoolId}'),
+      pathParameters: { schoolId: 'sanskriti', noticeId: 'S18' },
+      headers: { 'idempotency-key': 'demo-s18' },
+      requestContext: { authorizer: { iam: { userArn } } },
+      body: body && JSON.stringify(body),
+    }, { awsRequestId: 'req-3' });
+    return [reply.statusCode, JSON.parse(reply.body)];
+  };
+  const PUBLISH = 'POST /notices/{noticeId}/publish';
+  const command = { draftVersion: 1, expectedRevision: 0 };
+
+  assert.deepEqual(await send('POST /notices', load('notices/S18'), reviewer + '-other'), [403, { error: 'REVIEWER_REQUIRED' }]);
+  assert.deepEqual(await send('POST /notices', load('notices/S18')), [201, { noticeId: 'S18', draftVersion: 1 }]);
+  const [status, held] = await send('GET /notices/{noticeId}');
+  assert.deepEqual([status, held.notice, held.status], [200, load('notices/S18'), 'NEEDS_REVIEW']);
+  const receipt = [200, { schoolId: 'sanskriti', noticeId: 'S18', revision: 1 }];
+  assert.deepEqual(await send(PUBLISH, command), receipt);
+  assert.deepEqual(await send(PUBLISH, command), receipt);
+  assert.equal((await store.readHead('sanskriti')).revision, 1);
+  assert.equal((await store.readRevision('sanskriti', 1)).reviewer, reviewer);
+  assert.deepEqual(lines.map((line) => line.status), [403, 201, 200, 200, 200]);
+  assert(!JSON.stringify(lines).includes('arn:'), 'who the reviewer is stays out of the log');
 });

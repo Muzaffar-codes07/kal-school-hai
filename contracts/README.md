@@ -1,4 +1,5 @@
 # Kal School Hai? | Weekend handoff kit
+> The real handler implements the [v1 contract](v1.md). The mock below is for fixture checks only.
 
 Open [the work board](../docs/TEAM.md) to claim tasks. This folder contains sample JSON, local UI responses and an offline contract check. Keep it in a separate development folder. Nothing here deploys a service, verifies a source automatically, or writes to AWS.
 

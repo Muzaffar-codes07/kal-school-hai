@@ -24,8 +24,17 @@ The reply shows the live revision. Its `x-request-id` header matches the request
 | Route | Who can call it | Ready |
 |---|---|---|
 | `GET /status` | Anyone | Yes |
-| `POST /plans/resolve`, `GET /revisions/{revision}/evidence/{clauseId}` | Anyone | Waiting for `src/api` |
-| `POST /notices`, `GET /notices/{noticeId}`, `POST /notices/{noticeId}/publish` | Reviewer, with AWS sign-in | Waiting for `src/api` |
+| `POST /plans/resolve`, `GET /revisions/{revision}/evidence/{clauseId}` | Anyone | Yes |
+| `POST /notices`, `GET /notices/{noticeId}`, `POST /notices/{noticeId}/publish` | A listed reviewer, with AWS sign-in | Yes |
+
+Nobody can use the reviewer routes until you list them. Each reviewer runs `aws sts get-caller-identity --query Arn --output text`, and you add the result to the deploy:
+
+```sh
+sam deploy --stack-name kal-school-hai --region ap-southeast-2 --capabilities CAPABILITY_IAM --resolve-s3 \
+  --parameter-overrides ReviewerArns=<ARN>,<ARN>
+```
+
+An ARN contains the account number, so never commit it.
 
 All routes start with `/v1/schools/{schoolId}`. Browsers may call the API from the hosted page, and from `npm run web` on your own computer.
 

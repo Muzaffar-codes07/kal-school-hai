@@ -7,9 +7,14 @@ function decide({ lessons, exam, restriction }, child, day) {
   const conflict = ['CHECK_SCHOOL', 'CONFLICTING_INSTRUCTIONS'];
   if (restriction.state === 'CONFLICT' || restriction.value === 'CAMPUS_CLOSED') return conflict;
   if (physicalTest && exam.applies === 'YES') return ['GO_FOR_TEST', 'TEST_REQUIRES_CAMPUS'];
-  if (hasLessons && lessons.value === 'IN_PERSON') return ['GO_FOR_CLASS', 'ON_SITE_LESSONS'];
+  // S20 establishes a new date only. Only lessons can establish a campus trip here.
+  const movedToday = exam.value === 'MOVED' && exam.newDate === day && exam.applies !== 'NO';
+  if (hasLessons && lessons.value === 'IN_PERSON') {
+    return ['GO_FOR_CLASS', movedToday && exam.applies === 'YES' ? 'ON_SITE_LESSONS_AND_MOVED_TEST' : 'ON_SITE_LESSONS'];
+  }
   if (testConflict || (lessons.state === 'CONFLICT' && child.lessonScheduled !== 'NO')) return conflict;
-  if (physicalTest) return ['CHECK_TIMETABLE', 'TEST_MEMBERSHIP_UNKNOWN'];
+  if (movedToday && exam.applies === 'YES') return ['CHECK_TIMETABLE', 'MOVED_TEST_TODAY'];
+  if (physicalTest || movedToday) return ['CHECK_TIMETABLE', 'TEST_MEMBERSHIP_UNKNOWN'];
   if (child.lessonScheduled === 'UNKNOWN') return ['CHECK_TIMETABLE', 'LESSON_MEMBERSHIP_UNKNOWN'];
   if (hasLessons && lessons.value === 'HYBRID') return ['HYBRID', 'ONLINE_WHERE_AVAILABLE'];
   return ['CHECK_SCHOOL', 'NO_CONFIRMED_PLAN'];

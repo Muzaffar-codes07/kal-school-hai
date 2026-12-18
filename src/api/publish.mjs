@@ -4,8 +4,10 @@ import { requireThat } from './errors.mjs';
 
 // The command identifies a versioned draft. Hash validated fields in a fixed
 // order, independent of the request's JSON ordering and the mutable head.
-export function publicationRequest(schoolId, noticeId, { draftVersion, expectedRevision }, idempotencyKey) {
-  const identity = { schoolId, noticeId, draftVersion, expectedRevision };
+export function publicationRequest(schoolId, noticeId, { draftVersion, expectedRevision, reviewedClauses }, idempotencyKey) {
+  // The store checks exact membership against the versioned draft. Keep
+  // duplicates for that check, but ignore order when recognizing retries.
+  const identity = { schoolId, noticeId, draftVersion, expectedRevision, reviewedClauses: reviewedClauses.toSorted() };
   const digest = createHash('sha256').update(JSON.stringify(identity)).digest('hex');
   return { ...identity, idempotencyKey, digest };
 }

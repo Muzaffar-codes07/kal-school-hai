@@ -71,8 +71,8 @@ function configFor({
 
 // Hook for the infrastructure wrapper in #36. It owns formatting and logging.
 export async function answer(store, event) {
-  const [status, body] = await route(store, event, configFor()).catch(errorResponse);
-  return { status, body };
+  const [status, body, cause] = await route(store, event, configFor()).catch(errorResponse);
+  return { status, body, ...(cause && { cause }) };
 }
 
 // Standalone Gateway v2 entry point for the replay and handler tests.
@@ -80,14 +80,15 @@ export function createHandler(store, options = {}) {
   const config = configFor(options);
   const audit = options.audit ?? (entry => console.info(JSON.stringify(entry)));
   return async (event, context) => {
-    const [statusCode, body] = await route(store, event, config).catch(errorResponse);
+    const [statusCode, body, cause] = await route(store, event, config).catch(errorResponse);
     const headers = { 'content-type': 'application/json', 'cache-control': 'private, no-store' };
-    const requestId = context?.awsRequestId;
-    if (matches(requestId, /^[a-zA-Z0-9_.:-]{1,128}$/)) {
-      headers['x-request-id'] = requestId;
-      if (statusCode === 200 && event.routeKey === 'POST ' + root + '/plans/resolve') {
-        audit({ requestId, schoolId: body.schoolId, revision: body.revision });
-      }
+    const id = context?.awsRequestId;
+    const requestId = matches(id, /^[a-zA-Z0-9_.:-]{1,128}$/) ? id : undefined;
+    if (requestId) headers['x-request-id'] = requestId;
+    if (statusCode >= 500) {
+      audit({ requestId, status: statusCode, error: body.error, cause });
+    } else if (requestId && statusCode === 200 && event.routeKey === 'POST ' + root + '/plans/resolve') {
+      audit({ requestId, schoolId: body.schoolId, revision: body.revision });
     }
     return { statusCode, headers, body: JSON.stringify(body) };
   };

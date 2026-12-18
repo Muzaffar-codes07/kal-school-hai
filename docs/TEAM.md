@@ -1,6 +1,8 @@
 # Kal School Hai? | Four-person work board
 
-18–20 December 2026 · All times IST. Use these times as internal targets. Tick a handoff when the receiving teammate can use it.
+18–20 December 2026 · All times IST. Use these times as internal targets.
+
+This is the plan. Track progress in the [issues](https://github.com/Muzaffar-codes07/kal-school-hai/issues) and on the project board instead of ticking boxes here.
 
 A is Vedanshu, B is Shivam, C is Tuhin and D is Muzaffar. If the team designated another submitter, replace A on the final submission task and keep exactly one submitter.
 

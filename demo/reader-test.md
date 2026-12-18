@@ -7,7 +7,7 @@ Use three fresh readers who have not seen the demo or been told the answers. Rec
 ## Set up
 
 1. Open the updated S20 family plan on a phone: Kabir, Class VIII, and Mira, Class IV, for Wednesday 21 January 2026. Keep the historical replay and fictional-family label visible. Verify that the plan and the original notice link load before inviting a reader.
-2. Record the build commit, phone/browser, data mode (real service or local mock), and displayed revision below. A mock session measures the interface only; it is not an AWS acceptance check. If a phone cannot reach the mock bound to the development computer's loopback address, use a team-approved accessible host first.
+2. Record the build commit, phone/browser, data mode (real service or local mock), and displayed revision below. A mock session measures the interface only; it is not an AWS acceptance check. If a phone cannot reach the mock bound to the development computer's loopback address, use a team-approved accessible host first. For a mock session, `web/preview-lan.mjs` serves the page and the mock on the computer's network address; its first lines say how to start it and how to open and close the firewall port.
 3. Start every reader at the top of the same plan, with Why? closed. Do not demonstrate the page or explain “hybrid.” Read the introduction exactly: “These are fictional children in a replay for 21 January 2026. Please use this page to answer three questions. We are testing the page, not you.”
 4. Ask the questions in order. For Q1 and Q2, ask only the first prompt and record the reader's answer before reading the follow-up. Time each prompt separately: start after reading it and stop at the reader's final answer or completed source lookup. Log the first-answer and follow-up durations in seconds and sum them for the total; exclude time spent reading prompts. Preserve the first answer even if the reader changes it after the follow-up. Do not coach or correct answers until all three questions are finished. If help is requested or given, record it explicitly; a refusal or unfinished task is also a result.
 
@@ -15,8 +15,8 @@ Use three fresh readers who have not seen the demo or been told the answers. Rec
 
 | # | First prompt | Follow-up, only after recording the first answer | What the facilitator checks after the test |
 |---|---|---|---|
-| 1 | “What should each child do on Wednesday 21 January?” | “Does Mira have to go in?” | First answer: Kabir goes in for lessons; Mira has hybrid lessons, and the notice does not say who attends on which day. Follow-up: the school requests parents of junior classes to send their children; this is a request, not a rule. Do not count “Mira must stay home” or a definite online day as supported by this notice. |
-| 2 | “When is Kabir's unit test?” | “Was it planned for another day before?” | First answer: the page gives Thursday 22 January 2026 for Middle and Senior unit tests, with a reminder to check that this includes Kabir's class. Follow-up: the displayed original date is Wednesday 21 January. Distinguish Wednesday's lessons from Thursday's test date, and record whether the class-scope caveat was noticed. |
+| 1 | “What should each child do on Wednesday 21 January?” | “Does Mira have to go in?” | First answer: Kabir goes in for lessons; Mira has hybrid lessons, and the notice does not say who attends on which day. Follow-up: the school requests parents of junior classes to send their children; this is a request, not a rule. Its small note says the notice does not list the classes, so check that Mira's class is included. Do not count “Mira must stay home” or a definite online day as supported by this notice. |
+| 2 | “When is Kabir's unit test?” | “Was it planned for another day before?” | First answer: Thursday 22 January 2026, shown first in the test line. The small note says the notice names Middle and Senior classes and asks the parent to check that Kabir's class is included. Follow-up: the struck original-date note says Wednesday 21 January. Distinguish Wednesday's lessons from Thursday's test date, and record whether the class caution was noticed. |
 | 3 | “Find the original notice that supports the new test date. Show me where it says so.” | None | Reader finds Why? beside Kabir's test, opens the original S20 notice dated 20 January, and locates page 1, point 3. Merely reading the app's summary does not complete the source lookup. |
 
 After timing, ask once: “Which words or parts of the page made you stop or hesitate?” Record the answer without suggesting a replacement phrase. Explain any wrong answers only after this debrief.
@@ -64,7 +64,7 @@ Leave entries “Not run” until observed. Do not fill in expected answers as i
 
 ## Review with Shivam
 
-| Reader | Both children's lesson actions and hybrid uncertainty understood unaided? | Mira's request understood as optional? | New and old test dates correct, with class-scope caveat noticed? | Original supporting paragraph found unaided? |
+| Reader | Both children's lesson actions and hybrid uncertainty understood unaided? | Mira's request understood as optional? | New and old test dates correct; class caution noticed? | Original supporting paragraph found unaided? |
 |---|---|---|---|---|
 | Reader 1 | Not run | Not run | Not run | Not run |
 | Reader 2 | Not run | Not run | Not run | Not run |

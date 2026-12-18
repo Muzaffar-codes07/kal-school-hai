@@ -22,7 +22,8 @@ export const actions = {
 
 export const reasons = {
   ON_SITE_LESSONS: 'Lessons for this class are back on campus.',
-  ONLINE_WHERE_AVAILABLE: 'Lessons are online where available.',
+  // The notices only say "hybrid mode"; they never say "online where available" (B, #5).
+  ONLINE_WHERE_AVAILABLE: 'Lessons are in hybrid mode.',
   TEST_REQUIRES_CAMPUS: 'The test has to be taken in person.',
   TEST_MEMBERSHIP_UNKNOWN: 'The notice does not say whether {name} sits this test.',
   fallback: 'Read the details below.',
@@ -38,9 +39,9 @@ export const labels = {
 };
 
 export const values = {
-  lessons: { IN_PERSON: 'On campus', HYBRID: 'Hybrid: online where available' },
-  transport: { REGULAR: 'Buses run as usual' },
-  request: { PREFER_CAMPUS: 'The school would like younger pupils on campus. This is a request, not a rule.' },
+  lessons: { IN_PERSON: 'On campus', HYBRID: 'Hybrid mode. The notice doesn’t say who attends on which day.' },
+  transport: { REGULAR: 'Buses run at regular timings' },
+  request: { PREFER_CAMPUS: 'The school requests parents of junior classes to send their children. This is a request, not a rule.' },
   onlineAttendance: { CAMERA_EACH_LESSON: 'Keep the camera on in every lesson.' },
   restriction: {},
 };
@@ -48,8 +49,9 @@ export const values = {
 export const examKinds = { UNIT: 'Unit test', fallback: 'Test' };
 
 export const exam = {
-  moved: '{kind} moved to {to}',
-  pending: '{kind} postponed. New date not announced yet',
+  // S20 point 3 says "Middle and Senior classes" and never names a class (B, #5).
+  moved: '{kind} for Middle and Senior classes moved to {to}. Check that this includes {name}’s class.',
+  pending: '{kind} will be held right after in-person classes resume. No date given yet.',
   was: 'Was {date}',
   inPerson: '{kind} on {date}, in person',
   inPersonMaybe: 'Tests on {date} are in person. Check if {name} has one',
@@ -71,7 +73,6 @@ export const header = {
   checking: 'Checking the latest notices…',
   basis: 'Based on notices up to {asOf} · plan revision {revision}',
   checked: 'Checked at {time}',
-  requestId: 'Request ID {id}',
 };
 
 export const errors = {
@@ -118,6 +119,7 @@ export const ui = {
   reload: 'Reload',
   official: 'School website',
   service: 'Plan service: {host}',
+  requestId: 'Request ID {id}',
   refreshFailed: 'Could not check for updates. Showing the plan checked at {time}.',
   olderPlan: 'The plan service sent an older plan (revision {older}). Still showing revision {shown}. If the plan was reset, reload the page.',
 };

@@ -106,11 +106,11 @@ function renderPending() {
 
 function renderPlan(plan, fresh) {
   const header = describeHeader(plan);
+  renderService();
   dayEl.textContent = header.day;
   meta.replaceChildren(
     h('span', {}, header.basis),
     h('span', { class: 'checked' }, fill(copy.header.checked, { time: clock(checkedAt) })),
-    shownRequestId && h('span', { class: 'request-id' }, fill(copy.header.requestId, { id: shownRequestId })),
   );
   main.replaceChildren(...pupils.map((pupil, i) => {
     const child = plan.children.find(c => c.ref === pupil.ref);
@@ -133,7 +133,8 @@ function renderChild(view, revision, index, fresh) {
   },
   h('dt', {}, fact.label),
   h('dd', {},
-    h('span', { class: 'value' }, fact.text),
+    // Changed text sits in an inline <mark> so the highlighter follows each wrapped line.
+    h('span', { class: 'value' }, fact.changed ? h('mark', {}, fact.text) : fact.text),
     fact.note && h('span', { class: `note${fact.strike ? ' strike' : ''}` }, fact.note),
     fact.evidence.length > 0 && h('button', {
       type: 'button',
@@ -155,6 +156,14 @@ function renderError(error) {
       h('a', { class: 'btn ghost', href: school.site, target: '_blank', rel: 'noopener noreferrer' }, copy.ui.official),
     ),
   ));
+}
+
+// Footer line: which API answered and, for the demo's AWS shot, the request ID of the plan on screen.
+function renderService() {
+  $('service').replaceChildren(
+    API_BASE ? fill(copy.ui.service, { host: new URL(API_BASE).host }) : '',
+    shownRequestId ? h('span', { class: 'request-id' }, fill(copy.ui.requestId, { id: shownRequestId })) : '',
+  );
 }
 
 // A note above the plan on screen. `reload` swaps Try again for a full page reload.
@@ -211,5 +220,5 @@ $('why-close').addEventListener('click', () => sheet.close());
 sheet.addEventListener('click', event => { if (event.target === sheet) sheet.close(); });
 refresh.addEventListener('click', load);
 dayEl.textContent = formatDate(request.day);
-$('service').textContent = API_BASE ? fill(copy.ui.service, { host: new URL(API_BASE).host }) : '';
+renderService();
 load();

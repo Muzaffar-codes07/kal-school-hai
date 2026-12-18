@@ -55,6 +55,7 @@ test('after S20: Kabir goes in, the test moved to 22 January, no pickup time is 
   assert.equal(kabir.stamp, copy.actions.GO_FOR_CLASS.stamp);
   const exam = factOf(kabir, 'exam');
   assert.match(exam.text, /22 Jan/);
+  assert.match(exam.text, /Check that this includes Kabir’s class/); // S20 names no class (B, #5)
   assert.match(exam.note, /21 Jan/);
   assert(exam.changed && exam.strike);
   assert.deepEqual(exam.evidence, ['S20-exam']);
@@ -75,7 +76,7 @@ test('after S20: Mira stays hybrid and the school request never reads as a rule'
 test('before S20: the test is postponed without a date and the bus is unknown', () => {
   const kabir = viewOf(before, 'K', 'before.json');
   assert.equal(kabir.stamp, copy.actions.HYBRID.stamp);
-  assert.match(factOf(kabir, 'exam').text, /not announced/);
+  assert.match(factOf(kabir, 'exam').text, /No date given yet/); // S18 gives no date (B, #5)
   const bus = factOf(kabir, 'transport');
   assert(bus.unknown);
   assert.equal(bus.text, copy.unknown);

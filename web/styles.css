@@ -232,7 +232,13 @@ h1 .hi {
 
 .is-unknown .value { font-weight: 400; font-style: italic; color: var(--ink-soft); }
 .is-muted .value { font-weight: 400; color: var(--ink-soft); }
-.is-changed .value { justify-self: start; padding: 0 0.15rem; background: linear-gradient(transparent 55%, var(--tape) 55%); }
+.is-changed .value mark {
+  padding: 0 0.15rem;
+  color: inherit;
+  background: linear-gradient(transparent 55%, var(--tape) 55%);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
 
 .why {
   grid-column: 2;
@@ -395,4 +401,4 @@ h1 .hi {
 .is-conflict .note { color: var(--ink); }
 
 /* The API request ID, for matching the screen to the AWS log in the demo. */
-.request-id { font-family: ui-monospace, 'Cascadia Mono', Menlo, monospace; font-size: 0.75rem; }
+.request-id { display: block; margin-top: 0.2rem; word-break: break-all; }

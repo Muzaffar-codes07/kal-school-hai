@@ -1,0 +1,65 @@
+import { plan } from '../domain/plan.mjs';
+import { errorResponse, requireThat } from './errors.mjs';
+import { matches, validateFamily } from './validation.mjs';
+
+const root = '/v1/schools/{schoolId}';
+function parseBody(event) {
+  requireThat(typeof event.body === 'string', 'BAD_JSON');
+  const bytes = Buffer.from(event.body, event.isBase64Encoded ? 'base64' : 'utf8');
+  requireThat(bytes.length <= 32768, 'TOO_LARGE');
+  try {
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  } catch {
+    throw Object.assign(new Error('BAD_JSON'), { code: 'BAD_JSON' });
+  }
+}
+
+export async function readHead(store, schoolId) {
+  const head = await store.readHead(schoolId);
+  requireThat(head, 'SCHOOL_NOT_FOUND');
+  requireThat(head.schoolId === schoolId, 'STORE_UNAVAILABLE');
+  return head;
+}
+
+async function evidence(store, { schoolId, revision, clauseId }) {
+  requireThat(matches(revision, /^[1-9]\d*$/) && Number.isSafeInteger(Number(revision))
+    && matches(clauseId, /^[A-Za-z0-9_-]{1,64}$/), 'EVIDENCE_NOT_FOUND');
+  const record = await store.readRevision(schoolId, Number(revision));
+  const citation = record?.evidence?.[clauseId];
+  requireThat(record?.schoolId === schoolId && record.revision === Number(revision)
+    && citation?.clauseId === clauseId && record.clauses.some(c =>
+      c.id === clauseId && c.approved === true && c.schoolId === schoolId), 'EVIDENCE_NOT_FOUND');
+  const { document, url, issued, page, anchor, summary } = citation;
+  return { clauseId, document, url, issued, page, anchor, summary };
+}
+
+async function route(store, event) {
+  const params = event.pathParameters ?? {};
+  const { schoolId } = params;
+  requireThat(schoolId === 'sanskriti', 'SCHOOL_NOT_FOUND');
+  switch (event.routeKey) {
+    case 'GET ' + root + '/status': {
+      const { revision } = await readHead(store, schoolId);
+      return [200, { schoolId, revision }];
+    }
+    case 'POST ' + root + '/plans/resolve': {
+      const body = parseBody(event);
+      validateFamily(body);
+      return [200, plan(await readHead(store, schoolId), { ...body, schoolId })];
+    }
+    case 'GET ' + root + '/revisions/{revision}/evidence/{clauseId}':
+      return [200, await evidence(store, params)];
+    default:
+      return [404, { error: 'NOT_FOUND' }];
+  }
+}
+
+// API Gateway HTTP API payload v2. Never echo request bodies or storage errors.
+export function createHandler(store) {
+  return async (event, context) => {
+    const [statusCode, body] = await route(store, event).catch(errorResponse);
+    const headers = { 'content-type': 'application/json', 'cache-control': 'private, no-store' };
+    if (context?.awsRequestId) headers['x-request-id'] = context.awsRequestId;
+    return { statusCode, headers, body: JSON.stringify(body) };
+  };
+}

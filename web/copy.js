@@ -11,6 +11,12 @@ export const actions = {
     tone: 'check',
     next: 'Check the class timetable to see if {name} sits this test.',
   },
+  // Code name from the backend design; to be confirmed with Vedanshu (A).
+  CHECK_SCHOOL: {
+    stamp: 'Check with school',
+    tone: 'check',
+    next: 'The notices disagree about {name}. Check with the school before deciding.',
+  },
   fallback: { stamp: 'See details', tone: 'check' },
 };
 
@@ -53,6 +59,9 @@ export const exam = {
 };
 
 export const unknown = 'Not stated in the notices';
+// A fact in state CONFLICT: the notices said something, but they disagree.
+export const conflict = 'The notices disagree. Check with the school.';
+export const conflictNote = 'Tap Why? to open each notice.';
 export const unlisted = 'The notice says: {value}'; // safety net for a code with no wording yet
 export const noPickupTime = 'No exact pickup time in the notice';
 export const pickupAt = 'Pickup at {time}';
@@ -62,6 +71,7 @@ export const header = {
   checking: 'Checking the latest notices…',
   basis: 'Based on notices up to {asOf} · plan revision {revision}',
   checked: 'Checked at {time}',
+  requestId: 'Request ID {id}',
 };
 
 export const errors = {
@@ -105,7 +115,9 @@ export const evidence = {
 export const ui = {
   why: 'Why?',
   retry: 'Try again',
+  reload: 'Reload',
   official: 'School website',
   service: 'Plan service: {host}',
   refreshFailed: 'Could not check for updates. Showing the plan checked at {time}.',
+  olderPlan: 'The plan service sent an older plan (revision {older}). Still showing revision {shown}. If the plan was reset, reload the page.',
 };

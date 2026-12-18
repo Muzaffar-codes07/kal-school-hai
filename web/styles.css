@@ -389,3 +389,10 @@ h1 .hi {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Notices that disagree: said in the test colour so it is never read as "nothing said". */
+.is-conflict .value { color: var(--test); }
+.is-conflict .note { color: var(--ink); }
+
+/* The API request ID, for matching the screen to the AWS log in the demo. */
+.request-id { font-family: ui-monospace, 'Cascadia Mono', Menlo, monospace; font-size: 0.75rem; }

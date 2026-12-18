@@ -19,6 +19,7 @@ const sheet = $('why');
 let latest = 0; // sequence number of the newest plan request
 let shown = null; // the plan on screen
 let checkedAt = null;
+let shownRequestId = null; // x-request-id of the reply on screen, when the API exposes it
 const sources = new Map(); // `${revision}/${clauseId}` -> Promise<evidence record>
 
 function h(tag, attrs = {}, ...children) {
@@ -33,7 +34,11 @@ function h(tag, attrs = {}, ...children) {
   return el;
 }
 
-async function getJson(path, init = {}) {
+// The API's request ID ties what the parent sees to the Lambda log. A browser can read it
+// only if the API lists x-request-id in Access-Control-Expose-Headers.
+const REQUEST_ID = /^[\w.:-]{1,128}$/;
+
+async function fetchJson(path, init = {}) {
   if (!API_BASE) throw new ApiError('NOT_CONFIGURED');
   let res;
   try {
@@ -43,8 +48,11 @@ async function getJson(path, init = {}) {
   }
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, body);
-  return body;
+  const id = res.headers.get('x-request-id');
+  return { body, requestId: id && REQUEST_ID.test(id) ? id : null };
 }
+
+const getJson = async (path, init) => (await fetchJson(path, init)).body;
 
 const clock = date => date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 
@@ -59,21 +67,26 @@ async function load() {
   setBusy(true);
   if (!shown) renderPending();
   try {
-    const body = await getJson('/plans/resolve', {
+    const { body, requestId } = await fetchJson('/plans/resolve', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(request),
     });
     const plan = validatePlan(body, request, school.id);
     if (seq !== latest) return; // a newer request is in flight
-    if (shown && plan.revision < shown.revision) return; // an older plan arrived late; keep the newer one
+    if (shown && plan.revision < shown.revision) {
+      // Keep the newer plan, but say so: this happens when the service is reset between demo takes.
+      renderBanner(fill(copy.ui.olderPlan, { older: plan.revision, shown: shown.revision }), { reload: true });
+      return;
+    }
     const fresh = !shown || plan.revision !== shown.revision;
     shown = plan;
+    shownRequestId = requestId;
     checkedAt = new Date();
     renderPlan(plan, fresh);
   } catch (error) {
     if (seq !== latest) return;
-    if (shown) renderBanner();
+    if (shown) renderBanner(fill(copy.ui.refreshFailed, { time: clock(checkedAt) }));
     else renderError(error);
   } finally {
     if (seq === latest) setBusy(false);
@@ -97,6 +110,7 @@ function renderPlan(plan, fresh) {
   meta.replaceChildren(
     h('span', {}, header.basis),
     h('span', { class: 'checked' }, fill(copy.header.checked, { time: clock(checkedAt) })),
+    shownRequestId && h('span', { class: 'request-id' }, fill(copy.header.requestId, { id: shownRequestId })),
   );
   main.replaceChildren(...pupils.map((pupil, i) => {
     const child = plan.children.find(c => c.ref === pupil.ref);
@@ -115,7 +129,7 @@ function renderChild(view, revision, index, fresh) {
   h('p', { class: 'reason' }, view.reason),
   view.next && h('p', { class: 'next' }, view.next),
   h('dl', { class: 'facts' }, view.facts.map(fact => h('div', {
-    class: ['fact', fact.unknown && 'is-unknown', fact.muted && 'is-muted', fact.changed && 'is-changed'].filter(Boolean).join(' '),
+    class: ['fact', fact.unknown && 'is-unknown', fact.muted && 'is-muted', fact.changed && 'is-changed', fact.conflict && 'is-conflict'].filter(Boolean).join(' '),
   },
   h('dt', {}, fact.label),
   h('dd', {},
@@ -143,11 +157,14 @@ function renderError(error) {
   ));
 }
 
-function renderBanner() {
+// A note above the plan on screen. `reload` swaps Try again for a full page reload.
+function renderBanner(text, { reload = false } = {}) {
   main.querySelector('.banner')?.remove();
   main.prepend(h('div', { class: 'banner', role: 'status' },
-    h('p', {}, fill(copy.ui.refreshFailed, { time: clock(checkedAt) })),
-    h('button', { type: 'button', class: 'btn small', onclick: load }, copy.ui.retry),
+    h('p', {}, text),
+    reload
+      ? h('button', { type: 'button', class: 'btn small', onclick: () => location.reload() }, copy.ui.reload)
+      : h('button', { type: 'button', class: 'btn small', onclick: load }, copy.ui.retry),
   ));
 }
 

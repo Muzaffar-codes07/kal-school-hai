@@ -124,3 +124,27 @@ test('dates read as school calendar dates', () => {
   assert.equal(formatDate('2026-01-22', 'short'), 'Thu, 22 Jan');
   assert.equal(describeHeader(after).basis, 'Based on notices up to Tue, 20 Jan · plan revision 2');
 });
+
+test('notices that disagree are never shown as "nothing said"', () => {
+  const child = structuredClone(after.children[0]);
+  child.action = 'CHECK_SCHOOL';
+  child.exam = { ...child.exam, state: 'CONFLICT', value: null, newDate: null, evidence: ['S18-exam', 'S20-exam'] };
+  child.transport = { state: 'CONFLICT', value: null, evidence: ['S20-transport', 'S18-lessons'] };
+  child.request = { state: 'CONFLICT', value: null, evidence: ['S20-request'] };
+  const view = describeChild(child, pupils[0]);
+  assert.equal(view.stamp, copy.actions.CHECK_SCHOOL.stamp);
+  assert.match(view.next, /disagree/);
+  for (const key of ['exam', 'transport', 'request']) {
+    const fact = factOf(view, key);
+    assert(fact, `${key} is shown`);
+    assert.equal(fact.text, copy.conflict, key);
+    assert(fact.conflict && !fact.unknown, key);
+    assert(fact.evidence.length > 0, `${key} keeps Why? so each notice can be opened`);
+    assert.notEqual(fact.text, copy.unknown);
+    assert.doesNotMatch(fact.text, /No update|Not stated/);
+  }
+  // The parent's own "no test" still wins: a disagreement about a test the child doesn't sit is not theirs.
+  const mira = structuredClone(after.children[1]);
+  mira.exam = { ...mira.exam, state: 'CONFLICT', evidence: ['S20-exam'] };
+  assert(factOf(describeChild(mira, pupils[1]), 'exam').muted);
+});

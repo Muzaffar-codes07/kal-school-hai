@@ -32,14 +32,17 @@ npm run mock -- after   # local API at http://127.0.0.1:4174
 
 ## How we work
 
-1. Start a short branch named after your role, such as `c/family-screen`.
-2. Run `npm test`, then open a small pull request.
-3. Ask the reviewer named for your role in [docs/TEAM.md](docs/TEAM.md).
-4. If `main` breaks, fix it or undo the change before starting anything new.
+1. Pick your task from the [issues](https://github.com/Muzaffar-codes07/kal-school-hai/issues) and move it on the project board.
+2. Start a short branch named after your role, such as `c/family-screen`.
+3. Run `npm test`, then open a small pull request that says `Closes #<issue>`.
+4. Ask the reviewer named for your role in [docs/TEAM.md](docs/TEAM.md).
+5. If `main` breaks, fix it or undo the change before starting anything new.
 
 To change anything in `contracts`, ask A first and update the example request and reply together.
 
 **Never commit** AWS keys, `.env` files, original PDFs or real children's details.
+
+AI assistants follow [AGENTS.md](AGENTS.md), which tells them to keep the issues and the board up to date.
 
 ## Sources
 

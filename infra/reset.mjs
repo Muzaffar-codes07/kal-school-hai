@@ -9,6 +9,9 @@ import { createDynamoStore } from '../src/store/dynamodb.mjs';
 export const belongsTo = (schoolId, { PK, receipt }) =>
   PK === `SCHOOL#${schoolId}` || (PK.startsWith('REQUEST#') && receipt?.schoolId === schoolId);
 
+// How a record is listed. Publish keys stay hidden, so the list is safe to film.
+export const label = ({ PK, SK }) => `${PK.startsWith('REQUEST#') ? 'REQUEST#(hidden)' : PK} ${SK}`;
+
 export async function findSchool({ client, table, schoolId }) {
   const db = DynamoDBDocumentClient.from(client);
   const keys = [];
@@ -37,7 +40,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (options.includes('--yes')) {
     console.log('Deleted', await resetSchool(target), 'records. The school is at revision 0.');
   } else {
-    for (const { PK, SK } of await findSchool(target)) console.log(PK, SK);
+    for (const key of await findSchool(target)) console.log(label(key));
     console.log('Nothing deleted. Add --yes to delete these records. This cannot be undone.');
   }
 }

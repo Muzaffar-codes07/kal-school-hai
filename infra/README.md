@@ -62,6 +62,10 @@ npm run test:live -- after
 
 For the second run, reset again, load `S20 S18`, and check `late`. The final plan must be the same.
 
+**Nobody may submit or publish from the start of a reset until the notices are loaded again.** A reset lists the records first and then deletes them one by one, so it can miss anything saved in between.
+
+`seed.mjs` writes straight to the table and saves no review, so these runs only prove what families read. To prove publishing, a listed reviewer has to submit and publish through the API.
+
 `test:live` only reads. It checks the status, the request ID, which website may call the API, that reviewer routes refuse signed-out callers, and the plan and its sources against `contracts/responses`.
 
 ## Match a request to AWS

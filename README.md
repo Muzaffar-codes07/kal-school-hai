@@ -8,7 +8,7 @@ Built for [Winter Hacks 2026](https://www.wemakedevs.org/aws/winter).
 
 **The demo:** Wednesday 21 January 2026, using two real notices from Sanskriti School, Delhi. Class VIII goes back to campus, Class IV stays hybrid, and a unit test moves to 22 January. If the older notice arrives last, the answer doesn't change. This is a historical replay with fictional children.
 
-**Status:** sample data and a local mock only. Nothing is deployed yet.
+**Status:** the storage and a status check are live on AWS. The family plan still comes from the local mock.
 
 ## Start here
 

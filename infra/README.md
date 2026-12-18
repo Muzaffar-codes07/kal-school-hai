@@ -1,15 +1,15 @@
 # Infra
 
-Owner: D · Muzaffar. One stack in Mumbai (`ap-south-1`): HTTP API, Lambda, DynamoDB table and logs kept for 7 days.
+Owner: D · Muzaffar. One stack in Sydney (`ap-southeast-2`), the region this AWS account is set up in: HTTP API, Lambda, DynamoDB table and logs kept for 7 days.
 
 You need the AWS CLI and SAM CLI. Run everything from the repo root.
 
 ```sh
-aws login                                   # opens the browser, no keys to copy
+aws login --region ap-southeast-2            # opens the browser, no keys to copy
 npm install
 npm run test:aws                            # store tests on a temporary table, deleted afterwards
 sam build -t infra/template.yaml
-sam deploy --stack-name kal-school-hai --region ap-south-1 --capabilities CAPABILITY_IAM --resolve-s3
+sam deploy --stack-name kal-school-hai --region ap-southeast-2 --capabilities CAPABILITY_IAM --resolve-s3
 ```
 
 The deploy prints `ApiUrl` and `TableName`. Load the first notice, then check it:
@@ -29,4 +29,4 @@ The reply shows the live revision. Its `x-request-id` header matches the request
 
 All routes start with `/v1/schools/{schoolId}`. To connect the website, deploy again with `--parameter-overrides WebOrigin=https://<site>`.
 
-To delete everything: `sam delete --stack-name kal-school-hai --region ap-south-1`.
+To delete everything: `sam delete --stack-name kal-school-hai --region ap-southeast-2`.

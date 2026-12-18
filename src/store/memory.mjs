@@ -1,5 +1,5 @@
 // In-memory store for local work and tests. Data is lost when the process stops.
-import { StoreError, checkCommand, checkRequest, receiptFor, requestOf } from './errors.mjs';
+import { StoreError, checkCommand, checkRequest, receiptFor, requestOf, reviewFor } from './errors.mjs';
 
 const copy = structuredClone;
 
@@ -62,12 +62,13 @@ export function createMemoryStore() {
       const draft = school.drafts.get(noticeId);
       if (!draft) throw new StoreError('DRAFT_NOT_FOUND');
       if (draft.draftVersion !== draftVersion || draft.status !== 'NEEDS_REVIEW') throw new StoreError('STALE_DRAFT');
+      const review = copy(reviewFor(command, draft.notice));
 
       const revision = expectedRevision + 1;
       const head = copy({ schoolId, revision, clauses: command.clauses, evidence: command.evidence ?? {} });
       const receipt = { schoolId, noticeId, revision };
       school.head = head;
-      school.revisions.set(revision, { ...head, noticeId, reviewer });
+      school.revisions.set(revision, { ...head, noticeId, reviewer, ...review });
       draft.status = 'PUBLISHED';
       receipts.set(idempotencyKey, { request: requestOf(command), receipt });
       return copy(receipt);

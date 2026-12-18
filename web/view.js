@@ -85,7 +85,13 @@ function examFact(fact, pupil) {
   if (fact.state !== 'KNOWN') return { text: fill(copy.exam.noUpdate, vars), unknown: true };
   switch (fact.value) {
     case 'MOVED':
-      return { text: fill(copy.exam.moved, vars), note: fill(copy.exam.was, vars), strike: true, changed: true };
+      return {
+        text: fill(copy.exam.moved, vars),
+        note: fill(copy.exam.was, vars),
+        strike: true,
+        changed: true,
+        caution: fill(copy.exam.movedCaution, vars),
+      };
     case 'DATE_PENDING':
       return { text: fill(copy.exam.pending, vars), note: fill(copy.exam.was, vars), strike: true, changed: true };
     case 'IN_PERSON':
@@ -104,7 +110,10 @@ function factWords(key, fact, child, pupil) {
   if (fact.state === 'CONFLICT') return conflictFact();
   if (fact.state !== 'KNOWN') return { text: copy.unknown, unknown: true };
   const text = plainValue(key, fact.value, { name: pupil.name });
-  if (key !== 'transport') return { text };
+  const caution = copy.valueCautions[key]?.[fact.value];
+  if (caution) return { text, caution: fill(caution, { name: pupil.name }) };
+  // A pickup time only matters when buses run.
+  if (key !== 'transport' || fact.value === 'SUSPENDED') return { text };
   const note = child.pickupTime ? fill(copy.pickupAt, { time: child.pickupTime }) : copy.noPickupTime;
   return { text, note };
 }
@@ -113,6 +122,7 @@ function factWords(key, fact, child, pupil) {
 export function describeChild(child, pupil) {
   const name = pupil.name;
   const action = copy.actions[child.action] ?? copy.actions.fallback;
+  const next = copy.nextByReason[child.reason] ?? action.next;
   const facts = [];
   for (const key of FACTS) {
     const fact = normalise(child[key]);
@@ -126,14 +136,75 @@ export function describeChild(child, pupil) {
     tone: action.tone,
     stamp: action.stamp,
     reason: fill(copy.reasons[child.reason] ?? copy.reasons.fallback, { name }),
-    next: action.next ? fill(action.next, { name }) : null,
+    next: next ? fill(next, { name }) : null,
     facts,
+  };
+}
+
+// Join a fact's lines into one, without doubling the full stops some lines already end with.
+const sentences = parts => parts.filter(Boolean).map(s => (/[.!?]$/.test(s) ? s : `${s}.`)).join(' ');
+const factLine = fact => (fact.note || fact.caution ? sentences([fact.text, fact.note, fact.caution]) : fact.text);
+// The main line plus any caution: a caution must never drop out of the summary (B, #7).
+const mainLine = fact => (fact.caution ? sentences([fact.text, fact.caution]) : fact.text);
+
+// What changed for each child between an earlier plan and a newer one, in the words the
+// parent sees. Null when there is no earlier revision to compare against.
+export function diffPlans(previous, plan, pupils) {
+  // The earlier plan may come from browser storage: compare only a complete, readable one.
+  const usable = previous && typeof previous === 'object'
+    && Number.isInteger(previous.revision) && previous.revision >= 0
+    && previous.revision < plan.revision
+    && Array.isArray(previous.children)
+    && pupils.every(p => previous.children.some(c => c?.ref === p.ref && typeof c.action === 'string'))
+    && pupils.every(p => plan.children.some(c => c.ref === p.ref));
+  if (!usable) return null;
+  const children = [];
+  for (const pupil of pupils) {
+    const before = previous.children.find(c => c?.ref === pupil.ref);
+    const after = plan.children.find(c => c.ref === pupil.ref);
+    const was = describeChild(before, pupil);
+    const now = describeChild(after, pupil);
+    const items = [];
+    if (was.stamp !== now.stamp) items.push({ key: 'action', label: copy.changes.plan, from: was.stamp, to: now.stamp });
+    for (const fact of now.facts) {
+      const old = was.facts.find(f => f.key === fact.key);
+      if (old && factLine(old) === factLine(fact)) continue;
+      // Show the main line; fall back to the full line when only the note differs.
+      const sameText = old?.text === fact.text;
+      items.push({
+        key: fact.key,
+        label: fact.label,
+        from: old ? (sameText ? factLine(old) : old.text) : copy.changes.notInEarlier,
+        to: sameText ? factLine(fact) : mainLine(fact),
+        added: !old, // "from" is a placeholder, not an old line
+      });
+    }
+    for (const old of was.facts) {
+      if (!now.facts.some(f => f.key === old.key)) {
+        items.push({ key: old.key, label: old.label, from: old.text, to: copy.changes.noLonger });
+      }
+    }
+    if (items.length) children.push({ ref: pupil.ref, name: pupil.name, items });
+  }
+  const list = type => new Intl.ListFormat('en-IN', { type });
+  const revision = previous.revision;
+  return {
+    fromRevision: revision,
+    toRevision: plan.revision,
+    since: copy.changes.since,
+    summary: children.length
+      ? fill(copy.changes.summary, { names: list('conjunction').format(children.map(c => c.name)) })
+      : null,
+    nothing: children.length ? null : fill(copy.changes.nothing, { names: list('disjunction').format(pupils.map(p => p.name)) }),
+    children,
   };
 }
 
 export const describeHeader = plan => ({
   day: formatDate(plan.day),
-  basis: fill(copy.header.basis, { asOf: formatDate(plan.asOf, 'short'), revision: plan.revision }),
+  basis: ISO_DATE.test(plan.asOf ?? '')
+    ? fill(copy.header.basis, { asOf: formatDate(plan.asOf, 'short'), revision: plan.revision })
+    : fill(copy.header.basisNoDate, { revision: plan.revision }),
 });
 
 export function describeEvidence(record) {

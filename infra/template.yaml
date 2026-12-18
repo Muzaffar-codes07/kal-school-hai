@@ -1,12 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Kal School Hai? API, Lambda and table
-
-Parameters:
-  WebOrigin:
-    Type: String
-    Default: http://localhost:5173
-    Description: The only website allowed to call the API from a browser
+Description: Kal School Hai? website, API, Lambda and table
 
 Resources:
   Table:
@@ -24,7 +18,11 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       CorsConfiguration:
-        AllowOrigins: [!Ref WebOrigin]
+        # The hosted page, and the same page run locally with `npm run web`.
+        AllowOrigins:
+          - !Sub 'https://main.${Site.DefaultDomain}'
+          - http://127.0.0.1:4175
+          - http://localhost:4175
         AllowMethods: [GET, POST]
         AllowHeaders: [content-type]
         ExposeHeaders: [x-request-id]
@@ -79,7 +77,34 @@ Resources:
     Properties:
       RetentionInDays: 7
 
+  # The website. infra/publish-web.mjs uploads the files.
+  Site:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: !Ref AWS::StackName
+      Platform: WEB
+      CustomHeaders: |
+        customHeaders:
+          - pattern: '**'
+            headers:
+              - { key: Strict-Transport-Security, value: max-age=31536000 }
+              - { key: X-Content-Type-Options, value: nosniff }
+              - { key: X-Frame-Options, value: SAMEORIGIN }
+              - { key: Referrer-Policy, value: strict-origin-when-cross-origin }
+
+  SiteBranch:
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt Site.AppId
+      BranchName: main
+      Stage: PRODUCTION
+      EnableAutoBuild: false
+
 Outputs:
+  SiteUrl:
+    Value: !Sub 'https://main.${Site.DefaultDomain}'
+  SiteId:
+    Value: !GetAtt Site.AppId
   ApiUrl:
     Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.amazonaws.com'
   TableName:

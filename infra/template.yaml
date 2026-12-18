@@ -1,0 +1,86 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Kal School Hai? API, Lambda and table
+
+Parameters:
+  WebOrigin:
+    Type: String
+    Default: http://localhost:5173
+    Description: The only website allowed to call the API from a browser
+
+Resources:
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: PK, AttributeType: S }
+        - { AttributeName: SK, AttributeType: S }
+      KeySchema:
+        - { AttributeName: PK, KeyType: HASH }
+        - { AttributeName: SK, KeyType: RANGE }
+
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: [!Ref WebOrigin]
+        AllowMethods: [GET, POST]
+        AllowHeaders: [content-type]
+        ExposeHeaders: [x-request-id]
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 10
+        ThrottlingBurstLimit: 20
+      # Turns on AWS sign-in for the reviewer routes. The public routes don't use it.
+      Auth:
+        EnableIamAuthorizer: true
+
+  Function:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ..
+      Handler: infra/lambda.handler
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 10
+      LoggingConfig:
+        LogGroup: !Ref Logs
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref Table
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+              Resource: !GetAtt Table.Arn
+      Events:
+        Status:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/v1/schools/{schoolId}/status' }
+        Plans:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: POST, Path: '/v1/schools/{schoolId}/plans/resolve' }
+        Evidence:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/v1/schools/{schoolId}/revisions/{revision}/evidence/{clauseId}' }
+        CreateNotice:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: POST, Path: '/v1/schools/{schoolId}/notices', Auth: { Authorizer: AWS_IAM } }
+        ReadNotice:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: '/v1/schools/{schoolId}/notices/{noticeId}', Auth: { Authorizer: AWS_IAM } }
+        PublishNotice:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: POST, Path: '/v1/schools/{schoolId}/notices/{noticeId}/publish', Auth: { Authorizer: AWS_IAM } }
+
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+
+Outputs:
+  ApiUrl:
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.amazonaws.com'
+  TableName:
+    Value: !Ref Table

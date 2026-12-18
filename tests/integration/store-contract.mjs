@@ -143,6 +143,10 @@ export function storeContract(name, makeStore) {
     );
   });
 
+  it('a draft needs a known school', async (store) => {
+    await assert.rejects(store.saveDraft(school, load('notices/S18'), 'S18'), { code: 'SCHOOL_NOT_FOUND' });
+  });
+
   it('publishing needs a known school and a saved draft', async (store) => {
     await assert.rejects(store.commitRevision(command('S18', 0)), { code: 'SCHOOL_NOT_FOUND' });
     await store.seedSchool(school);

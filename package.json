@@ -3,10 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "files": ["src", "infra/app.mjs", "infra/lambda.mjs"],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "check": "node contracts/check.mjs",
     "mock": "node contracts/mock.mjs",
-    "test": "node contracts/check.mjs && node --test"
+    "test": "node contracts/check.mjs && node --test",
+    "test:aws": "node --env-file-if-exists=.env tests/integration/run-aws.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1193.0",
+    "@aws-sdk/lib-dynamodb": "^3.1193.0"
   }
 }

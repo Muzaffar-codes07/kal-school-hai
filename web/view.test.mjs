@@ -234,9 +234,10 @@ test('the school request carries the which-classes caution', () => {
 
 test('the upload script fills in the real DEPLOYED line, not a comment (#8)', () => {
   // infra/publish-web.mjs replaces the first match of this pattern in config.js.
+  // Compare positions rather than slicing lines, so LF, CRLF and a last line without a newline all work.
   const config = readFileSync(new URL('./config.js', import.meta.url), 'utf8');
-  const match = /const DEPLOYED = '[^']*';/.exec(config);
-  assert(match, 'config.js keeps a DEPLOYED declaration for the upload script');
-  const line = config.slice(config.lastIndexOf('\n', match.index) + 1, config.indexOf('\n', match.index));
-  assert.equal(line, "const DEPLOYED = '';", 'the first match is the empty declaration itself');
+  const declaration = /^const DEPLOYED = '';\r?$/m.exec(config);
+  assert(declaration, 'config.js keeps an empty DEPLOYED declaration on its own line');
+  assert.equal(/const DEPLOYED = '[^']*';/.exec(config).index, declaration.index,
+    'the first match is the declaration itself, not a comment above it');
 });

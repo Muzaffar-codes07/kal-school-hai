@@ -18,7 +18,13 @@ from typing import Any
 from pydantic import ValidationError
 
 from ingest.api_client import ApiContractError, ApiError, ApiUnavailableError, NoticeApi
-from ingest.contract import ContractError, carried_facts, replay_dates, to_contract
+from ingest.contract import (
+    ContractError,
+    carried_facts,
+    replay_dates,
+    reviewed_clauses,
+    to_contract,
+)
 from ingest.models import Fact, NoticeDraft, Review, ReviewAction
 from ingest.parser import RuleBasedExtractor
 from ingest.pdf_extractor import UnreadablePdfError
@@ -159,7 +165,11 @@ def submit(store: Store, api: NoticeApi, notice_id: str) -> dict[str, Any]:
 
 
 def publish(store: Store, api: NoticeApi, notice_id: str) -> dict[str, Any]:
-    """Ask the API to publish exactly the clauses that were reviewed here."""
+    """Ask the API to publish exactly the clauses that were reviewed here.
+
+    The API's draft must equal the reviewed record, so the list applies to that draft version. If
+    a newer draft arrives in between, the API refuses the old version.
+    """
     draft, notice = export(store, notice_id)
     blockers = publish_blockers(draft, {fact.factId for fact in carried_facts(draft)})
     if blockers:
@@ -168,8 +178,10 @@ def publish(store: Store, api: NoticeApi, notice_id: str) -> dict[str, Any]:
     if current["notice"] != notice:
         raise ReviewError("the API holds a different draft; run submit, then publish again")
     if current.get("status") == "PUBLISHED":
-        raise ReviewError(f"{notice_id} is already published")
-    return api.request_publication(notice_id, current["draftVersion"], current["currentRevision"])
+        raise ReviewError(f"{notice_id} is already published with this content; nothing was sent")
+    return api.request_publication(
+        notice_id, current["draftVersion"], current["currentRevision"], reviewed_clauses(draft)
+    )
 
 
 # --- command line ----------------------------------------------------------------------

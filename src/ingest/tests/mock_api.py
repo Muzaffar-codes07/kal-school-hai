@@ -1,18 +1,38 @@
 """MOCK of the reviewer routes, for local tests and practice only. NOT Role A's implementation.
 
-It follows contracts/README.md and the sample replies in contracts/. It has no sign-in and decides
-nothing about dates or grades. Every reply carries "X-Demo-Mode: role-b-mock" and "mock": true.
+It follows the publish contract in contracts/v1.md: the same checks, in the same order, with the
+same error codes. It has no real sign-in (`signed_in` only plays one) and decides nothing about
+dates or grades. Every reply carries "X-Demo-Mode: role-b-mock" and "mock": true.
 Run it with: uv run --project src/ingest python src/ingest/tests/mock_api.py
 """
 
 from __future__ import annotations
 
 import json
+import re
 import threading
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 BASE = ["v1", "schools", "sanskriti", "notices"]
+COMMAND = {"draftVersion", "expectedRevision", "reviewedClauses"}
+CLAUSE_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+
+def _valid_command(body, key):
+    """The shape only. Whether the list fits the draft is checked later."""
+    if not key or not isinstance(body, dict) or set(body) != COMMAND:
+        return False
+    version, revision, clauses = (
+        body["draftVersion"], body["expectedRevision"], body["reviewedClauses"],
+    )  # fmt: skip
+    return (
+        type(version) is int and version > 0
+        and type(revision) is int and revision >= 0
+        and isinstance(clauses, list) and len(clauses) <= 50
+        and all(isinstance(item, str) and CLAUSE_ID.fullmatch(item) for item in clauses)
+    )  # fmt: skip
 
 
 class MockApi:
@@ -20,9 +40,13 @@ class MockApi:
         self.revision = 0
         self.drafts = {}
         self.published = {}
+        self.reviews = {}  # revision -> what the API records about the review
         self.receipts = {}
         self.calls = []
+        self.publish_requests = []  # (key, body) exactly as they arrived
+        self.signed_in = True
         self.lose_next_reply = False
+        self.fail_next = []  # (status, code) replies to give before doing any work
 
     def create(self, notice):
         if "approv" in json.dumps(notice).lower():
@@ -38,23 +62,37 @@ class MockApi:
         return 201, {"noticeId": notice_id, "draftVersion": version}
 
     def publish(self, notice_id, body, key):
-        if not key or set(body) != {"draftVersion", "expectedRevision"}:
+        self.publish_requests.append((key, body))
+        if not _valid_command(body, key):
             return 422, {"error": "INVALID_COMMAND"}
+        version, expected = body["draftVersion"], body["expectedRevision"]
+        clauses = sorted(body["reviewedClauses"])  # the order never matters, duplicates do
+        request = (notice_id, version, expected, clauses)
         if key in self.receipts:
-            request, receipt = self.receipts[key]
-            return (
-                (200, receipt) if request == (notice_id, body) else (409, {"error": "KEY_REUSED"})
-            )
-        if body["expectedRevision"] != self.revision:
-            return 409, {"error": "STALE_REVISION", "currentRevision": self.revision}
+            saved, receipt = self.receipts[key]
+            return (200, receipt) if saved == request else (409, {"error": "KEY_REUSED"})
+        if notice_id not in self.drafts:
+            return 404, {"error": "DRAFT_NOT_FOUND"}
         draft = self.drafts[notice_id]
-        if body["draftVersion"] != draft["draftVersion"] or draft["status"] != "NEEDS_REVIEW":
+        stale_revision = 409, {"error": "STALE_REVISION", "currentRevision": self.revision}
+        if expected > self.revision:
+            return stale_revision
+        if version > draft["draftVersion"]:
             return 409, {"error": "STALE_DRAFT"}
+        if expected != self.revision:
+            return stale_revision
+        if version != draft["draftVersion"] or draft["status"] != "NEEDS_REVIEW":
+            return 409, {"error": "STALE_DRAFT"}
+        if clauses != sorted(clause["id"] for clause in draft["notice"]["clauses"]):
+            return 422, {"error": "REVIEW_INCOMPLETE"}
         self.revision += 1
         draft["status"] = "PUBLISHED"
         self.published[notice_id] = draft["notice"]
+        self.reviews[self.revision] = {
+            "draftVersion": version, "clauses": clauses, "at": datetime.now(UTC).isoformat(),
+        }  # fmt: skip
         receipt = {"schoolId": "sanskriti", "noticeId": notice_id, "revision": self.revision}
-        self.receipts[key] = ((notice_id, body), receipt)
+        self.receipts[key] = (request, receipt)
         return 200, receipt
 
     def route(self, method, path, body, key):
@@ -62,14 +100,19 @@ class MockApi:
         if parts[:4] != BASE:
             return 404, {"error": "NOT_FOUND"}
         rest = parts[4:]
+        if not self.signed_in:
+            return 403, {"error": "REVIEWER_REQUIRED"}
+        if self.fail_next:
+            status, code = self.fail_next.pop(0)
+            return status, {"error": code}
         if method == "POST" and not rest:
             return self.create(body)
-        if not rest or rest[0] not in self.drafts:
-            return 404, {"error": "DRAFT_NOT_FOUND"}
-        if method == "GET" and len(rest) == 1:
-            return 200, {**self.drafts[rest[0]], "currentRevision": self.revision}
         if method == "POST" and rest[1:] == ["publish"]:
             return self.publish(rest[0], body, key)
+        if method == "GET" and len(rest) == 1:
+            if rest[0] not in self.drafts:
+                return 404, {"error": "DRAFT_NOT_FOUND"}
+            return 200, {**self.drafts[rest[0]], "currentRevision": self.revision}
         return 404, {"error": "NOT_FOUND"}
 
 

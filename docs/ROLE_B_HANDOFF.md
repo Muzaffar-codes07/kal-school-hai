@@ -5,6 +5,29 @@ block. The seven facts that go to the API also have their exact wording. They ar
 reviewed record into the format of `contracts/notices`. **Shivam checked the seven API
 facts against the original PDFs on 18 December 2026. The other 17 facts are not reviewed.**
 
+## Status, 18 December 2026
+
+**Done**
+
+| Work | Evidence |
+|---|---|
+| Seven facts checked against the PDFs, and classes decided ([#17](https://github.com/Muzaffar-codes07/kal-school-hai/issues/17), closed) | Shivam's records in `examples/`, Muzaffar's approval of [#43](https://github.com/Muzaffar-codes07/kal-school-hai/pull/43) |
+| Drafts for S18 and S20 ([#18](https://github.com/Muzaffar-codes07/kal-school-hai/issues/18), closed) | [#2](https://github.com/Muzaffar-codes07/kal-school-hai/pull/2) |
+| S20 published on the live API ([#19](https://github.com/Muzaffar-codes07/kal-school-hai/issues/19)) | Published by Muzaffar ([run](https://github.com/Muzaffar-codes07/kal-school-hai/issues/14#issuecomment-7847130572)), certified by Vedanshu ([comment](https://github.com/Muzaffar-codes07/kal-school-hai/issues/14#issuecomment-7847371219)). Shivam has not checked AWS |
+| A wrong field corrected before publishing ([#19](https://github.com/Muzaffar-codes07/kal-school-hai/issues/19)) | Local test `test_a_wrong_field_is_corrected_before_it_is_published`, in [#49](https://github.com/Muzaffar-codes07/kal-school-hai/pull/49) |
+| Write-up and credits drafted ([#21](https://github.com/Muzaffar-codes07/kal-school-hai/issues/21), [#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | [WRITEUP.md](WRITEUP.md), [CREDITS.md](CREDITS.md) |
+
+**Pending**
+
+| What | Owner | Then |
+|---|---|---|
+| Review of [#49](https://github.com/Muzaffar-codes07/kal-school-hai/pull/49) | Vedanshu | It can be merged, and #19 can be closed |
+| Open the source links on the live page ([#21](https://github.com/Muzaffar-codes07/kal-school-hai/issues/21)) | Tuhin, with Shivam | #21 can be closed |
+| Answers marked PENDING CONFIRMATION in [CREDITS.md](CREDITS.md) ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | Tuhin, Muzaffar, Vedanshu, Shivam | Shivam gives Vedanshu the final text |
+| Sign-off of the live race test ([#32](https://github.com/Muzaffar-codes07/kal-school-hai/issues/32)) | Vedanshu | Shivam updates its row in the write-up |
+
+Bedrock ([#20](https://github.com/Muzaffar-codes07/kal-school-hai/issues/20), "if time") is skipped for now, as Shivam decided on 18 December. Nothing was started.
+
 ## For everyone: scope that the circulars do not print
 
 `contracts/notices` gives each clause a grade list "limited to the example". These values are the
@@ -19,6 +42,10 @@ so, and `validate` keeps warning that the circulars do not print them.
 | S18-exam | Class 8, tests of 19 and 21 January | No classes and no dates; both dates come from S20 |
 
 The export has the same content as the two samples. Only the order of the S20 clauses differs.
+
+**What the checks can't see.** The tool refuses a value that contradicts its sentence, and the API refuses a class outside
+its own list. But if a class is missing where the circular names none, as for the buses, neither notices. The tool
+only warns, so the reviewer has to check these classes by hand.
 
 ## For everyone: where each date comes from
 
@@ -77,6 +104,7 @@ records are the ones that get published.
 | 409 `STALE_REVISION` | Another notice was published first | `status`, check the new `preview`, then `publish` again |
 | 409 `KEY_REUSED` | This draft was published with a different request | `status`. Nothing was changed |
 | 422 `REVIEW_INCOMPLETE` | The clauses aren't exactly those of the draft | Nothing was published. Finish the review |
+| 422 `INVALID_NOTICE` | A field of the draft isn't what the API has for this notice, for example a wrong class | Nothing was saved. Correct the fact, then `submit` again |
 | 422 `INVALID_COMMAND` | Client and API disagree on the format | Nothing was published. Tell A and B |
 | 500 `INTERNAL_ERROR` | Unexpected error | `status` first, then D checks the log |
 | 503 `STORE_UNAVAILABLE` | Storage didn't answer, after three tries | Run the same command again |

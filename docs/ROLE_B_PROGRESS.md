@@ -20,7 +20,7 @@ Last updated: Friday, 18 December 2026. How to run everything: [review/README.md
 - Errors show only a code from the contract and the next step. Successful replies show only the fields and values
   listed in `api_output.py`. Raw replies, AWS login errors and tracebacks stay off the terminal, because it may be
   recorded.
-- Human review of the seven API facts by Shivam, against the original PDFs: 7 of 24 facts.
+- Human review of the seven API facts by Shivam, against the original PDFs: 7 of 24 facts (#17, closed).
   S18-F01, S20-F01 and S20-F02 are confirmed. S18-F04, S20-F05, S20-F06 and S20-F12 are corrected.
 - Classes for those four corrected facts. They are the team's interpretation of the sample data, not the
   school's wording, see [ROLE_B_HANDOFF.md](ROLE_B_HANDOFF.md).
@@ -35,8 +35,7 @@ Last updated: Friday, 18 December 2026. How to run everything: [review/README.md
 - [ ] Opening every source link from the live page, with Tuhin (#21). On B's computer, all nine "Why?" buttons of the
       local page (three on the 18 January plan, six on the 20 January plan) name the right notice and paragraph, and
       both links open that notice in the browser. Muzaffar and Vedanshu saw all six panels on the live page.
-- [ ] Bedrock extraction (#20): not started. The team's condition, everything live by Saturday 19 December, 12:00 IST,
-      is met for the plan and publishing. It still needs a decision and AWS access. It would implement
+- [ ] Bedrock extraction (#20): not started, and skipped for now (Shivam, 18 December). It would implement
       `NoticeExtractor` in `ingest/parser.py`. The rule it has to meet is already tested with stand-ins: an unreadable
       PDF or a wrong reading changes neither the reviewed record nor anything published on the mock API.
 

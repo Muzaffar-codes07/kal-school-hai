@@ -50,5 +50,6 @@ To change anything in `contracts`, ask A first and update the example request an
 ## AI tools used
 
 - Claude Code
+- Codex
 
 Add any other tool you use here. The submission has to list them all.

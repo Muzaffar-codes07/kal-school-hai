@@ -37,8 +37,14 @@ The exact versions, including indirect packages, are in `package-lock.json` and 
 
 The indirect Node packages use Apache-2.0, MIT or 0BSD. The parent screen uses no JavaScript packages.
 
-**PENDING CONFIRMATION (Muzaffar):** this repository has no licence file. If it becomes public like that, others may
-read the code but have no permission to reuse it. Should we add one?
+## Our licence
+
+The team chose the [MIT License](../LICENSE) for this project's own code and documents. It doesn't cover work that
+belongs to others: the school's notices and the sentences quoted from them in `examples/`, the fonts, and the packages
+above, which keep their own licences.
+
+**PENDING CONFIRMATION (everyone):** the copyright line names "Kal School Hai? contributors". Should it list our full names
+instead?
 
 ## Who did what
 

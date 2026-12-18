@@ -15,6 +15,7 @@ facts against the original PDFs on 18 December 2026. The other 17 facts are not 
 | Drafts for S18 and S20 ([#18](https://github.com/Muzaffar-codes07/kal-school-hai/issues/18), closed) | [#2](https://github.com/Muzaffar-codes07/kal-school-hai/pull/2) |
 | S20 published on the live API ([#19](https://github.com/Muzaffar-codes07/kal-school-hai/issues/19)) | Published by Muzaffar ([run](https://github.com/Muzaffar-codes07/kal-school-hai/issues/14#issuecomment-7847130572)), certified by Vedanshu ([comment](https://github.com/Muzaffar-codes07/kal-school-hai/issues/14#issuecomment-7847371219)). Shivam has not checked AWS |
 | A wrong field corrected before publishing ([#19](https://github.com/Muzaffar-codes07/kal-school-hai/issues/19)) | Local test `test_a_wrong_field_is_corrected_before_it_is_published`, in [#49](https://github.com/Muzaffar-codes07/kal-school-hai/pull/49) |
+| MIT License added, as the team decided ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | [LICENSE](../LICENSE), in [#49](https://github.com/Muzaffar-codes07/kal-school-hai/pull/49) |
 | Write-up and credits drafted ([#21](https://github.com/Muzaffar-codes07/kal-school-hai/issues/21), [#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | [WRITEUP.md](WRITEUP.md), [CREDITS.md](CREDITS.md) |
 
 **Pending**

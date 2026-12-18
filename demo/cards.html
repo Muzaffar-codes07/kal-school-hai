@@ -1,0 +1,220 @@
+<!doctype html>
+<!--
+  Title and end cards for the demo video (demo/script.md, shots 1 and 8). Each card is a 1920 × 1080 frame
+  in the parent screen's style. Open demo/cards.html#title or demo/cards.html#end in a browser and go full
+  screen to record it, or screenshot it at 1920 × 1080. The card scales to fit smaller windows.
+  Everything on the cards comes from demo/script.md and the parent screen. Check the repository link before export.
+-->
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kal School Hai? · video cards</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Rozha+One&family=Stardos+Stencil:wght@700&display=swap">
+  <style>
+    :root {
+      --paper: #f4ecdb;
+      --card: #fffaf0;
+      --ink: #1b2040;
+      --ink-soft: #535a78;
+      --line: rgb(64 104 190 / 0.16);
+      --margin: rgb(214 69 65 / 0.45);
+      --edge: rgb(27 32 64 / 0.14);
+      --tape: rgb(255 212 84 / 0.78);
+      --go: #17683f;
+      --hybrid: #2e3d9a;
+      --test: #b0222b;
+      --display: 'Rozha One', Georgia, serif;
+      --body: 'Atkinson Hyperlegible', 'Segoe UI', system-ui, sans-serif;
+      --stamp: 'Stardos Stencil', 'Courier New', monospace;
+      --ruled: 56px;
+      --gutter: 250px;
+      --shadow: 0 2px 0 rgb(27 32 64 / 0.06), 0 26px 50px -30px rgb(27 32 64 / 0.55);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }
+
+    .card {
+      display: none;
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      transform-origin: top left;
+      font: 400 34px/1.45 var(--body);
+      color: var(--ink);
+      background-color: var(--paper);
+      background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+        repeating-linear-gradient(180deg, transparent 0 calc(var(--ruled) - 2px), var(--line) calc(var(--ruled) - 2px) var(--ruled));
+      -webkit-font-smoothing: antialiased;
+    }
+    body[data-card='title'] #title, body[data-card='end'] #end { display: block; }
+
+    /* The red margin line of an exercise book, as on the parent screen. */
+    .card::before {
+      content: '';
+      position: absolute;
+      inset: 0 auto 0 calc(var(--gutter) - 40px);
+      width: 4px;
+      background: var(--margin);
+      box-shadow: 9px 0 0 var(--margin);
+    }
+
+    .tape {
+      display: inline-block;
+      margin: 0;
+      padding: 16px 26px;
+      font: 700 26px/1 var(--body);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      background: var(--tape);
+      transform: rotate(-1.5deg);
+      box-shadow: 0 2px 4px rgb(0 0 0 / 0.08);
+    }
+
+    .stamp {
+      display: inline-block;
+      padding: 14px 26px 8px;
+      font: 700 58px/1.05 var(--stamp);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--tone);
+      border: 6px solid currentColor;
+      border-radius: 12px;
+      outline: 3px solid currentColor;
+      outline-offset: 6px;
+      transform: rotate(-3deg);
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.5' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -5 0 0 0 4.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.5' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -5 0 0 0 4.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    }
+    .go { --tone: var(--go); }
+    .hybrid { --tone: var(--hybrid); }
+
+    .highlight { background: linear-gradient(transparent 58%, var(--tape) 58%); padding: 0 6px; }
+
+    /* Title card */
+    .inner { position: absolute; inset: 104px 140px 70px var(--gutter); }
+    #title .inner { display: grid; grid-template-columns: minmax(0, 1fr) 620px; grid-template-rows: 1fr auto; column-gap: 90px; }
+    #title h1 { margin: 64px 0 0; font: 400 158px/0.95 var(--display); letter-spacing: -0.01em; }
+    #title h1 .hi { display: block; margin-top: 28px; font-size: 70px; color: var(--ink-soft); }
+    #title .question { margin: 64px 0 0; font: 700 50px/1.35 var(--body); }
+    .tape { white-space: nowrap; }
+
+    .notices { align-self: center; }
+    .notice {
+      padding: 34px 42px 38px;
+      background: var(--card);
+      border: 2px solid var(--edge);
+      border-left: 8px solid var(--margin);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+    .notice:first-child { transform: rotate(-1.6deg); }
+    .notice:last-child { transform: rotate(1.2deg); }
+    .notice .label { margin: 0; font: 700 22px/1 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
+    .notice .date { margin: 14px 0 0; font: 400 52px/1.1 var(--display); white-space: nowrap; }
+    .notice .gist { margin: 14px 0 0; font-size: 32px; line-height: 1.35; }
+    .later { margin: 34px 0 30px; font: 700 26px/1 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--test); }
+    .later::before { content: '↓ '; }
+
+    .foot { grid-column: 1 / -1; margin: 0; font-size: 28px; color: var(--ink-soft); }
+
+    /* End card */
+    #end .inner { display: flex; flex-direction: column; }
+    #end h2 { margin: 48px 0 0; max-width: 1500px; font: 400 86px/1.08 var(--display); letter-spacing: -0.01em; }
+    .recap { display: flex; gap: 110px; align-items: flex-end; margin-top: 64px; }
+    .recap .who { margin: 0 0 26px; font: 400 48px/1 var(--display); }
+    .recap .who small { margin-left: 12px; font: 700 22px/1 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
+    .stamp { white-space: nowrap; font-size: 50px; }
+    .recap .testline { margin: 0 0 10px; font: 700 42px/1.2 var(--body); color: var(--test); white-space: nowrap; }
+    .recap .was { margin: 0 0 6px; font-size: 30px; color: var(--ink-soft); text-decoration: line-through; text-decoration-thickness: 3px; }
+
+    .bottom { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 80px; }
+    .limits { margin: 0; padding: 0; list-style: none; font-size: 31px; line-height: 1.55; white-space: nowrap; }
+    .limits li::before { content: '·'; margin-right: 16px; font-weight: 700; color: var(--test); }
+    .limits .label { margin-bottom: 10px; font: 700 22px/1 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
+    .limits .label::before { content: none; }
+    .repo { margin: 0; text-align: right; }
+    .repo .label { display: block; margin-bottom: 14px; font: 700 22px/1 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
+    .repo .url { font: 700 36px/1.2 var(--body); white-space: nowrap; }
+  </style>
+</head>
+<body data-card="title">
+  <section id="title" class="card" aria-label="Title card">
+    <div class="inner">
+    <div class="left">
+      <p class="tape">Historical replay · 21 January 2026 · fictional children</p>
+      <h1>Kal School Hai? <span class="hi" lang="hi">कल स्कूल है?</span></h1>
+      <p class="question"><span class="highlight">Who goes in tomorrow, and when is the test?</span></p>
+    </div>
+
+    <div class="notices">
+      <div class="notice">
+        <p class="label">School notice · Sunday</p>
+        <p class="date">18 January 2026</p>
+        <p class="gist">Delhi's air gets worse. Classes go hybrid from 19 January.</p>
+      </div>
+      <p class="later">Two days later</p>
+      <div class="notice">
+        <p class="label">School notice · Tuesday</p>
+        <p class="date">20 January 2026</p>
+        <p class="gist">Classes VI–IX and XI come back to campus from 21 January. Nursery–V stay hybrid.</p>
+      </div>
+    </div>
+
+    <p class="foot">A replay of real notices from Sanskriti School, Delhi. The children are fictional.</p>
+    </div>
+  </section>
+
+  <section id="end" class="card" aria-label="End card">
+    <div class="inner">
+    <div class="top">
+      <p class="tape">Historical replay · 21 January 2026 · fictional children</p>
+      <h2>Two children, clear actions, with evidence behind the change.</h2>
+      <div class="recap">
+        <div>
+          <p class="who">Kabir <small>Class VIII</small></p>
+          <span class="stamp go">Goes in</span>
+        </div>
+        <div>
+          <p class="who">Mira <small>Class IV</small></p>
+          <span class="stamp hybrid">Hybrid day</span>
+        </div>
+        <div>
+          <p class="testline">Unit test moved to Thu, 22 Jan</p>
+          <p class="was">Was Wed, 21 Jan</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom">
+      <ul class="limits">
+        <li class="label">What this shows</li>
+        <li>Reviewed historical notices</li>
+        <li>A fictional family</li>
+        <li>Live PDF extraction is not demonstrated</li>
+      </ul>
+      <p class="repo"><span class="label">Code</span><span class="url">github.com/Muzaffar-codes07/kal-school-hai</span></p>
+    </div>
+    </div>
+  </section>
+
+  <script>
+    const show = () => {
+      document.body.dataset.card = location.hash === '#end' ? 'end' : 'title';
+      const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+      for (const card of document.querySelectorAll('.card')) {
+        card.style.transform = `translate(${(innerWidth - 1920 * scale) / 2}px, ${(innerHeight - 1080 * scale) / 2}px) scale(${scale})`;
+      }
+    };
+    addEventListener('hashchange', show);
+    addEventListener('resize', show);
+    show();
+  </script>
+</body>
+</html>

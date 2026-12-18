@@ -1,29 +1,18 @@
-import { createHandler as createApiHandler } from '../src/api/handler.mjs';
-import { StoreError } from '../src/store/errors.mjs';
+// What Lambda runs. The API answers every request, errors included. This adds the headers and the log line.
+import { answer } from '../src/api/handler.mjs';
 
-const HTTP_STATUS = { SCHOOL_NOT_FOUND: 404, STORE_UNAVAILABLE: 503 };
-
-export const createHandler = (store) => async (event, context) => {
-  const reply = (statusCode, body) => ({
-    statusCode,
+export const createHandler = (store, log = console.log) => async (event, context) => {
+  const { status, body, cause } = await answer(store, event);
+  const { revision, error } = body;
+  // One line per request, to match a reply's x-request-id. Never add what a family sent.
+  log(JSON.stringify({ requestId: context.awsRequestId, route: event.routeKey, status, revision, error, cause }));
+  return {
+    statusCode: status,
     headers: {
       'content-type': 'application/json',
       'cache-control': 'private, no-store',
       'x-request-id': context.awsRequestId,
     },
     body: JSON.stringify(body),
-  });
-
-  try {
-    if (event.routeKey === 'GET /v1/schools/{schoolId}/status') {
-      const head = await store.readHead(event.pathParameters.schoolId);
-      if (!head) throw new StoreError('SCHOOL_NOT_FOUND');
-      return reply(200, { schoolId: head.schoolId, revision: head.revision });
-    }
-    return createApiHandler(store)(event, context);
-  } catch (error) {
-    if (!HTTP_STATUS[error.code]) throw error;
-    if (error.cause) console.error(error.code, error.cause.name);
-    return reply(HTTP_STATUS[error.code], { error: error.code });
-  }
+  };
 };

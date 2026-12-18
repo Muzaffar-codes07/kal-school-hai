@@ -24,8 +24,17 @@ The reply shows the live revision. Its `x-request-id` header matches the request
 | Route | Who can call it | Ready |
 |---|---|---|
 | `GET /status` | Anyone | Yes |
-| `POST /plans/resolve`, `GET /revisions/{revision}/evidence/{clauseId}` | Anyone | Waiting for `src/api` |
-| `POST /notices`, `GET /notices/{noticeId}`, `POST /notices/{noticeId}/publish` | Reviewer, with AWS sign-in | Waiting for `src/api` |
+| `POST /plans/resolve`, `GET /revisions/{revision}/evidence/{clauseId}` | Anyone | Yes |
+| `POST /notices`, `GET /notices/{noticeId}`, `POST /notices/{noticeId}/publish` | A listed reviewer, with AWS sign-in | Yes |
+
+Nobody can use the reviewer routes until you list them. Each reviewer runs `aws sts get-caller-identity --query Arn --output text`, and you add the result to the deploy:
+
+```sh
+sam deploy --stack-name kal-school-hai --region ap-southeast-2 --capabilities CAPABILITY_IAM --resolve-s3 \
+  --parameter-overrides ReviewerArns=<ARN>,<ARN>
+```
+
+An ARN contains the account number, so never commit it.
 
 All routes start with `/v1/schools/{schoolId}`. Browsers may call the API from the hosted page, and from `npm run web` on your own computer.
 
@@ -38,5 +47,36 @@ SITE_ID=<SiteId> API_URL=<ApiUrl> node infra/publish-web.mjs
 It fills in the live API address, leaves out the local server and the tests, and waits until the new version is live on `SiteUrl`.
 
 We use Amplify because AWS blocks CloudFront on new accounts until Support verifies them.
+
+## Demo runs
+
+```sh
+export AWS_REGION=ap-southeast-2 TABLE_NAME=<TableName> API_URL=<ApiUrl> SITE_URL=<address of the hosted page>
+node infra/reset.mjs                        # lists what it would delete
+node infra/reset.mjs --yes                  # deletes it for good and goes back to revision 0
+node infra/seed.mjs S18                     # first run: the notices in order
+npm run test:live -- before
+node infra/seed.mjs S20
+npm run test:live -- after
+```
+
+For the second run, reset again, load `S20 S18`, and check `late`. The final plan must be the same.
+
+**Nobody may submit or publish from the start of a reset until the notices are loaded again.** A reset lists the records first and then deletes them one by one, so it can miss anything saved in between.
+
+`seed.mjs` writes straight to the table and saves no review, so these runs only prove what families read. To prove publishing, a listed reviewer has to submit and publish through the API.
+
+`test:live` only reads. It checks the status, the request ID, which website may call the API, that reviewer routes refuse signed-out callers, and the plan and its sources against `contracts/responses`.
+
+## Match a request to AWS
+
+Every request logs one line with its ID, route, status and revision, and nothing a family sent. Use the request ID shown on the page:
+
+```sh
+GROUP=$(aws cloudformation describe-stack-resource --stack-name kal-school-hai --logical-resource-id Logs --query StackResourceDetail.PhysicalResourceId --output text)
+aws logs filter-log-events --log-group-name "$GROUP" --filter-pattern '"<request ID>"' --query 'events[].message' --output text
+```
+
+In Git Bash on Windows, run `export MSYS_NO_PATHCONV=1` first.
 
 To delete everything: `sam delete --stack-name kal-school-hai --region ap-southeast-2`.

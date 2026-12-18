@@ -49,8 +49,8 @@ B's own empty `.gitkeep` placeholders.
 | Command | Result |
 |---|---|
 | `npm test` (team) | Passes, same as on `main` |
-| `uv run pytest -ra` in `src/ingest` | 129 passed, 0 failed, 0 skipped, with the PDFs and the `aws` extra |
-| The same without either, as in a fresh checkout | 32 passed, 97 skipped |
+| `uv run pytest -ra` in `src/ingest` | 160 passed, 0 failed, 0 skipped, with the PDFs and the `aws` extra |
+| The same without either, as in a fresh checkout | 39 passed, 121 skipped |
 | `uv run ruff check .`, `ruff format --check .`, `uv run mypy` | Clean |
 
 API calls to a real service: none.

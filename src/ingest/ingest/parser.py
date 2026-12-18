@@ -47,6 +47,7 @@ _DATE = re.compile(
     rf"|\b(?P<day2>\d{{1,2}})(?:st|nd|rd|th)?\s+(?P<month2>{_MONTH})\b)"
     r"(?:\s*,?\s*(?P<year>\d{4})\b)?"
 )
+_ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 _NUMERIC_DATE = re.compile(r"\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b")
 
 
@@ -89,6 +90,22 @@ def find_dates(text: str) -> tuple[list[DateMention], list[str]]:
             continue
         mentions.append(DateMention(value, match.start()))
     return mentions, questions
+
+
+def read_end_date(until: str | None) -> date | None:
+    """The date in `effectiveUntil`. None means no end is known, as in "until further notice".
+
+    Raises ValueError if the text names a date that cannot be read with certainty.
+    """
+    if until is None:
+        return None
+    found = [date.fromisoformat(text) for text in _ISO_DATE.findall(until)]
+    found += [mention.value for mention in find_dates(until)[0]]
+    if len(found) == 1:
+        return found[0]
+    if found or re.search(rf"\d|\b(?:{_MONTH})\b", until):
+        raise ValueError(f"cannot read one certain end date in '{until}'")
+    return None
 
 
 # --- grades ----------------------------------------------------------------------------
@@ -212,7 +229,7 @@ _BOILERPLATE = re.compile(
 )
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
 _STARTS = re.compile(r"\bfrom\s+(?P<tomorrow>tomorrow\b\s*,?\s*)?(?=[A-Z])")
-_UNTIL = re.compile(r"\b(?:un)?till? further notice\b", re.IGNORECASE)
+_UNTIL = re.compile(rf"\b(?:un)?till?\s+(?:further notice\b|{_DATE.pattern})", re.IGNORECASE)
 _NEGATION = re.compile(r"\b(?:not|no longer|cancelled|except|unless)\b", re.IGNORECASE)
 _AUDIENCE = re.compile(r"^Students attending classes (?:online|in physical mode)\b")
 _CITATION = re.compile(

@@ -6,18 +6,24 @@ this module refuses. A named reviewer has to add it with `correct`, so the addit
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 from ingest.models import GRADE_ORDER, Fact, NoticeDraft
-from ingest.parser import body_blocks
+from ingest.parser import body_blocks, read_end_date
 from ingest.pdf_extractor import SourceDocument, TextBlock
 
 SCHOOL_ID = "sanskriti"
 SERIES = "winter"
 
-# Not from the circulars: contracts/README.md says these dates "mark the fixture window".
-# A printed effective date replaces the start.
-REPLAY_WINDOW = {"S18": ("2026-01-19", "2026-01-22"), "S20": ("2026-01-21", "2026-01-22")}
+# The team's demo policy, NOT dates from the circulars: contracts/README.md says they "mark the
+# fixture window" and do not mean that a school policy expired. The format requires both dates, so
+# these fill in what a fact leaves open. A fact's own start or end always comes first. This is the
+# only place to change them.
+REPLAY_WINDOW = {
+    "S18": (date(2026, 1, 19), date(2026, 1, 22)),
+    "S20": (date(2026, 1, 21), date(2026, 1, 22)),
+}
 
 # The stable clause IDs agreed for the replay. Anything else is named after its topic.
 CLAUSE_NAMES = {("S20", "lessons", "HYBRID"): "junior", ("S20", "lessons", "IN_PERSON"): "senior"}
@@ -51,8 +57,10 @@ def to_contract(draft: NoticeDraft, document: SourceDocument) -> dict[str, Any]:
         problems.append("the issue date is missing")
     clauses = []
     for fact in carried_facts(draft):
-        missing = _missing(fact)
-        problems += [f"{fact.factId}: {item}" for item in missing]
+        missing = [f"{fact.factId}: {item}" for item in _missing(fact)]
+        if draft.noticeId in REPLAY_WINDOW:
+            missing += [f"{fact.factId}.{item}" for item in _date_problems(draft.noticeId, fact)]
+        problems += missing
         if not missing and not problems:
             clauses.append(_clause(draft, fact, document))
     ids = [clause["id"] for clause in clauses]
@@ -83,6 +91,44 @@ def _missing(fact: Fact) -> list[str]:
     return missing
 
 
+def _covered_dates(notice_id: str, fact: Fact) -> tuple[date, date]:
+    """First and last day the clause applies."""
+    start, end = REPLAY_WINDOW[notice_id]
+    return fact.effectiveDate or start, read_end_date(fact.effectiveUntil) or end
+
+
+def _borrowed_dates(notice_id: str, fact: Fact) -> list[str]:
+    start, end = REPLAY_WINDOW[notice_id]
+    borrowed = [] if fact.effectiveDate else [f"from {start}"]
+    return borrowed if read_end_date(fact.effectiveUntil) else [*borrowed, f"through {end}"]
+
+
+def replay_dates(draft: NoticeDraft) -> list[str]:
+    """The exported dates that the team chose, so that nobody takes them for the school's."""
+    borrowed = {fact.factId: _borrowed_dates(draft.noticeId, fact) for fact in carried_facts(draft)}
+    return [f"{fact_id} {' and '.join(dates)}" for fact_id, dates in borrowed.items() if dates]
+
+
+def _date_problems(notice_id: str, fact: Fact) -> list[str]:
+    """Dates that would make the clause useless or contradictory for a parent."""
+    try:
+        first, last = _covered_dates(notice_id, fact)
+    except ValueError as error:
+        return [f"effectiveUntil: {error}"]
+    problems = []
+    if first > last:
+        name = "effectiveDate" if fact.effectiveDate else "effectiveUntil"
+        borrowed = " and ".join(_borrowed_dates(notice_id, fact))
+        source = f"; {borrowed} is our replay window, not the notice" if borrowed else ""
+        problems.append(
+            f"{name}: the clause would run from {first} through {last}, so it would never apply"
+            f"{source}"
+        )
+    if fact.eventDate and TOPICS[fact.topic][1].get(fact.value) == "DATE_PENDING":
+        problems.append(f"eventDate: {fact.eventDate} is set, but the value says no date is known")
+    return problems
+
+
 def _grade_numbers(fact: Fact) -> list[int]:
     """Classes I to XII as 1 to 12. The contract has no number for Nursery."""
     return [GRADE_ORDER.index(grade) for grade in fact.grade if grade != "NURSERY"]
@@ -91,7 +137,7 @@ def _grade_numbers(fact: Fact) -> list[int]:
 def _clause(draft: NoticeDraft, fact: Fact, document: SourceDocument) -> dict[str, Any]:
     topic, values = TOPICS[fact.topic]
     value = values[fact.value]
-    start, through = REPLAY_WINDOW[draft.noticeId]
+    first, last = _covered_dates(draft.noticeId, fact)
     name = CLAUSE_NAMES.get((draft.noticeId, topic, value), topic)
     clause: dict[str, Any] = {
         "id": f"{draft.noticeId}-{name}",
@@ -99,8 +145,8 @@ def _clause(draft: NoticeDraft, fact: Fact, document: SourceDocument) -> dict[st
         "issuer": SCHOOL_ID,
         "series": SERIES,
         "issued": str(draft.issueDate),
-        "from": str(fact.effectiveDate or start),
-        "through": through,
+        "from": str(first),
+        "through": str(last),
         "topic": topic,
         "value": value,
         "grades": _grade_numbers(fact),

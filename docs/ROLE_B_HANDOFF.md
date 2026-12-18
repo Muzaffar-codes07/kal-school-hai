@@ -32,6 +32,8 @@ For your information:
 - S18 *advises* cameras on and N95 masks; S20 *instructs* N95 masks, RFID, winter uniform and a packed
   tiffin. The contract has no topic for these in January, so they stay in the review record.
 - S20 gives no start date for "Nursery to V will continue in hybrid mode".
+- No clause has an end date from the school. `through` is always the replay window, 22 January, so please
+  do not show it to parents as an expiry date.
 
 ## Role C: parent screen
 

@@ -40,6 +40,22 @@ review export S20                     # the notice in the format of contracts/no
 `--set FIELD=null` clears a field, and list fields take commas. `confirm` and `correct` work only
 if the result still matches the PDF; anything you add that is not printed stays visible as a warning.
 
+### Where the dates come from
+
+| Kind | Where it is | Example |
+|---|---|---|
+| Printed in the circular | `evidence`, `eventDate`, `previousDates` | S20 moves the tests to 22 January |
+| Start and end of one instruction | `effectiveDate`, `effectiveUntil` | S18: from 19 January, "until further notice" |
+| The team's replay window | `REPLAY_WINDOW` in `src/ingest/ingest/contract.py` | `through` is 22 January |
+
+Starts and ends are read from the circular or added by a named reviewer. If one is unknown it stays
+`null`, and only the export fills it in from the replay window, because the team format requires both.
+**The window's last day is not an expiry date from the school.** `export` lists every date it took from
+the window. A fact with its own dates keeps them, even after 22 January.
+
+A fact is refused if it ends before it starts, or if its test date is outside its own dates. The export
+also refuses a clause that would never apply, such as one that starts after the window with no known end.
+
 ## Send it
 
 ```sh

@@ -173,7 +173,7 @@ for (const code of ['STALE_REVISION', 'STALE_DRAFT', 'STORE_UNAVAILABLE']) {
     };
     const { install } = await setup(store);
     await install('S18', 0);
-    assert.equal(attempts, store.readReceipt ? 1 : 2);
+    assert.equal(attempts, 1);
     assert.equal((await store.readHead(schoolId)).revision, 1);
     assert.equal(await store.readRevision(schoolId, 2), null);
   });

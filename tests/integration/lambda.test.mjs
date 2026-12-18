@@ -35,9 +35,9 @@ test('a store failure is the agreed 503', async () => {
   assert.deepEqual([reply.statusCode, reply.body], [503, agreed.body]);
 });
 
-test('routes that are not built yet say so', async () => {
+test('the plan route rejects a missing body before reading the store', async () => {
   const reply = await call(createMemoryStore(), 'POST /v1/schools/{schoolId}/plans/resolve');
-  assert.deepEqual([reply.statusCode, reply.body], [501, { error: 'NOT_BUILT_YET' }]);
+  assert.deepEqual([reply.statusCode, reply.body], [400, { error: 'BAD_JSON' }]);
 });
 
 test('seeding S18 then S20 gives revision 2 with both notices approved', async () => {
@@ -59,4 +59,26 @@ test('seeding twice changes nothing', async () => {
   await seed(store, ['S18']);
   await seed(store, ['S18']);
   assert.equal((await store.readHead('sanskriti')).revision, 1);
+});
+
+test('Lambda serves the published family, checks coverage and keeps reviewer routes private', async () => {
+  const store = createMemoryStore();
+  await seed(store, ['S18']);
+  const handle = createHandler(store);
+  const send = async (routeKey, body, params) => {
+    const reply = await handle({
+      routeKey, pathParameters: { schoolId: 'sanskriti', ...params }, body: JSON.stringify(body),
+    }, { awsRequestId: 'req-2' });
+    assert.equal(reply.headers['x-request-id'], 'req-2');
+    assert.equal(reply.headers['cache-control'], 'private, no-store');
+    return [reply.statusCode, JSON.parse(reply.body)];
+  };
+  const resolve = 'POST /v1/schools/{schoolId}/plans/resolve';
+  assert.deepEqual(await send(resolve, load('requests/family')), [200, load('responses/before')]);
+  assert.deepEqual(await send(resolve, load('requests/test-yes')), [422, { error: 'UNSUPPORTED_DAY' }]);
+  assert.deepEqual(await send('GET /v1/schools/{schoolId}/revisions/{revision}/evidence/{clauseId}',
+    undefined, { revision: '1', clauseId: 'S18-exam' }), [200, load('evidence')['S18-exam']]);
+  assert.deepEqual(await send('POST /v1/schools/{schoolId}/notices', load('notices/S20')),
+    [403, { error: 'REVIEWER_REQUIRED' }]);
+  assert.equal(await store.readDraft('sanskriti', 'S20'), null);
 });

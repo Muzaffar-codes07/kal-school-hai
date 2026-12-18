@@ -15,8 +15,6 @@ async function commit(store, command) {
     return await store.commitRevision(command);
   } catch (error) {
     if (!['STALE_DRAFT', 'STALE_REVISION', 'STORE_UNAVAILABLE'].includes(error.code)) throw error;
-    // The original memory store (#1) checks receipts inside commitRevision.
-    if (!store.readReceipt) return store.commitRevision(command);
     const saved = await store.readReceipt(command);
     if (saved) return saved;
     throw error;

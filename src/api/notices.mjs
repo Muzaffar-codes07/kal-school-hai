@@ -23,7 +23,7 @@ export async function review(store, event, readBody, { reviewers, sources }) {
     request = publicationRequest(schoolId, noticeId, body, key);
     // Only an authorized reviewer can retrieve a prior command's receipt.
     // The draft may have since been replaced, or the head may have advanced.
-    const saved = await store.readReceipt?.(request);
+    const saved = await store.readReceipt(request);
     if (saved) return [200, saved];
   }
   const [head, draft] = await Promise.all([store.readHead(schoolId), store.readDraft(schoolId, noticeId)]);

@@ -1,0 +1,151 @@
+// Checks the parent screen's wording against every shared sample reply. No browser needed.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import * as copy from './copy.js';
+import { pupils, request, school } from './family.js';
+import {
+  ApiError, describeChild, describeError, describeHeader, formatDate,
+  isSafeUrl, validateEvidence, validatePlan,
+} from './view.js';
+
+const load = path => JSON.parse(readFileSync(new URL(`../contracts/${path}`, import.meta.url), 'utf8'));
+const samples = readdirSync(new URL('../contracts/responses/', import.meta.url))
+  .map(file => ({ file, body: load(`responses/${file}`) }))
+  .filter(sample => Array.isArray(sample.body.children));
+const after = load('responses/after.json');
+const before = load('responses/before.json');
+// A raw API code, a template slot left unfilled, or a missing value.
+const RAW = /\b[A-Z]{2,}(?:_[A-Z]+)+\b|\{\w+\}|\bnull\b|\bundefined\b|\bNaN\b/;
+const unlistedPrefix = copy.unlisted.split('{')[0];
+
+// The pupil as the parent entered it for that sample's request.
+function pupilFor(file, ref) {
+  const sent = file.startsWith('test-') ? load(`requests/${file}`) : request;
+  const base = pupils.find(p => p.ref === ref);
+  return { ...base, ...sent.children.find(c => c.ref === ref), name: base.name };
+}
+
+const viewOf = (plan, ref, file = 'after.json') => describeChild(plan.children.find(c => c.ref === ref), pupilFor(file, ref));
+const factOf = (view, key) => view.facts.find(f => f.key === key);
+
+test('the family request is the shared example request', () => {
+  assert.deepEqual(request, load('requests/family.json'));
+});
+
+test('every sample reply reads as plain words', () => {
+  for (const { file, body } of samples) {
+    for (const child of body.children) {
+      const view = describeChild(child, pupilFor(file, child.ref));
+      const words = [view.stamp, view.reason, view.next, view.grade,
+        ...view.facts.flatMap(f => [f.label, f.text, f.note])].filter(Boolean);
+      for (const line of words) {
+        assert.doesNotMatch(line, RAW, `${file} ${child.ref}: "${line}"`);
+        assert(!line.startsWith(unlistedPrefix), `${file} ${child.ref} has no wording: "${line}"`);
+      }
+      assert.notEqual(view.stamp, copy.actions.fallback.stamp, `${file} ${child.ref}: unknown action`);
+      assert.notEqual(view.reason, copy.reasons.fallback, `${file} ${child.ref}: unknown reason`);
+      assert.deepEqual(view.facts.slice(0, 3).map(f => f.key), ['lessons', 'exam', 'transport']);
+    }
+  }
+});
+
+test('after S20: Kabir goes in, the test moved to 22 January, no pickup time is invented', () => {
+  const kabir = viewOf(after, 'K');
+  assert.equal(kabir.stamp, copy.actions.GO_FOR_CLASS.stamp);
+  const exam = factOf(kabir, 'exam');
+  assert.match(exam.text, /22 Jan/);
+  assert.match(exam.text, /Check that this includes Kabir’s class/); // S20 names no class (B, #5)
+  assert.match(exam.note, /21 Jan/);
+  assert(exam.changed && exam.strike);
+  assert.deepEqual(exam.evidence, ['S20-exam']);
+  assert.equal(factOf(kabir, 'transport').note, copy.noPickupTime);
+});
+
+test('after S20: Mira stays hybrid and the school request never reads as a rule', () => {
+  const mira = viewOf(after, 'M');
+  assert.equal(mira.stamp, copy.actions.HYBRID.stamp);
+  const ask = factOf(mira, 'request');
+  assert.match(ask.text, /request, not a rule/);
+  assert.doesNotMatch(ask.text, /\b(must|required|compulsory|have to)\b/i);
+  const exam = factOf(mira, 'exam');
+  assert(exam.muted);
+  assert.deepEqual(exam.evidence, [], 'no notice is offered as proof of the parent’s own answer');
+});
+
+test('before S20: the test is postponed without a date and the bus is unknown', () => {
+  const kabir = viewOf(before, 'K', 'before.json');
+  assert.equal(kabir.stamp, copy.actions.HYBRID.stamp);
+  assert.match(factOf(kabir, 'exam').text, /No date given yet/); // S18 gives no date (B, #5)
+  const bus = factOf(kabir, 'transport');
+  assert(bus.unknown);
+  assert.equal(bus.text, copy.unknown);
+});
+
+test('the late S18 reply shows the same thing as after', () => {
+  const late = load('responses/late.json');
+  for (const ref of ['K', 'M']) assert.deepEqual(viewOf(late, ref), viewOf(after, ref));
+});
+
+test('replies for another school, day or family are rejected', () => {
+  assert.equal(validatePlan(after, request, school.id), after);
+  const bad = [
+    { ...after, schoolId: 'elsewhere' },
+    { ...after, day: '2026-01-22' },
+    { ...after, revision: '2' },
+    { ...after, children: after.children.slice(0, 1) },
+    null,
+  ];
+  for (const plan of bad) assert.throws(() => validatePlan(plan, request, school.id), ApiError);
+});
+
+test('evidence must match the clause and only https links are opened', () => {
+  const evidence = load('evidence.json');
+  assert.equal(validateEvidence(evidence['S20-exam'], 'S20-exam'), evidence['S20-exam']);
+  assert.throws(() => validateEvidence(evidence['S20-exam'], 'S20-senior'), ApiError);
+  assert(isSafeUrl(evidence['S20-exam'].url));
+  for (const url of ['javascript:alert(1)', 'http://example.com/a.pdf', 'data:text/html,x', '', undefined]) {
+    assert.equal(isSafeUrl(url), false, String(url));
+  }
+});
+
+test('errors use the agreed messages', () => {
+  const agreed = load('errors.json');
+  const unavailable = describeError(new ApiError(503, { error: 'STORE_UNAVAILABLE' }));
+  assert.equal(unavailable.detail, agreed.find(e => e.status === 503).ui);
+  assert(unavailable.retry);
+  assert.equal(describeError(new ApiError(422, { error: 'UNSUPPORTED_DAY' })).retry, false);
+  assert(describeError(new ApiError(0)).retry);
+  assert(describeError(new ApiError('BAD_RESPONSE')).retry);
+  assert.match(describeError(new ApiError(500)).detail, /500/);
+});
+
+test('dates read as school calendar dates', () => {
+  assert.equal(formatDate('2026-01-21'), 'Wednesday, 21 January 2026');
+  assert.equal(formatDate('2026-01-22', 'short'), 'Thu, 22 Jan');
+  assert.equal(describeHeader(after).basis, 'Based on notices up to Tue, 20 Jan · plan revision 2');
+});
+
+test('notices that disagree are never shown as "nothing said"', () => {
+  const child = structuredClone(after.children[0]);
+  child.action = 'CHECK_SCHOOL';
+  child.exam = { ...child.exam, state: 'CONFLICT', value: null, newDate: null, evidence: ['S18-exam', 'S20-exam'] };
+  child.transport = { state: 'CONFLICT', value: null, evidence: ['S20-transport', 'S18-lessons'] };
+  child.request = { state: 'CONFLICT', value: null, evidence: ['S20-request'] };
+  const view = describeChild(child, pupils[0]);
+  assert.equal(view.stamp, copy.actions.CHECK_SCHOOL.stamp);
+  assert.match(view.next, /disagree/);
+  for (const key of ['exam', 'transport', 'request']) {
+    const fact = factOf(view, key);
+    assert(fact, `${key} is shown`);
+    assert.equal(fact.text, copy.conflict, key);
+    assert(fact.conflict && !fact.unknown, key);
+    assert(fact.evidence.length > 0, `${key} keeps Why? so each notice can be opened`);
+    assert.notEqual(fact.text, copy.unknown);
+    assert.doesNotMatch(fact.text, /No update|Not stated/);
+  }
+  // The parent's own "no test" still wins: a disagreement about a test the child doesn't sit is not theirs.
+  const mira = structuredClone(after.children[1]);
+  mira.exam = { ...mira.exam, state: 'CONFLICT', evidence: ['S20-exam'] };
+  assert(factOf(describeChild(mira, pupils[1]), 'exam').muted);
+});

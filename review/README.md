@@ -21,6 +21,10 @@ export KSH_REVIEWERS=<your-name>      # comma-separated list of allowed names
 
 Each record stores the SHA-256 of its PDF, so `validate` fails if the school ever changes the file.
 
+`examples/*.json` quotes only the seven facts that go to the API. For the others it holds the page, the
+block and a hash of the quote. The tool restores those quotes from your PDFs or from `examples/local/`,
+which git ignores, so `show` always prints all of them. Do not commit that folder.
+
 ## Review a notice
 
 ```sh

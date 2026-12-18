@@ -1,7 +1,7 @@
 # Role B handoff
 
-`examples/S18.json` and `examples/S20.json` are B's private review records: 24 facts, each with its
-page, block and exact wording. They are **not** the API format. `notice-review export` turns a
+`examples/S18.json` and `examples/S20.json` are B's review records: 24 facts, each with its page and
+block. The seven facts that go to the API also have their exact wording. They are **not** the API format. `notice-review export` turns a
 reviewed record into the format of `contracts/notices`. **No fact has been reviewed yet.**
 
 ## For everyone: scope that the circulars do not print
@@ -35,8 +35,8 @@ For your information:
 
 ## Role C: parent screen
 
-- Exact quotations are in `examples/*.json` under `evidence`, if you want more than the summaries in
-  `contracts/evidence.json`. Please ask A before adding them to the contract.
+- Exact quotations for the API facts are in `examples/*.json` under `evidence`, if you want more than
+  the summaries in `contracts/evidence.json`. Please ask A before adding them to the contract.
 - S20 *requests* that junior pupils attend. It gives no pickup time, only "regular timings".
 - Until a reviewer settles S20-exam, "your Class VIII test moved" is our reading, not a quotation.
 
@@ -45,7 +45,8 @@ For your information:
 - `infra/seed.mjs` on `d/dynamodb` marks the sample clauses `approved: true` with reviewer
   `seed-script`. That is fine for a test table. For the demo, please publish through review instead,
   or label the data as seeded.
-- The client signs with AWS SigV4 for `execute-api`, following `infra/template.yaml`. It has only been
-  tested offline with fake keys. I need the API address and a reviewer login to try it for real.
+- The client signs with AWS SigV4 for `execute-api`, following `infra/template.yaml`. D has
+  run it against the live API: sign-in works and the notice routes answer `NOT_BUILT_YET`. I still need a
+  reviewer login.
 - Suggested, your decision: a CI job that runs `uv run pytest` in `src/ingest`. The current check runs
   the Node tests only.

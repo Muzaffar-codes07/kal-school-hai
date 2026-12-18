@@ -16,10 +16,17 @@
           "type": "string"
         },
         "evidence": {
-          "minLength": 1,
-          "pattern": "\\S",
-          "title": "Evidence",
-          "type": "string"
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "title": "Evidence",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "factId": {
           "pattern": "^[A-Za-z0-9]+-F\\d{2,}$",
@@ -226,6 +233,11 @@
             }
           ],
           "default": null
+        },
+        "evidenceSha256": {
+          "description": "Present when the quote itself is not published",
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
         }
       },
       "required": [

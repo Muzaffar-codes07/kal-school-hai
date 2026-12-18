@@ -1,7 +1,13 @@
-"""Draft files on disk. Every path that could destroy human work refuses instead."""
+"""Draft files on disk. Every path that could destroy human work refuses instead.
+
+The repository will be public, so <noticeId>.json quotes only the facts that go to the API. The
+other quotes are replaced by their SHA-256 and kept in local/, which git ignores. Loading puts
+them back from there or from the PDF, so the rest of the code always sees the full record.
+"""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -11,9 +17,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from ingest.contract import TOPICS
 from ingest.models import NoticeDraft
-from ingest.parser import NoticeExtractor
-from ingest.pdf_extractor import SourceDocument, extract_document
+from ingest.parser import NoticeExtractor, split_sentences
+from ingest.pdf_extractor import SourceDocument, UnreadablePdfError, extract_document
 from ingest.validator import DraftInvalidError, Issue, check_against_source, errors, parse_draft
 
 # A draft may be saved without these, but it cannot be submitted or published.
@@ -26,7 +33,7 @@ class DraftProtectedError(Exception):
 
 @dataclass(frozen=True)
 class Store:
-    """`data_dir` holds <noticeId>.json, circulars/ and import_failures.json."""
+    """`data_dir` holds <noticeId>.json, circulars/, local/ and import_failures.json."""
 
     data_dir: Path
 
@@ -48,6 +55,7 @@ class Store:
             raw = json.loads(path.read_text(encoding="utf-8"))
         except json.JSONDecodeError as error:
             raise DraftInvalidError([Issue("invalid_json", path.name, str(error))]) from error
+        self._restore_quotes(notice_id, raw)
         draft = parse_draft(raw)
         if draft.noticeId != notice_id:
             message = f"file contains notice {draft.noticeId}"
@@ -55,7 +63,59 @@ class Store:
         return draft
 
     def save(self, draft: NoticeDraft) -> None:
-        _write_json(self.draft_path(draft.noticeId), draft.model_dump(mode="json"))
+        raw = draft.model_dump(mode="json")
+        withheld = [fact for fact in raw["facts"] if fact["topic"] not in TOPICS]
+        quotes = {fact["factId"]: fact["evidence"] for fact in withheld}
+        for fact in withheld:
+            fact["evidenceSha256"] = _sha256(fact["evidence"])
+            fact["evidence"] = None
+        self.quotes_path(draft.noticeId).parent.mkdir(exist_ok=True)
+        _write_json(self.quotes_path(draft.noticeId), quotes)
+        _write_json(self.draft_path(draft.noticeId), raw)
+
+    def quotes_path(self, notice_id: str) -> Path:
+        return self.data_dir / "local" / f"{notice_id}.quotes.json"
+
+    def _restore_quotes(self, notice_id: str, raw: Any) -> None:
+        """Put back quotes stored as a hash. Only the exact sentence is accepted."""
+        facts = raw.get("facts") if isinstance(raw, dict) else None
+        withheld = [
+            fact
+            for fact in (facts if isinstance(facts, list) else [])
+            if isinstance(fact, dict) and fact.get("evidence") is None and "evidenceSha256" in fact
+        ]
+        if not withheld:
+            return
+        candidates = self._local_quotes(notice_id)
+        if {fact["evidenceSha256"] for fact in withheld} - candidates.keys():
+            candidates |= self._pdf_sentences(raw)
+        missing = []
+        for fact in withheld:
+            quote = candidates.get(fact["evidenceSha256"])
+            if quote is None:
+                missing.append(str(fact.get("factId")))
+            else:
+                fact["evidence"] = quote
+                del fact["evidenceSha256"]
+        if missing:
+            message = f"no local quote for {', '.join(missing)}; download the PDF, see review/"
+            raise DraftInvalidError([Issue("quote_not_local", f"{notice_id}.json", message)])
+
+    def _local_quotes(self, notice_id: str) -> dict[str, str]:
+        path = self.quotes_path(notice_id)
+        if not path.exists():
+            return {}
+        quotes: dict[str, str] = json.loads(path.read_text(encoding="utf-8"))
+        return {_sha256(quote): quote for quote in quotes.values()}
+
+    def _pdf_sentences(self, raw: dict[str, Any]) -> dict[str, str]:
+        try:
+            path = self.data_dir / "circulars" / Path(raw["source"]["file"]).name
+            document = extract_document(path, raw["source"]["url"])
+        except (KeyError, TypeError, UnreadablePdfError):
+            return {}  # reported by the caller as a missing quote
+        sentences = (s for block in document.blocks for s in split_sentences(block.text))
+        return {_sha256(sentence): sentence for sentence in sentences}
 
     def document(self, draft: NoticeDraft) -> SourceDocument:
         return extract_document(self.data_dir / "circulars" / draft.source.file, draft.source.url)
@@ -76,6 +136,10 @@ class Store:
         remaining = self.failures()
         if remaining.pop(notice_id, None) is not None:
             _write_json(self.failures_path, remaining)
+
+
+def _sha256(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def _write_json(path: Path, content: Any) -> None:

@@ -280,7 +280,15 @@ def publish_blockers(draft: NoticeDraft, fact_ids: set[str]) -> list[Issue]:
 
 
 def json_schema() -> dict[str, Any]:
+    """Describes the files, where store.py replaces some quotes by their hash."""
     schema = NoticeDraft.model_json_schema()
+    properties = schema["$defs"]["Fact"]["properties"]
+    properties["evidence"] = {"anyOf": [properties["evidence"], {"type": "null"}]}
+    properties["evidenceSha256"] = {
+        "description": "Present when the quote itself is not published",
+        "pattern": "^[0-9a-f]{64}$",
+        "type": "string",
+    }
     return {"$schema": "https://json-schema.org/draft/2020-12/schema", **schema}
 
 

@@ -72,7 +72,7 @@
     {
       "page": 1,
       "anchor": "p1-b04",
-      "evidence": "Some activities planned for the coming days will be rescheduled.",
+      "evidence": null,
       "factId": "S18-F02",
       "category": "activities",
       "topic": "planned_activities",
@@ -89,12 +89,13 @@
       "notStated": [],
       "openQuestions": [],
       "reviewStatus": "draft",
-      "review": null
+      "review": null,
+      "evidenceSha256": "5d1f6dfbc9d840ad4d4a59c53d552c08dc9cf867592070d150fd31aef98d4a28"
     },
     {
       "page": 1,
       "anchor": "p1-b04",
-      "evidence": "Students will be informed of the revised schedule in due course.",
+      "evidence": null,
       "factId": "S18-F03",
       "category": "activities",
       "topic": "planned_activities",
@@ -111,7 +112,8 @@
       "notStated": [],
       "openQuestions": [],
       "reviewStatus": "draft",
-      "review": null
+      "review": null,
+      "evidenceSha256": "f598c54604a01555617cc711d6d2dbc7b2bc77434fb53e2989c8665d953afbdd"
     },
     {
       "page": 1,
@@ -141,7 +143,7 @@
     {
       "page": 1,
       "anchor": "p1-b05",
-      "evidence": "There may not be a one-week gap to accommodate the rescheduled Unit Tests.",
+      "evidence": null,
       "factId": "S18-F05",
       "category": "unit_test",
       "topic": "unit_test_notice_period",
@@ -158,12 +160,13 @@
       "notStated": [],
       "openQuestions": [],
       "reviewStatus": "draft",
-      "review": null
+      "review": null,
+      "evidenceSha256": "0df89a58500c09e24131a18a171d7a57c8175eed3d2459bcd859ac1587def6eb"
     },
     {
       "page": 1,
       "anchor": "p1-b05",
-      "evidence": "Students are therefore advised to prepare well for the upcoming assessments.",
+      "evidence": null,
       "factId": "S18-F06",
       "category": "unit_test",
       "topic": "unit_test_preparation",
@@ -180,12 +183,13 @@
       "notStated": [],
       "openQuestions": [],
       "reviewStatus": "draft",
-      "review": null
+      "review": null,
+      "evidenceSha256": "77c8592a82cd8cd066fc752b00d228e5c9ef7a6b140f1249421be15202cd5eaa"
     },
     {
       "page": 1,
       "anchor": "p1-b06",
-      "evidence": "Parents and students are requested to regularly check the school website and Google Classroom for further updates.",
+      "evidence": null,
       "factId": "S18-F07",
       "category": "communication",
       "topic": "updates",
@@ -202,12 +206,13 @@
       "notStated": [],
       "openQuestions": [],
       "reviewStatus": "draft",
-      "review": null
+      "review": null,
+      "evidenceSha256": "48356b9d8d5904cadb992fb578356ac7db402e736040de8405bf31da54755ce0"
     },
     {
       "page": 1,
       "anchor": "p1-b07",
-      "evidence": "Students attending classes online are advised to keep their cameras switched on and join each class as per the day’s timetable.",
+      "evidence": null,
       "factId": "S18-F08",
       "category": "lessons",
       "topic": "online_participation",
@@ -224,12 +229,13 @@
       "notStated": [],
       "openQuestions": [],
       "reviewStatus": "draft",
-      "review": null
+      "review": null,
+      "evidenceSha256": "32046b480c7bcfe2286081095a429dcc9df1630de3438baabc3f417f661ff203"
     },
     {
       "page": 1,
       "anchor": "p1-b07",
-      "evidence": "Students attending classes online are advised to keep their cameras switched on and join each class as per the day’s timetable.",
+      "evidence": null,
       "factId": "S18-F09",
       "category": "lessons",
       "topic": "online_participation",
@@ -246,12 +252,13 @@
       "notStated": [],
       "openQuestions": [],
       "reviewStatus": "draft",
-      "review": null
+      "review": null,
+      "evidenceSha256": "32046b480c7bcfe2286081095a429dcc9df1630de3438baabc3f417f661ff203"
     },
     {
       "page": 1,
       "anchor": "p1-b07",
-      "evidence": "Students attending classes in physical mode are advised to wear N95 masks for their safety.",
+      "evidence": null,
       "factId": "S18-F10",
       "category": "health_safety",
       "topic": "mask",
@@ -268,7 +275,8 @@
       "notStated": [],
       "openQuestions": [],
       "reviewStatus": "draft",
-      "review": null
+      "review": null,
+      "evidenceSha256": "3d7e1678911296cf0e132c9f4ca561e3dab02008cbad052cec6e64fd06e458b4"
     }
   ],
   "unclassifiedText": []

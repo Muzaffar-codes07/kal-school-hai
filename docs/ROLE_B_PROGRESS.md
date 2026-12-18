@@ -4,8 +4,9 @@ Last updated: Friday, 18 December 2026. How to run everything: [review/README.md
 
 ## Done
 
-- S18 and S20 read into `examples/`: 10 and 14 facts with page, block and exact wording.
-- Every quotation, date and grade checked against the PDFs. The files are byte-identical to the
+- S18 and S20 read into `examples/`: 10 and 14 facts with page and block. Only the seven facts that go
+  to the API are quoted there. The other quotes stay on the reviewer's computer.
+- Every quotation, topic, value, date and grade checked against the PDFs. The files are byte-identical to the
   school's public copies.
 - Validation, review command, and export to the team's notice format.
 - Client for the three reviewer routes, tested against a **mock only**.
@@ -22,7 +23,8 @@ Last updated: Friday, 18 December 2026. How to run everything: [review/README.md
 ## How it works
 
 `pdf_extractor` splits a PDF into numbered blocks. `parser` turns sentences into facts with fixed rules.
-`validator` checks each fact against the PDF. A person reviews. `contract` converts the record to the
+`validator` reads each quoted sentence again and compares every field with it, so a
+fact that contradicts its sentence, has an unknown topic or is missing stops the export. A person reviews. `contract` converts the record to the
 team format, and `api_client` sends it.
 
 Fixed rules are repeatable and need no AWS access, but they only know wording like these two notices.
@@ -47,7 +49,8 @@ B's own empty `.gitkeep` placeholders.
 | Command | Result |
 |---|---|
 | `npm test` (team) | Passes, same as on `main` |
-| `uv run pytest` in `src/ingest` | 100 passed, 0 failed, 0 skipped, with the PDFs downloaded |
+| `uv run pytest -ra` in `src/ingest` | 129 passed, 0 failed, 0 skipped, with the PDFs and the `aws` extra |
+| The same without either, as in a fresh checkout | 32 passed, 97 skipped |
 | `uv run ruff check .`, `ruff format --check .`, `uv run mypy` | Clean |
 
 API calls to a real service: none.

@@ -97,7 +97,7 @@
     {
       "page": 1,
       "anchor": "p1-b04",
-      "evidence": "To ensure the health and safety of students, air purifiers will be operational in all classrooms to maintain clean and safe air quality.",
+      "evidence": null,
       "factId": "S20-F03",
       "category": "health_safety",
       "topic": "air_purifiers",
@@ -114,12 +114,13 @@
       "notStated": [],
       "openQuestions": [],
       "reviewStatus": "draft",
-      "review": null
+      "review": null,
+      "evidenceSha256": "cc6c67ab7d472cea967ac8c72f0a44173c8f31cfab71378071a319c8f6369bb6"
     },
     {
       "page": 1,
       "anchor": "p1-b04",
-      "evidence": "The school is well-equipped to provide a safe environment for all students.",
+      "evidence": null,
       "factId": "S20-F04",
       "category": "health_safety",
       "topic": "school_readiness",
@@ -136,7 +137,8 @@
       "notStated": [],
       "openQuestions": [],
       "reviewStatus": "draft",
-      "review": null
+      "review": null,
+      "evidenceSha256": "ab5b9848b9f769357fa4f47b3502c71a0d1ff696878e8219cb79ec7d1b6eee0d"
     },
     {
       "page": 1,
@@ -194,7 +196,7 @@
     {
       "page": 1,
       "anchor": "p1-b07",
-      "evidence": "Wear N95 masks and RFID at all times during school hours.",
+      "evidence": null,
       "factId": "S20-F07",
       "category": "health_safety",
       "topic": "mask",
@@ -211,12 +213,13 @@
       "notStated": [],
       "openQuestions": [],
       "reviewStatus": "draft",
-      "review": null
+      "review": null,
+      "evidenceSha256": "0fdf080b8d5287483303b2dcb7c9bd3cbc634686bfca504c4e819c98760a4095"
     },
     {
       "page": 1,
       "anchor": "p1-b07",
-      "evidence": "Wear N95 masks and RFID at all times during school hours.",
+      "evidence": null,
       "factId": "S20-F08",
       "category": "health_safety",
       "topic": "rfid",
@@ -233,12 +236,13 @@
       "notStated": [],
       "openQuestions": [],
       "reviewStatus": "draft",
-      "review": null
+      "review": null,
+      "evidenceSha256": "0fdf080b8d5287483303b2dcb7c9bd3cbc634686bfca504c4e819c98760a4095"
     },
     {
       "page": 1,
       "anchor": "p1-b09",
-      "evidence": "Students must wear their winter uniform.",
+      "evidence": null,
       "factId": "S20-F09",
       "category": "uniform_essentials",
       "topic": "uniform",
@@ -255,12 +259,13 @@
       "notStated": [],
       "openQuestions": [],
       "reviewStatus": "draft",
-      "review": null
+      "review": null,
+      "evidenceSha256": "a0b23199c29f2c7f8592991c5bea25bc57c0ace8ecd9f185a501f469f5045343"
     },
     {
       "page": 1,
       "anchor": "p1-b10",
-      "evidence": "Bring a packed tiffin from home.",
+      "evidence": null,
       "factId": "S20-F10",
       "category": "uniform_essentials",
       "topic": "tiffin",
@@ -277,12 +282,13 @@
       "notStated": [],
       "openQuestions": [],
       "reviewStatus": "draft",
-      "review": null
+      "review": null,
+      "evidenceSha256": "727774e595521c7a98512ddfe3a88b7dab9cd6e231e6342ad8ea06a1771a5be0"
     },
     {
       "page": 1,
       "anchor": "p1-b10",
-      "evidence": "Visits to the canteen are discouraged due to poor air quality.",
+      "evidence": null,
       "factId": "S20-F11",
       "category": "uniform_essentials",
       "topic": "canteen",
@@ -299,7 +305,8 @@
       "notStated": [],
       "openQuestions": [],
       "reviewStatus": "draft",
-      "review": null
+      "review": null,
+      "evidenceSha256": "86f8748f3640136c17abbb6ea0e75e15354fe884b96fe688de072c92b13feb5d"
     },
     {
       "page": 1,
@@ -333,7 +340,7 @@
     {
       "page": 1,
       "anchor": "p1-b12",
-      "evidence": "The rescheduled Unit Tests will be available in the CT_GC shortly.",
+      "evidence": null,
       "factId": "S20-F13",
       "category": "unit_test",
       "topic": "unit_test_information",
@@ -352,12 +359,13 @@
         "'CT_GC' is not explained, nor is what exactly will be available there."
       ],
       "reviewStatus": "needs_review",
-      "review": null
+      "review": null,
+      "evidenceSha256": "df6b617650a6c8ce076a03278314e0de175576226bf9327d044ce624ebc9e072"
     },
     {
       "page": 1,
       "anchor": "p1-b12",
-      "evidence": "We request that all parents and students regularly check the school website and Google Classroom for further updates on the rescheduled Unit Tests and important notifications.",
+      "evidence": null,
       "factId": "S20-F14",
       "category": "communication",
       "topic": "updates",
@@ -374,7 +382,8 @@
       "notStated": [],
       "openQuestions": [],
       "reviewStatus": "draft",
-      "review": null
+      "review": null,
+      "evidenceSha256": "8c1f912b0e5c5c35bfe093c03006066f57d4316d79641f89ff81955623b459da"
     }
   ],
   "unclassifiedText": []

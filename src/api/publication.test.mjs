@@ -12,7 +12,10 @@ const reviewer = 'arn:aws:iam::000000000000:user/test-reviewer';
 const submit = 'POST /notices', inspect = 'GET /notices/{noticeId}';
 const publish = 'POST /notices/{noticeId}/publish', resolve = 'POST /plans/resolve';
 const evidence = 'GET /revisions/{revision}/evidence/{clauseId}';
-const command = (expectedRevision, draftVersion = 1) => ({ expectedRevision, draftVersion });
+const command = (notice, expectedRevision, draftVersion = 1) => ({
+  expectedRevision, draftVersion, reviewedClauses: notice.clauses.map(c => c.id),
+});
+const s18 = load('notices/S18'), s20 = load('notices/S20');
 
 // The same tests can be run with D's isolated adapter by supplying a fresh
 // database per case in the integration harness.
@@ -37,7 +40,7 @@ async function setup(store = createMemoryStore(), sources = replaySources) {
     assert.deepEqual(inspection.body.notice, notice);
     assert.equal(inspection.body.currentRevision, revision);
     assert.equal(inspection.body.status, 'NEEDS_REVIEW');
-    const receipt = await call(publish, command(revision, draft.body.draftVersion), { noticeId, key: noticeId + revision });
+    const receipt = await call(publish, command(inspection.body.notice, revision, draft.body.draftVersion), { noticeId, key: noticeId + revision });
     assert.deepEqual(receipt.body, { schoolId, noticeId, revision: revision + 1 });
   };
   return { store, call, install, logs };
@@ -78,13 +81,13 @@ test('missing and unassigned reviewers cannot create, inspect or publish. No sel
   assert.deepEqual((await call(submit, draft)).body, load('responses/draft-s20'));
   for (const user of [null, '', reviewer + '-other']) {
     for (const route of [submit, inspect, publish]) {
-      const res = await call(route, command(0), { noticeId: 'S20', key: 'x', user });
+      const res = await call(route, command(s20, 0), { noticeId: 'S20', key: 'x', user });
       assert.equal(res.status, 403);
       assert.deepEqual(res.body, { error: 'REVIEWER_REQUIRED' });
     }
   }
   for (const patch of [{ reviewer }, { approved: true }]) {
-    assert.equal((await call(publish, { ...command(0), ...patch }, { noticeId: 'S20', key: 'x' })).status, 422);
+    assert.equal((await call(publish, { ...command(s20, 0), ...patch }, { noticeId: 'S20', key: 'x' })).status, 422);
   }
   assert.equal((await store.readHead(schoolId)).revision, 0);
   assert.equal((await store.readDraft(schoolId, 'S20')).draftVersion, 1);
@@ -115,17 +118,52 @@ test('invalid imports cannot change the last publication or replace a saved draf
   assert.deepEqual((await call(resolve, request)).body, load('responses/before'));
 });
 
+test('only an exact fact review can publish and retries preserve the original attestation', async () => {
+  const { call, install, store, logs } = await setup();
+  await install('S18', 0);
+  await call(submit, s20);
+  const opts = { noticeId: 'S20', key: 'review-s20' };
+  const body = load('requests/publish-s20');
+  const ids = body.reviewedClauses;
+  assert.deepEqual(body, command(s20, 1));
+  const send = reviewedClauses => call(publish, { ...body, reviewedClauses }, opts);
+  for (const list of [undefined, null, 'S20-exam', [1], ['bad id'], Array(51).fill('id')]) {
+    const res = await send(list);
+    assert.deepEqual([res.status, res.body.error], [422, 'INVALID_COMMAND']);
+  }
+  for (const list of [[], ids.slice(1), [...ids, 'extra'], [...ids, ids[0]], ids.with(0, ids[1])]) {
+    const res = await send(list);
+    assert.deepEqual([res.status, res.body.error], [422, 'REVIEW_INCOMPLETE']);
+  }
+  assert.equal((await store.readHead(schoolId)).revision, 1);
+  assert.equal((await store.readDraft(schoolId, 'S20')).status, 'NEEDS_REVIEW');
+  const first = await send(ids);
+  assert.equal(first.status, 200);
+  assert.deepEqual(first.body, load('responses/publish-s20'));
+  const saved = await store.readRevision(schoolId, 2);
+  assert.equal(saved.reviewer, reviewer);
+  assert.deepEqual(saved.review, {
+    draftVersion: 1, clauses: ids.toSorted(), at: new Date(saved.review.at).toISOString(),
+  });
+  assert.deepEqual(await send(ids.toReversed()), first);
+  const changed = await send(ids.slice(1));
+  assert.deepEqual([changed.status, changed.body.error], [409, 'KEY_REUSED']);
+  assert.deepEqual(await store.readRevision(schoolId, 2), saved);
+  assert.equal((await store.readHead(schoolId)).revision, 2);
+  assert(!JSON.stringify(logs).includes(reviewer));
+});
+
 test('identical commands race, retry after a newer publication, and reject key reuse', async () => {
   const { call, install, store } = await setup();
   await call(submit, load('notices/S18'));
   const opts = { noticeId: 'S18', key: 'retry' };
-  const send = () => call(publish, command(0), opts);
+  const send = () => call(publish, command(s18, 0), opts);
   const [first, other] = await Promise.all([send(), send()]);
   assert.equal(first.status, 200);
   assert.deepEqual(other, first);
   await install('S20', 1);
   assert.deepEqual(await send(), first);
-  const different = await call(publish, command(1), opts);
+  const different = await call(publish, command(s18, 1), opts);
   assert.equal(different.status, 409);
   assert.equal(different.body.error, 'KEY_REUSED');
   assert.equal((await store.readHead(schoolId)).revision, 2);
@@ -135,14 +173,14 @@ test('distinct writers race, loser previews again, then publishes without losing
   const { call, store } = await setup();
   const ids = ['S18', 'S20'];
   for (const id of ids) await call(submit, load('notices/' + id));
-  const results = await Promise.all(ids.map(noticeId => call(publish, command(0), { noticeId, key: noticeId })));
+  const results = await Promise.all(ids.map(noticeId => call(publish, command(load('notices/' + noticeId), 0), { noticeId, key: noticeId })));
   assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
   const i = results.findIndex(r => r.status === 409);
   assert.deepEqual(results[i].body, { error: 'STALE_REVISION', currentRevision: 1 });
   const noticeId = ids[i];
   const { body } = await call(inspect, null, { noticeId });
   assert.equal(body.status, 'NEEDS_REVIEW');
-  assert.equal((await call(publish, command(body.currentRevision), { noticeId, key: 'reviewed' })).status, 200);
+  assert.equal((await call(publish, command(body.notice, body.currentRevision), { noticeId, key: 'reviewed' })).status, 200);
   assert.equal((await store.readHead(schoolId)).clauses.length, 7);
   assert.deepEqual((await call(resolve, request)).body, load('responses/after'));
 });
@@ -150,15 +188,15 @@ test('distinct writers race, loser previews again, then publishes without losing
 test('stale, missing and future draft versions cannot publish', async () => {
   const { call } = await setup();
   const opts = { noticeId: 'S20', key: 'test' };
-  assert.equal((await call(publish, command(0), opts)).status, 404);
+  assert.equal((await call(publish, command(s20, 0), opts)).status, 404);
   await call(submit, load('notices/S20'));
   await call(submit, load('notices/S20'));
   for (const version of [1, 3]) {
-    assert.equal((await call(publish, command(0, version), opts)).body.error, 'STALE_DRAFT');
+    assert.equal((await call(publish, command(s20, 0, version), opts)).body.error, 'STALE_DRAFT');
   }
-  assert.equal((await call(publish, command(0, 2), { noticeId: 'S20' })).status, 422);
-  assert.equal((await call(publish, command(1, 2), opts)).body.error, 'STALE_REVISION');
-  assert.equal((await call(publish, command(0, 2), opts)).status, 200);
+  assert.equal((await call(publish, command(s20, 0, 2), { noticeId: 'S20' })).status, 422);
+  assert.equal((await call(publish, command(s20, 1, 2), opts)).body.error, 'STALE_REVISION');
+  assert.equal((await call(publish, command(s20, 0, 2), opts)).status, 200);
 });
 
 for (const code of ['STALE_REVISION', 'STALE_DRAFT', 'STORE_UNAVAILABLE']) {
@@ -258,9 +296,9 @@ test('check authorized retries against the saved command before reading mutable 
     return expected;
   };
   store.readDraft = store.readHead = async () => { throw new Error('unavailable'); };
-  assert.equal((await call(publish, command(0), { ...opts, user: null })).status, 403);
+  assert.equal((await call(publish, command(s18, 0), { ...opts, user: null })).status, 403);
   assert.equal(reads, 0);
-  assert.deepEqual((await call(publish, { draftVersion: 1, expectedRevision: 0 }, opts)).body, expected);
-  assert.equal((await call(publish, command(1), opts)).body.error, 'KEY_REUSED');
+  assert.deepEqual((await call(publish, command(s18, 0), opts)).body, expected);
+  assert.equal((await call(publish, command(s18, 1), opts)).body.error, 'KEY_REUSED');
   assert.equal(reads, 2);
 });

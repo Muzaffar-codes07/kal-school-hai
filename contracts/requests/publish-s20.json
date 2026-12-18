@@ -1,4 +1,5 @@
 {
   "draftVersion": 1,
-  "expectedRevision": 1
+  "expectedRevision": 1,
+  "reviewedClauses": ["S20-junior", "S20-request", "S20-senior", "S20-exam", "S20-transport"]
 }

@@ -27,8 +27,10 @@ for (const [revision, noticeId] of scenarios[scenario].entries()) {
     if (result.statusCode >= 400) throw new Error(result.body);
     return JSON.parse(result.body);
   };
-  const { draftVersion } = await send('', load('notices/' + noticeId));
-  await send('/{noticeId}/publish', { draftVersion, expectedRevision: revision });
+  const notice = load('notices/' + noticeId);
+  const { draftVersion } = await send('', notice);
+  const reviewedClauses = notice.clauses.map(c => c.id);
+  await send('/{noticeId}/publish', { draftVersion, expectedRevision: revision, reviewedClauses });
 }
 
 const port = Number(process.env.PORT || 4176);

@@ -85,7 +85,13 @@ function examFact(fact, pupil) {
   if (fact.state !== 'KNOWN') return { text: fill(copy.exam.noUpdate, vars), unknown: true };
   switch (fact.value) {
     case 'MOVED':
-      return { text: fill(copy.exam.moved, vars), note: fill(copy.exam.was, vars), strike: true, changed: true };
+      return {
+        text: fill(copy.exam.moved, vars),
+        note: fill(copy.exam.was, vars),
+        strike: true,
+        changed: true,
+        caution: fill(copy.exam.movedCaution, vars),
+      };
     case 'DATE_PENDING':
       return { text: fill(copy.exam.pending, vars), note: fill(copy.exam.was, vars), strike: true, changed: true };
     case 'IN_PERSON':
@@ -104,7 +110,10 @@ function factWords(key, fact, child, pupil) {
   if (fact.state === 'CONFLICT') return conflictFact();
   if (fact.state !== 'KNOWN') return { text: copy.unknown, unknown: true };
   const text = plainValue(key, fact.value, { name: pupil.name });
-  if (key !== 'transport') return { text };
+  const caution = copy.valueCautions[key]?.[fact.value];
+  if (caution) return { text, caution: fill(caution, { name: pupil.name }) };
+  // A pickup time only matters when buses run.
+  if (key !== 'transport' || fact.value === 'SUSPENDED') return { text };
   const note = child.pickupTime ? fill(copy.pickupAt, { time: child.pickupTime }) : copy.noPickupTime;
   return { text, note };
 }
@@ -113,6 +122,7 @@ function factWords(key, fact, child, pupil) {
 export function describeChild(child, pupil) {
   const name = pupil.name;
   const action = copy.actions[child.action] ?? copy.actions.fallback;
+  const next = copy.nextByReason[child.reason] ?? action.next;
   const facts = [];
   for (const key of FACTS) {
     const fact = normalise(child[key]);
@@ -126,12 +136,16 @@ export function describeChild(child, pupil) {
     tone: action.tone,
     stamp: action.stamp,
     reason: fill(copy.reasons[child.reason] ?? copy.reasons.fallback, { name }),
-    next: action.next ? fill(action.next, { name }) : null,
+    next: next ? fill(next, { name }) : null,
     facts,
   };
 }
 
-const factLine = fact => (fact.note ? `${fact.text}. ${fact.note}` : fact.text);
+// Join a fact's lines into one, without doubling the full stops some lines already end with.
+const sentences = parts => parts.filter(Boolean).map(s => (/[.!?]$/.test(s) ? s : `${s}.`)).join(' ');
+const factLine = fact => (fact.note || fact.caution ? sentences([fact.text, fact.note, fact.caution]) : fact.text);
+// The main line plus any caution: a caution must never drop out of the summary (B, #7).
+const mainLine = fact => (fact.caution ? sentences([fact.text, fact.caution]) : fact.text);
 
 // What changed for each child between an earlier plan and a newer one, in the words the
 // parent sees. Null when there is no earlier revision to compare against.
@@ -160,13 +174,14 @@ export function diffPlans(previous, plan, pupils) {
       items.push({
         key: fact.key,
         label: fact.label,
-        from: old ? (sameText ? factLine(old) : old.text) : copy.changes.notShown,
-        to: sameText ? factLine(fact) : fact.text,
+        from: old ? (sameText ? factLine(old) : old.text) : copy.changes.notInEarlier,
+        to: sameText ? factLine(fact) : mainLine(fact),
+        added: !old, // "from" is a placeholder, not an old line
       });
     }
     for (const old of was.facts) {
       if (!now.facts.some(f => f.key === old.key)) {
-        items.push({ key: old.key, label: old.label, from: old.text, to: copy.changes.notShown });
+        items.push({ key: old.key, label: old.label, from: old.text, to: copy.changes.noLonger });
       }
     }
     if (items.length) children.push({ ref: pupil.ref, name: pupil.name, items });
@@ -176,9 +191,9 @@ export function diffPlans(previous, plan, pupils) {
   return {
     fromRevision: revision,
     toRevision: plan.revision,
-    since: fill(copy.changes.since, { revision }),
+    since: copy.changes.since,
     summary: children.length
-      ? fill(copy.changes.summary, { names: list('conjunction').format(children.map(c => c.name)), revision })
+      ? fill(copy.changes.summary, { names: list('conjunction').format(children.map(c => c.name)) })
       : null,
     nothing: children.length ? null : fill(copy.changes.nothing, { names: list('disjunction').format(pupils.map(p => p.name)) }),
     children,
@@ -187,7 +202,9 @@ export function diffPlans(previous, plan, pupils) {
 
 export const describeHeader = plan => ({
   day: formatDate(plan.day),
-  basis: fill(copy.header.basis, { asOf: formatDate(plan.asOf, 'short'), revision: plan.revision }),
+  basis: ISO_DATE.test(plan.asOf ?? '')
+    ? fill(copy.header.basis, { asOf: formatDate(plan.asOf, 'short'), revision: plan.revision })
+    : fill(copy.header.basisNoDate, { revision: plan.revision }),
 });
 
 export function describeEvidence(record) {

@@ -162,9 +162,11 @@ function renderChanges(diff) {
       h('ul', {}, child.items.map(item => h('li', {},
         h('span', { class: 'changes-label' }, item.label),
         h('span', { class: 'changes-to' }, item.to),
-        h('span', { class: 'changes-from' }, fill(copy.changes.was, { from: item.from })),
+        h('span', { class: `changes-from${item.added ? ' is-new' : ''}` }, fill(copy.changes.was, { from: item.from })),
       ))),
     )),
+    // The slip has no Why? buttons of its own, so point to the cards (B, #7).
+    h('p', { class: 'changes-hint' }, copy.changes.hint),
   );
 }
 
@@ -187,6 +189,7 @@ function renderChild(view, revision, index, fresh, updated = new Set()) {
     // Changed text sits in an inline <mark> so the highlighter follows each wrapped line.
     h('span', { class: 'value' }, fact.changed ? h('mark', {}, fact.text) : fact.text),
     fact.note && h('span', { class: `note${fact.strike ? ' strike' : ''}` }, fact.note),
+    fact.caution && h('span', { class: 'note caution' }, fact.caution),
     fact.evidence.length > 0 && h('button', {
       type: 'button',
       class: 'why',

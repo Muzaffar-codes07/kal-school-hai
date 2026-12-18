@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import * as copy from './copy.js';
 import { pupils, request, school } from './family.js';
 import {
-  ApiError, describeChild, describeError, describeHeader, formatDate,
+  ApiError, describeChild, describeError, describeHeader, diffPlans, formatDate,
   isSafeUrl, validateEvidence, validatePlan,
 } from './view.js';
 
@@ -123,4 +123,42 @@ test('dates read as school calendar dates', () => {
   assert.equal(formatDate('2026-01-21'), 'Wednesday, 21 January 2026');
   assert.equal(formatDate('2026-01-22', 'short'), 'Thu, 22 Jan');
   assert.equal(describeHeader(after).basis, 'Based on notices up to Tue, 20 Jan · plan revision 2');
+});
+
+test('S18 to S20: what changed lists each child’s new lines in plain words', () => {
+  const diff = diffPlans(before, after, pupils);
+  assert.equal(diff.since, 'Since plan revision 1');
+  assert.equal(diff.nothing, null);
+  assert.equal(diff.summary, 'Updates for Kabir and Mira since plan revision 1');
+  const kabir = diff.children.find(c => c.ref === 'K');
+  assert.deepEqual(kabir.items.map(i => i.key), ['action', 'lessons', 'exam', 'transport']);
+  const plan = kabir.items.find(i => i.key === 'action');
+  assert.deepEqual([plan.from, plan.to], [copy.actions.HYBRID.stamp, copy.actions.GO_FOR_CLASS.stamp]);
+  const exam = kabir.items.find(i => i.key === 'exam');
+  assert.match(exam.from, /postponed/);
+  assert.equal(exam.to, 'Unit test moved to Thu, 22 Jan', 'no repeated old date in the summary line');
+  const mira = diff.children.find(c => c.ref === 'M');
+  assert.deepEqual(mira.items.map(i => i.key), ['transport', 'request'], 'Mira’s lessons and test did not change');
+  assert.equal(mira.items.find(i => i.key === 'request').from, copy.changes.notShown);
+  for (const item of diff.children.flatMap(c => c.items)) {
+    for (const line of [item.label, item.from, item.to]) assert.doesNotMatch(line, RAW, line);
+  }
+});
+
+test('what changed stays quiet unless the newer plan has a higher revision', () => {
+  assert.equal(diffPlans(null, after, pupils), null);
+  assert.equal(diffPlans(after, load('responses/late.json'), pupils), null, 'same revision');
+  assert.equal(diffPlans(after, before, pupils), null, 'older revision');
+  assert.equal(diffPlans({ revision: 1 }, after, pupils), null, 'unreadable stored plan');
+  assert.equal(diffPlans({ revision: 1, children: [] }, after, pupils), null, 'empty stored plan');
+  assert.equal(diffPlans({ revision: 1, children: before.children.slice(0, 1) }, after, pupils), null, 'stored plan missing a child');
+  assert.equal(diffPlans({ ...before, revision: '1' }, after, pupils), null, 'revision is not a number');
+  assert.equal(diffPlans({ ...before, revision: -1 }, after, pupils), null, 'negative revision');
+  assert.equal(diffPlans({ ...before, children: [{ ref: 'K' }, { ref: 'M' }] }, after, pupils), null, 'children without actions');
+});
+
+test('a newer plan that changes nothing for the family says so', () => {
+  const diff = diffPlans(after, { ...after, revision: 3 }, pupils);
+  assert.deepEqual(diff.children, []);
+  assert.equal(diff.nothing, 'A newer plan was checked. Nothing changes for Kabir or Mira.');
 });

@@ -91,6 +91,18 @@ export const errors = {
   },
 };
 
+export const changes = {
+  heading: 'What changed',
+  since: 'Since plan revision {revision}',
+  summary: 'Updates for {names} since plan revision {revision}',
+  plan: 'Plan',
+  was: 'Was: {from}',
+  notShown: 'Not mentioned',
+  // A higher revision is a newer plan, not necessarily a newer notice (an older notice can arrive last).
+  nothing: 'A newer plan was checked. Nothing changes for {names}.',
+  updated: 'Updated',
+};
+
 export const evidence = {
   heading: 'Why?',
   notice: 'School notice of {date}',

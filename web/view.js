@@ -125,6 +125,60 @@ export function describeChild(child, pupil) {
   };
 }
 
+const factLine = fact => (fact.note ? `${fact.text}. ${fact.note}` : fact.text);
+
+// What changed for each child between an earlier plan and a newer one, in the words the
+// parent sees. Null when there is no earlier revision to compare against.
+export function diffPlans(previous, plan, pupils) {
+  // The earlier plan may come from browser storage: compare only a complete, readable one.
+  const usable = previous && typeof previous === 'object'
+    && Number.isInteger(previous.revision) && previous.revision >= 0
+    && previous.revision < plan.revision
+    && Array.isArray(previous.children)
+    && pupils.every(p => previous.children.some(c => c?.ref === p.ref && typeof c.action === 'string'))
+    && pupils.every(p => plan.children.some(c => c.ref === p.ref));
+  if (!usable) return null;
+  const children = [];
+  for (const pupil of pupils) {
+    const before = previous.children.find(c => c?.ref === pupil.ref);
+    const after = plan.children.find(c => c.ref === pupil.ref);
+    const was = describeChild(before, pupil);
+    const now = describeChild(after, pupil);
+    const items = [];
+    if (was.stamp !== now.stamp) items.push({ key: 'action', label: copy.changes.plan, from: was.stamp, to: now.stamp });
+    for (const fact of now.facts) {
+      const old = was.facts.find(f => f.key === fact.key);
+      if (old && factLine(old) === factLine(fact)) continue;
+      // Show the main line; fall back to the full line when only the note differs.
+      const sameText = old?.text === fact.text;
+      items.push({
+        key: fact.key,
+        label: fact.label,
+        from: old ? (sameText ? factLine(old) : old.text) : copy.changes.notShown,
+        to: sameText ? factLine(fact) : fact.text,
+      });
+    }
+    for (const old of was.facts) {
+      if (!now.facts.some(f => f.key === old.key)) {
+        items.push({ key: old.key, label: old.label, from: old.text, to: copy.changes.notShown });
+      }
+    }
+    if (items.length) children.push({ ref: pupil.ref, name: pupil.name, items });
+  }
+  const list = type => new Intl.ListFormat('en-IN', { type });
+  const revision = previous.revision;
+  return {
+    fromRevision: revision,
+    toRevision: plan.revision,
+    since: fill(copy.changes.since, { revision }),
+    summary: children.length
+      ? fill(copy.changes.summary, { names: list('conjunction').format(children.map(c => c.name)), revision })
+      : null,
+    nothing: children.length ? null : fill(copy.changes.nothing, { names: list('disjunction').format(pupils.map(p => p.name)) }),
+    children,
+  };
+}
+
 export const describeHeader = plan => ({
   day: formatDate(plan.day),
   basis: fill(copy.header.basis, { asOf: formatDate(plan.asOf, 'short'), revision: plan.revision }),

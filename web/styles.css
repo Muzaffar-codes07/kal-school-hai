@@ -177,10 +177,17 @@ h1 .hi {
   color: var(--ink-soft);
 }
 
+.stamp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  margin: 0.9rem 0 0.55rem 0.2rem;
+}
+
 .stamp {
   display: inline-block;
   max-width: 100%;
-  margin: 0.9rem 0 0.55rem 0.2rem;
   padding: 0.45rem 0.8rem 0.3rem;
   font: 700 clamp(1.45rem, 7vw, 1.85rem)/1.05 var(--stamp);
   letter-spacing: 0.05em;
@@ -247,6 +254,84 @@ h1 .hi {
   cursor: pointer;
 }
 .why:hover { background: var(--ink); color: var(--card); }
+
+/* What changed: a teacher's red-pen correction slip above the cards. */
+
+.changes {
+  position: relative;
+  margin: 1.25rem 0 0;
+  padding: 1rem 1.1rem 1.1rem;
+  background: var(--card);
+  border: 2px dashed var(--test);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.changes h2 {
+  margin: 0;
+  font: 400 1.7rem/1 var(--display);
+  color: var(--test);
+}
+
+.changes-since { display: block; margin: 0.25rem 0 0; font-size: 0.88rem; color: var(--ink-soft); }
+.changes-none { margin: 0.5rem 0 0; font-weight: 700; }
+
+.changes summary {
+  position: relative;
+  min-height: 2.75rem;
+  padding-right: 2.5rem;
+  list-style: none;
+  cursor: pointer;
+}
+.changes summary::-webkit-details-marker { display: none; }
+.changes summary::after {
+  content: '';
+  position: absolute;
+  top: 0.55rem;
+  right: 0.3rem;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-right: 2.5px solid var(--test);
+  border-bottom: 2.5px solid var(--test);
+  transform: rotate(45deg);
+  transition: transform 0.2s ease;
+}
+.changes[open] summary::after { transform: translateY(0.3rem) rotate(-135deg); }
+.changes[open] summary { margin-bottom: 0.4rem; }
+
+.changes-child { padding-top: 0.6rem; }
+.changes-child + .changes-child { margin-top: 0.4rem; border-top: 1px dashed var(--edge); }
+.changes h3 { margin: 0 0 0.3rem; font: 400 1.25rem/1.2 var(--display); }
+.changes ul { margin: 0; padding: 0; list-style: none; }
+.changes li { display: grid; padding: 0.35rem 0; }
+
+.changes-label {
+  font: 700 0.7rem/1.6 var(--body);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.changes-to { font-weight: 700; }
+.changes-from {
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+  text-decoration: line-through 1.5px var(--test);
+}
+
+.updated {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.45rem;
+  font: 700 0.66rem/1.4 var(--body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--card);
+  background: var(--test);
+  border-radius: 999px;
+  vertical-align: 0.1em;
+}
+.stamp-row .updated { margin-left: 0; }
 
 /* Loading, problem and banner states */
 

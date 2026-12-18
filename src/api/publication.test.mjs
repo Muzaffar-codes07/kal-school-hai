@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from '../../contracts/mock.mjs';
-import { createMemoryStore } from '../store/memory.mjs';
+import { createTestStore } from '../../contracts/acceptance/store.mjs';
 import { createHandler } from './handler.mjs';
 import { replaySources } from './sources.mjs';
 import { validatePlan, validateEvidence, describeChild } from '../../web/view.js';
@@ -17,9 +17,8 @@ const command = (notice, expectedRevision, draftVersion = 1) => ({
 });
 const s18 = load('notices/S18'), s20 = load('notices/S20');
 
-// The same tests can be run with D's isolated adapter by supplying a fresh
-// database per case in the integration harness.
-async function setup(store = createMemoryStore(), sources = replaySources) {
+// The acceptance runner uses a fresh DynamoDB Local namespace per case.
+async function setup(store = createTestStore(), sources = replaySources) {
   await store.seedSchool(schoolId);
   const logs = [];
   const handle = createHandler(store, { reviewers: [reviewer], sources, audit: entry => logs.push(entry) });
@@ -169,12 +168,26 @@ test('identical commands race, retry after a newer publication, and reject key r
   assert.equal((await store.readHead(schoolId)).revision, 2);
 });
 
-test('distinct writers race, loser previews again, then publishes without losing the winner', async () => {
+test('distinct writers race, loser previews again, then publishes without losing the winner', { timeout: 15000 }, async () => {
   const { call, store } = await setup();
+  // Hold the first writer at the commit boundary until both saw revision 0.
+  const commit = store.commitRevision;
+  const gate = Promise.withResolvers();
+  let waiting = 0;
+  store.commitRevision = async command => {
+    if (++waiting === 2) gate.resolve();
+    await gate.promise;
+    return commit(command);
+  };
   const ids = ['S18', 'S20'];
   for (const id of ids) await call(submit, load('notices/' + id));
   const results = await Promise.all(ids.map(noticeId => call(publish, command(load('notices/' + noticeId), 0), { noticeId, key: noticeId })));
+  store.commitRevision = commit;
   assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
+  const winner = results.find(r => r.status === 200).body;
+  assert.equal(winner.revision, 1);
+  assert.equal((await store.readRevision(schoolId, 1)).noticeId, winner.noticeId);
+  assert.equal(await store.readRevision(schoolId, 2), null);
   const i = results.findIndex(r => r.status === 409);
   assert.deepEqual(results[i].body, { error: 'STALE_REVISION', currentRevision: 1 });
   const noticeId = ids[i];
@@ -201,7 +214,7 @@ test('stale, missing and future draft versions cannot publish', async () => {
 
 for (const code of ['STALE_REVISION', 'STALE_DRAFT', 'STORE_UNAVAILABLE']) {
   test('recover an existing receipt after ' + code, async () => {
-    const store = createMemoryStore();
+    const store = createTestStore();
     const commit = store.commitRevision;
     let attempts = 0;
     store.commitRevision = async cmd => {
@@ -219,7 +232,7 @@ for (const code of ['STALE_REVISION', 'STALE_DRAFT', 'STORE_UNAVAILABLE']) {
 
 test('transport correction and independent conflicting exam dates through the service', async () => {
   const sources = structuredClone(replaySources);
-  const { call, install } = await setup(createMemoryStore(), sources);
+  const { call, install } = await setup(createTestStore(), sources);
   await install('S20', 0);
   const original = (await call(resolve, request)).body;
   // Synthetic sources registered only in this isolated test.
@@ -259,7 +272,7 @@ test('transport correction and independent conflicting exam dates through the se
 
 test('deny by default, ignore forged identity headers, never log request data or errors', async () => {
   const logs = [];
-  const store = createMemoryStore();
+  const store = createTestStore();
   const handle = createHandler(store, { reviewers: [], audit: entry => logs.push(entry) });
   const event = {
     routeKey: 'POST /v1/schools/{schoolId}/notices',
@@ -280,7 +293,7 @@ test('deny by default, ignore forged identity headers, never log request data or
 });
 
 test('check authorized retries against the saved command before reading mutable state', async () => {
-  const store = createMemoryStore();
+  const store = createTestStore();
   const { call, install } = await setup(store);
   await install('S18', 0);
   const expected = { schoolId, noticeId: 'S18', revision: 1 };

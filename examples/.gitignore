@@ -1,0 +1,4 @@
+# Written when an import fails, for the local reviewer only
+import_failures.json
+# Quotes that are not published; the files here hold their hashes instead
+local/

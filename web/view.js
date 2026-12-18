@@ -1,0 +1,157 @@
+// Pure functions that turn API replies into what the parent reads. No DOM here,
+// so `npm test` can check every sample reply in Node.
+import * as copy from './copy.js';
+
+export const FACTS = ['lessons', 'exam', 'transport', 'request', 'onlineAttendance', 'restriction'];
+// Always shown, even when unknown. The others appear only when a notice says something.
+const CORE = new Set(['lessons', 'exam', 'transport']);
+const UNKNOWN = Object.freeze({ state: 'UNKNOWN', value: null, evidence: [] });
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export class ApiError extends Error {
+  constructor(status, body = null) {
+    super(`API error ${status}`);
+    this.status = status;
+    this.body = body;
+  }
+}
+
+export const fill = (text, values = {}) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+
+// API dates are school-local calendar dates, so format them in UTC to avoid shifting the day.
+export function formatDate(iso, style = 'long') {
+  const match = ISO_DATE.exec(iso ?? '');
+  if (!match) return iso ?? '';
+  const date = new Date(Date.UTC(+match[1], +match[2] - 1, +match[3]));
+  const options = style === 'short'
+    ? { weekday: 'short', day: 'numeric', month: 'short' }
+    : { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+  return new Intl.DateTimeFormat('en-IN', { ...options, timeZone: 'UTC' }).format(date);
+}
+
+export const classLabel = grade => fill(copy.classLabel, { grade: ROMAN[grade] ?? grade });
+
+export function isSafeUrl(url) {
+  try {
+    return new URL(url).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+// Reject a reply for another school, another day or a different family before showing it.
+export function validatePlan(plan, request, schoolId) {
+  const ok = plan && typeof plan === 'object'
+    && plan.schoolId === schoolId
+    && plan.day === request.day
+    && Number.isInteger(plan.revision) && plan.revision >= 0
+    && Array.isArray(plan.children)
+    && request.children.every(c => plan.children.some(p => p?.ref === c.ref && typeof p.action === 'string'));
+  if (!ok) throw new ApiError('BAD_RESPONSE');
+  return plan;
+}
+
+export function validateEvidence(record, clauseId) {
+  const ok = record && typeof record === 'object'
+    && record.clauseId === clauseId
+    && typeof record.summary === 'string';
+  if (!ok) throw new ApiError('BAD_RESPONSE');
+  return record;
+}
+
+function normalise(fact) {
+  if (!fact || typeof fact !== 'object') return UNKNOWN;
+  return { ...fact, evidence: Array.isArray(fact.evidence) ? fact.evidence : [] };
+}
+
+const plainValue = (key, value, vars) => {
+  const words = copy.values[key]?.[value];
+  return words ? fill(words, vars) : fill(copy.unlisted, { value });
+};
+
+function examFact(fact, pupil) {
+  const vars = {
+    name: pupil.name,
+    kind: copy.examKinds[pupil.exam?.kind] ?? copy.examKinds.fallback,
+    date: formatDate(fact.originalDate ?? pupil.exam?.originalDate, 'short'),
+    to: formatDate(fact.newDate, 'short'),
+  };
+  // "No test" comes from the parent's own details, so no notice is offered as proof.
+  if (fact.applies === 'NO') {
+    return { text: fill(copy.exam.none, vars), note: copy.exam.noneNote, muted: true, evidence: [] };
+  }
+  if (fact.state === 'CONFLICT') return conflictFact();
+  if (fact.state !== 'KNOWN') return { text: fill(copy.exam.noUpdate, vars), unknown: true };
+  switch (fact.value) {
+    case 'MOVED':
+      return { text: fill(copy.exam.moved, vars), note: fill(copy.exam.was, vars), strike: true, changed: true };
+    case 'DATE_PENDING':
+      return { text: fill(copy.exam.pending, vars), note: fill(copy.exam.was, vars), strike: true, changed: true };
+    case 'IN_PERSON':
+      return { text: fill(fact.applies === 'YES' ? copy.exam.inPerson : copy.exam.inPersonMaybe, vars) };
+    default:
+      return { text: fill(copy.unlisted, { value: fact.value }) };
+  }
+}
+
+// The notices said something but disagree: never show this as "nothing was said".
+// The Why? button stays, so the parent can open each notice.
+const conflictFact = () => ({ text: copy.conflict, note: copy.conflictNote, conflict: true });
+
+function factWords(key, fact, child, pupil) {
+  if (key === 'exam') return examFact(fact, pupil);
+  if (fact.state === 'CONFLICT') return conflictFact();
+  if (fact.state !== 'KNOWN') return { text: copy.unknown, unknown: true };
+  const text = plainValue(key, fact.value, { name: pupil.name });
+  if (key !== 'transport') return { text };
+  const note = child.pickupTime ? fill(copy.pickupAt, { time: child.pickupTime }) : copy.noPickupTime;
+  return { text, note };
+}
+
+// pupil: one entry from family.js (name, grade and exam details the parent entered).
+export function describeChild(child, pupil) {
+  const name = pupil.name;
+  const action = copy.actions[child.action] ?? copy.actions.fallback;
+  const facts = [];
+  for (const key of FACTS) {
+    const fact = normalise(child[key]);
+    if (fact.state !== 'KNOWN' && fact.state !== 'CONFLICT' && !CORE.has(key)) continue;
+    facts.push({ key, label: copy.labels[key], evidence: fact.evidence, ...factWords(key, fact, child, pupil) });
+  }
+  return {
+    ref: child.ref,
+    name,
+    grade: classLabel(pupil.grade),
+    tone: action.tone,
+    stamp: action.stamp,
+    reason: fill(copy.reasons[child.reason] ?? copy.reasons.fallback, { name }),
+    next: action.next ? fill(action.next, { name }) : null,
+    facts,
+  };
+}
+
+export const describeHeader = plan => ({
+  day: formatDate(plan.day),
+  basis: fill(copy.header.basis, { asOf: formatDate(plan.asOf, 'short'), revision: plan.revision }),
+});
+
+export function describeEvidence(record) {
+  return {
+    title: fill(copy.evidence.notice, { date: formatDate(record.issued) }),
+    where: fill(copy.evidence.where, { page: record.page, anchor: record.anchor }),
+    summary: record.summary,
+    url: isSafeUrl(record.url) ? record.url : null,
+  };
+}
+
+export function describeError(error) {
+  const status = error?.status ?? 0;
+  const pick = (message, retry) => ({ ...message, retry });
+  if (status === 0) return pick(copy.errors.offline, true);
+  if (status === 'BAD_RESPONSE') return pick(copy.errors.unreadable, true);
+  if (status === 'NOT_CONFIGURED') return pick(copy.errors.notConfigured, false);
+  if (status === 422) return pick(copy.errors.unsupported, false);
+  if (status === 503) return pick(copy.errors.unavailable, true);
+  return { title: copy.errors.other.title, detail: fill(copy.errors.other.detail, { status }), retry: true };
+}

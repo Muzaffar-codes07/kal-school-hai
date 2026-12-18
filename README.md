@@ -26,8 +26,8 @@ npm run mock -- after   # local API at http://127.0.0.1:4174
 | Owner | Area | Folders |
 |---|---|---|
 | A · Vedanshu | Decisions and API | `src/domain` `src/api` `contracts` |
-| B | Circulars and review | `src/ingest` `review` `examples` |
-| C | Parent screen and video | `web` `demo` |
+| B · Shivam | Circulars and review | `src/ingest` `review` `examples` |
+| C · Tuhin | Parent screen and video | `web` `demo` |
 | D · Muzaffar | AWS, storage and integration | `infra` `src/store` `tests/integration` |
 
 ## How we work
@@ -50,5 +50,6 @@ To change anything in `contracts`, ask A first and update the example request an
 ## AI tools used
 
 - Claude Code
+- Codex
 
 Add any other tool you use here. The submission has to list them all.

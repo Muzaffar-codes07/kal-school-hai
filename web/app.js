@@ -1,0 +1,224 @@
+// Parent screen: fetch the plan, render each child, open the notice behind each fact.
+// All API text goes through textContent, never innerHTML.
+import { API_BASE } from './config.js';
+import { pupils, request, school } from './family.js';
+import * as copy from './copy.js';
+import {
+  ApiError, describeChild, describeError, describeEvidence, describeHeader,
+  fill, formatDate, validateEvidence, validatePlan,
+} from './view.js';
+
+const root = `${API_BASE}/v1/schools/${school.id}`;
+const $ = id => document.getElementById(id);
+const main = $('plan');
+const meta = $('meta');
+const dayEl = $('day');
+const refresh = $('refresh');
+const sheet = $('why');
+
+let latest = 0; // sequence number of the newest plan request
+let shown = null; // the plan on screen
+let checkedAt = null;
+let shownRequestId = null; // x-request-id of the reply on screen, when the API exposes it
+const sources = new Map(); // `${revision}/${clauseId}` -> Promise<evidence record>
+
+function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value == null || value === false) continue;
+    if (key === 'class') el.className = value;
+    else if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
+    else el.setAttribute(key, value === true ? '' : value);
+  }
+  el.append(...children.flat().filter(child => child != null && child !== false));
+  return el;
+}
+
+// The API's request ID ties what the parent sees to the Lambda log. A browser can read it
+// only if the API lists x-request-id in Access-Control-Expose-Headers.
+const REQUEST_ID = /^[\w.:-]{1,128}$/;
+
+async function fetchJson(path, init = {}) {
+  if (!API_BASE) throw new ApiError('NOT_CONFIGURED');
+  let res;
+  try {
+    res = await fetch(root + path, { ...init, cache: 'no-store', signal: AbortSignal.timeout(10_000) });
+  } catch {
+    throw new ApiError(0);
+  }
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, body);
+  const id = res.headers.get('x-request-id');
+  return { body, requestId: id && REQUEST_ID.test(id) ? id : null };
+}
+
+const getJson = async (path, init) => (await fetchJson(path, init)).body;
+
+const clock = date => date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+
+function setBusy(busy) {
+  refresh.disabled = busy;
+  refresh.classList.toggle('is-busy', busy);
+  main.setAttribute('aria-busy', String(busy));
+}
+
+async function load() {
+  const seq = ++latest;
+  setBusy(true);
+  if (!shown) renderPending();
+  try {
+    const { body, requestId } = await fetchJson('/plans/resolve', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(request),
+    });
+    const plan = validatePlan(body, request, school.id);
+    if (seq !== latest) return; // a newer request is in flight
+    if (shown && plan.revision < shown.revision) {
+      // Keep the newer plan, but say so: this happens when the service is reset between demo takes.
+      renderBanner(fill(copy.ui.olderPlan, { older: plan.revision, shown: shown.revision }), { reload: true });
+      return;
+    }
+    const fresh = !shown || plan.revision !== shown.revision;
+    shown = plan;
+    shownRequestId = requestId;
+    checkedAt = new Date();
+    renderPlan(plan, fresh);
+  } catch (error) {
+    if (seq !== latest) return;
+    if (shown) renderBanner(fill(copy.ui.refreshFailed, { time: clock(checkedAt) }));
+    else renderError(error);
+  } finally {
+    if (seq === latest) setBusy(false);
+  }
+}
+
+function renderPending() {
+  meta.textContent = copy.header.checking;
+  main.replaceChildren(...pupils.map(() => h('article', { class: 'card skeleton', 'aria-hidden': 'true' },
+    h('span', { class: 'bar w35' }),
+    h('span', { class: 'bar w60 tall' }),
+    h('span', { class: 'bar w90' }),
+    h('span', { class: 'bar w75' }),
+    h('span', { class: 'bar w80' }),
+  )));
+}
+
+function renderPlan(plan, fresh) {
+  const header = describeHeader(plan);
+  renderService();
+  dayEl.textContent = header.day;
+  meta.replaceChildren(
+    h('span', {}, header.basis),
+    h('span', { class: 'checked' }, fill(copy.header.checked, { time: clock(checkedAt) })),
+  );
+  main.replaceChildren(...pupils.map((pupil, i) => {
+    const child = plan.children.find(c => c.ref === pupil.ref);
+    return renderChild(describeChild(child, pupil), plan.revision, i, fresh);
+  }));
+}
+
+function renderChild(view, revision, index, fresh) {
+  return h('article', {
+    class: `card tone-${view.tone}${fresh ? ' fresh' : ''}`,
+    style: `--i:${index}`,
+    'aria-labelledby': `name-${view.ref}`,
+  },
+  h('h2', { id: `name-${view.ref}` }, view.name, h('span', { class: 'grade' }, view.grade)),
+  h('p', { class: 'stamp' }, view.stamp),
+  h('p', { class: 'reason' }, view.reason),
+  view.next && h('p', { class: 'next' }, view.next),
+  h('dl', { class: 'facts' }, view.facts.map(fact => h('div', {
+    class: ['fact', fact.unknown && 'is-unknown', fact.muted && 'is-muted', fact.changed && 'is-changed', fact.conflict && 'is-conflict'].filter(Boolean).join(' '),
+  },
+  h('dt', {}, fact.label),
+  h('dd', {},
+    // Changed text sits in an inline <mark> so the highlighter follows each wrapped line.
+    h('span', { class: 'value' }, fact.changed ? h('mark', {}, fact.text) : fact.text),
+    fact.note && h('span', { class: `note${fact.strike ? ' strike' : ''}` }, fact.note),
+    fact.evidence.length > 0 && h('button', {
+      type: 'button',
+      class: 'why',
+      'aria-label': `${copy.ui.why} ${view.name}, ${fact.label}`,
+      onclick: () => openWhy(view.name, fact, revision),
+    }, copy.ui.why),
+  )))));
+}
+
+function renderError(error) {
+  const message = describeError(error);
+  meta.textContent = '';
+  main.replaceChildren(h('article', { class: 'card tone-check problem', role: 'alert' },
+    h('h2', {}, message.title),
+    h('p', {}, message.detail),
+    h('div', { class: 'actions' },
+      message.retry && h('button', { type: 'button', class: 'btn', onclick: load }, copy.ui.retry),
+      h('a', { class: 'btn ghost', href: school.site, target: '_blank', rel: 'noopener noreferrer' }, copy.ui.official),
+    ),
+  ));
+}
+
+// Footer line: which API answered and, for the demo's AWS shot, the request ID of the plan on screen.
+function renderService() {
+  $('service').replaceChildren(
+    API_BASE ? fill(copy.ui.service, { host: new URL(API_BASE).host }) : '',
+    shownRequestId ? h('span', { class: 'request-id' }, fill(copy.ui.requestId, { id: shownRequestId })) : '',
+  );
+}
+
+// A note above the plan on screen. `reload` swaps Try again for a full page reload.
+function renderBanner(text, { reload = false } = {}) {
+  main.querySelector('.banner')?.remove();
+  main.prepend(h('div', { class: 'banner', role: 'status' },
+    h('p', {}, text),
+    reload
+      ? h('button', { type: 'button', class: 'btn small', onclick: () => location.reload() }, copy.ui.reload)
+      : h('button', { type: 'button', class: 'btn small', onclick: load }, copy.ui.retry),
+  ));
+}
+
+// Evidence always comes from the revision the parent is looking at.
+function openWhy(name, fact, revision) {
+  $('why-context').textContent = `${name} · ${fact.label}: ${fact.text}`;
+  $('why-sources').replaceChildren(...fact.evidence.map(id => {
+    const slot = h('section', { class: 'source' });
+    loadSource(slot, id, revision);
+    return slot;
+  }));
+  sheet.showModal();
+}
+
+async function loadSource(slot, id, revision) {
+  const key = `${revision}/${id}`;
+  slot.setAttribute('aria-busy', 'true');
+  slot.replaceChildren(h('p', { class: 'loading' }, copy.evidence.loading));
+  try {
+    if (!sources.has(key)) {
+      sources.set(key, getJson(`/revisions/${revision}/evidence/${encodeURIComponent(id)}`)
+        .then(record => validateEvidence(record, id)));
+    }
+    const source = describeEvidence(await sources.get(key));
+    slot.replaceChildren(
+      h('p', { class: 'src-title' }, source.title),
+      h('p', { class: 'src-where' }, source.where),
+      h('p', { class: 'src-summary' }, h('span', { class: 'src-label' }, copy.evidence.summaryLabel), ' ', source.summary),
+      source.url && h('a', { class: 'btn', href: source.url, target: '_blank', rel: 'noopener noreferrer' },
+        copy.evidence.open, h('span', { 'aria-hidden': 'true' }, ' ↗')),
+    );
+  } catch {
+    sources.delete(key);
+    slot.replaceChildren(
+      h('p', {}, copy.evidence.failed),
+      h('button', { type: 'button', class: 'btn small', onclick: () => loadSource(slot, id, revision) }, copy.ui.retry),
+    );
+  } finally {
+    slot.removeAttribute('aria-busy');
+  }
+}
+
+$('why-close').addEventListener('click', () => sheet.close());
+sheet.addEventListener('click', event => { if (event.target === sheet) sheet.close(); });
+refresh.addEventListener('click', load);
+dayEl.textContent = formatDate(request.day);
+renderService();
+load();

@@ -30,6 +30,7 @@ const service = async (t, { mode = 'after', broken = {} } = {}) => {
     if (req.url === base + '/status') return send(200, { schoolId: 'sanskriti', revision: 2 });
     if (req.url.startsWith(base + '/notices')) return send(signedOut, {});
     if (req.method === 'GET') return samples(req, res);
+    if (req.method !== 'POST' || req.url !== base + '/plans/resolve') return send(404, {});
     const body = await text(req);
     if (JSON.parse(body).day === UNCOVERED_DAY) return send(...unknownDay);
     return samples(Object.assign(Readable.from([body]), { method: req.method, url: req.url }), res);
@@ -75,6 +76,12 @@ test('a website the API does not allow is caught', async (t) => {
 
 test('a wrong answer for an uncovered day is caught', async (t) => {
   assert.deepEqual(await failures(t, { broken: { unknownDay: [200, {}] } }), ['a day with no notices is refused']);
+});
+
+test('a stray request, such as an editor looking for open ports, does not break the sample service', { timeout: 5000 }, async (t) => {
+  const url = await service(t);
+  assert.equal((await fetch(url, { method: 'HEAD' })).status, 404);
+  assert.equal((await fetch(url, { method: 'POST' })).status, 404);
 });
 
 test('a service that is down fails every check instead of crashing', async () => {

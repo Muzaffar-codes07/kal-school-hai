@@ -68,6 +68,23 @@ For the second run, reset again, load `S20 S18`, and check `late`. The final pla
 
 `test:live` only reads. It checks the status, the request ID, which website may call the API, that reviewer routes refuse signed-out callers, and the plan and its sources against `contracts/responses`.
 
+## Competing publishes
+
+```sh
+npm run test:races -- draft <stack>               # submits S18 and S20, publishes nothing, shows what to check
+npm run test:races -- race <stack> <review code>  # publishes them against each other, for real
+```
+
+Both steps take the API and the table from the one stack you name, and refuse a stack with a website, because families may be using it. The first step also stops, before it sends anything, if the school has a revision or either notice already has a draft.
+
+**Use a new stack that nobody else touches, and delete it afterwards** with `sam delete --stack-name <stack>`. This account can host only one website, so deploy it from a copy of the built template without `Site`, `SiteBranch`, their two outputs and the `AllowOrigins` line that names `Site`.
+
+**A person has to review the drafts in between.** Publishing records that the signed-in reviewer checked every clause of those exact drafts, so check each line it shows against the two PDFs first. The review code covers the stack, the draft versions and their full text. If anything differs, nothing is published. Your ARN has to be in `ReviewerArns`.
+
+The race sends each notice twice, all four at once, against revision 0. One notice must win revision 1, the other must get `STALE_REVISION`, and repeating all four must change nothing. Every reply needs its own AWS request ID. The output gives the ID of the winner and of the refused writer, to find in the Lambda log.
+
+**What it proves:** on real AWS, a publish that lost is refused, and retries add no revision. It can't prove that the requests overlapped inside AWS. For that, use the local race in `src/api/publication.test.mjs`, which holds both writers at the commit.
+
 ## Match a request to AWS
 
 Every request logs one line with its ID, route, status and revision, and nothing a family sent. Use the request ID shown on the page:

@@ -50,6 +50,8 @@ AI assistants follow [AGENTS.md](AGENTS.md), which tells them to keep the issues
 - [Sanskriti School notice, 20 January 2026](https://sanskritischool.edu.in/News2026/Jan/JAN%2020_School%20_Offline%20Class%20Advisory.pdf)
 - [Sanskriti School notice, 14 December 2025](https://sanskritischool.edu.in/News2025/Dec/DECEMBER%2014%2C2025.pdf)
 
+[docs/CREDITS.md](docs/CREDITS.md) credits the fonts, packages and people. [docs/WRITEUP.md](docs/WRITEUP.md) is the project write-up.
+
 ## AI tools used
 
 - Claude Code

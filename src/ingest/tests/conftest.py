@@ -49,6 +49,11 @@ def extract_fixture(body, date="March 3, 2031"):
     return RuleBasedExtractor().extract(fixture_document(body, date), "T1")
 
 
+@pytest.fixture(autouse=True)
+def no_retry_pause(monkeypatch):
+    monkeypatch.setattr("ingest.api_client.RETRY_WAIT_SECONDS", 0)
+
+
 @pytest.fixture
 def store(tmp_path):
     """A throwaway folder with the real PDFs, so tests never touch examples/."""

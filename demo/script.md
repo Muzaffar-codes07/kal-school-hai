@@ -6,6 +6,8 @@ Keep this label visible throughout the parent flow: **Historical replay · 21 Ja
 
 **Recording with the site frozen:** film the current revision-2 page read-only. Do not publish, reset or deploy for a shot. The reviewed AWS replays on `cefb7f7` were [certified in #14](https://github.com/Muzaffar-codes07/kal-school-hai/issues/14#issuecomment-7847371219). For earlier checkpoints, use matching archived footage if available, or make clearly labelled stills from the linked proof summaries below. A summary still is evidence of the recorded run, not footage of a publication happening now. Muzaffar's reported 29-second AWS clip still needs Vedanshu's approval on #33 before its claims enter the final cut.
 
+**Fallback stills are ready:** `demo/cards.html#s2`, `#s3` and `#s6` are the labelled stills for shots 2, 3 and 6. They quote the plan wording from `contracts/responses/before.json` and `after.json`, and the request IDs and plan hashes from the #14 proof summaries. Use an archived capture instead only if Muzaffar supplies one that matches those proofs.
+
 | Time | What's on screen | Narration |
 |---|---|---|
 | 0:00–0:15 | Title, replay label, and the issue dates of the two school notices: 18 and 20 January 2026. Highlight the air-quality context in S18's opening paragraph. | “In winter, Delhi's bad air changes school plans overnight. One notice says hybrid. Two days later, another brings some classes back. Who goes in tomorrow, and when is the test?” |

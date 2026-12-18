@@ -1,0 +1,559 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Fact": {
+      "additionalProperties": false,
+      "properties": {
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "anchor": {
+          "description": "p<page>-b<block number>",
+          "pattern": "^p\\d+-b\\d{2,}$",
+          "title": "Anchor",
+          "type": "string"
+        },
+        "evidence": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Evidence",
+          "type": "string"
+        },
+        "factId": {
+          "pattern": "^[A-Za-z0-9]+-F\\d{2,}$",
+          "title": "Factid",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "lessons",
+            "unit_test",
+            "transport",
+            "junior_request",
+            "health_safety",
+            "uniform_essentials",
+            "activities",
+            "communication"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "topic": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Topic",
+          "type": "string"
+        },
+        "value": {
+          "description": "Normalised code; `evidence` holds the actual wording",
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Value",
+          "type": "string"
+        },
+        "obligation": {
+          "enum": [
+            "mandatory",
+            "optional",
+            "informational"
+          ],
+          "title": "Obligation",
+          "type": "string"
+        },
+        "grade": {
+          "description": "Empty means the notice names no specific grade. It does NOT mean all grades.",
+          "items": {
+            "enum": [
+              "NURSERY",
+              "I",
+              "II",
+              "III",
+              "IV",
+              "V",
+              "VI",
+              "VII",
+              "VIII",
+              "IX",
+              "X",
+              "XI",
+              "XII"
+            ],
+            "type": "string"
+          },
+          "title": "Grade",
+          "type": "array"
+        },
+        "gradeText": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Grade wording exactly as printed",
+          "title": "Gradetext"
+        },
+        "audience": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Narrower audience as printed, if any",
+          "title": "Audience"
+        },
+        "effectiveDate": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the change starts to apply",
+          "title": "Effectivedate"
+        },
+        "effectiveUntil": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "End of validity as printed, if any",
+          "title": "Effectiveuntil"
+        },
+        "eventDate": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When a test takes place",
+          "title": "Eventdate"
+        },
+        "previousDates": {
+          "description": "Dates the test was moved from",
+          "items": {
+            "format": "date",
+            "type": "string"
+          },
+          "title": "Previousdates",
+          "type": "array"
+        },
+        "pickupTime": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Only for transport, only if printed",
+          "title": "Pickuptime"
+        },
+        "notStated": {
+          "description": "Fields that matter for this fact but that the notice does not give",
+          "items": {
+            "enum": [
+              "grade",
+              "effectiveDate",
+              "eventDate",
+              "pickupTime"
+            ],
+            "type": "string"
+          },
+          "title": "Notstated",
+          "type": "array"
+        },
+        "openQuestions": {
+          "description": "Ambiguities that a human must settle",
+          "items": {
+            "type": "string"
+          },
+          "title": "Openquestions",
+          "type": "array"
+        },
+        "reviewStatus": {
+          "enum": [
+            "draft",
+            "needs_review",
+            "reviewed"
+          ],
+          "title": "Reviewstatus",
+          "type": "string"
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Review"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "page",
+        "anchor",
+        "evidence",
+        "factId",
+        "category",
+        "topic",
+        "value",
+        "obligation",
+        "grade",
+        "gradeText",
+        "audience",
+        "effectiveDate",
+        "effectiveUntil",
+        "eventDate",
+        "previousDates",
+        "pickupTime",
+        "notStated",
+        "openQuestions",
+        "reviewStatus"
+      ],
+      "title": "Fact",
+      "type": "object"
+    },
+    "Reference": {
+      "additionalProperties": false,
+      "description": "An external circular that the notice cites.",
+      "properties": {
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "anchor": {
+          "description": "p<page>-b<block number>",
+          "pattern": "^p\\d+-b\\d{2,}$",
+          "title": "Anchor",
+          "type": "string"
+        },
+        "evidence": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Evidence",
+          "type": "string"
+        },
+        "authority": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Authority",
+          "type": "string"
+        },
+        "number": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Number",
+          "type": "string"
+        },
+        "date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Date"
+        }
+      },
+      "required": [
+        "page",
+        "anchor",
+        "evidence",
+        "authority",
+        "number",
+        "date"
+      ],
+      "title": "Reference",
+      "type": "object"
+    },
+    "Review": {
+      "additionalProperties": false,
+      "description": "Audit record of a human decision on one fact. It is not a publication approval.",
+      "properties": {
+        "reviewer": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Reviewer",
+          "type": "string"
+        },
+        "reviewedAt": {
+          "format": "date-time",
+          "title": "Reviewedat",
+          "type": "string"
+        },
+        "action": {
+          "enum": [
+            "confirmed",
+            "corrected",
+            "flagged"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "previousValues": {
+          "additionalProperties": true,
+          "description": "Values replaced by a human correction, by field name",
+          "title": "Previousvalues",
+          "type": "object"
+        },
+        "factHash": {
+          "description": "Detects edits made after the review",
+          "title": "Facthash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reviewer",
+        "reviewedAt",
+        "action",
+        "factHash"
+      ],
+      "title": "Review",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "description": "File name inside circulars/",
+          "pattern": "^[^/\\\\]+\\.pdf$",
+          "title": "File",
+          "type": "string"
+        },
+        "url": {
+          "description": "Public original",
+          "pattern": "^https://\\S+$",
+          "title": "Url",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "pageCount": {
+          "minimum": 1,
+          "title": "Pagecount",
+          "type": "integer"
+        },
+        "extractor": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Extractor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "url",
+        "sha256",
+        "pageCount",
+        "extractor"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "SourceRef": {
+      "additionalProperties": false,
+      "description": "Where a statement is printed. `evidence` is verbatim except for collapsed whitespace.",
+      "properties": {
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "anchor": {
+          "description": "p<page>-b<block number>",
+          "pattern": "^p\\d+-b\\d{2,}$",
+          "title": "Anchor",
+          "type": "string"
+        },
+        "evidence": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Evidence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "page",
+        "anchor",
+        "evidence"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schemaversion",
+      "type": "string"
+    },
+    "noticeId": {
+      "description": "Project ID (S18, S20); not printed on the notice",
+      "pattern": "^[A-Za-z0-9]+$",
+      "title": "Noticeid",
+      "type": "string"
+    },
+    "printedNoticeId": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The school's own number, if printed",
+      "title": "Printednoticeid"
+    },
+    "reviewVersion": {
+      "description": "Counts local review decisions. The API assigns its own draftVersion.",
+      "minimum": 1,
+      "title": "Reviewversion",
+      "type": "integer"
+    },
+    "reviewStatus": {
+      "enum": [
+        "draft",
+        "needs_review",
+        "reviewed"
+      ],
+      "title": "Reviewstatus",
+      "type": "string"
+    },
+    "issuer": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Issuer"
+    },
+    "issuerSource": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SourceRef"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "issueDate": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Issuedate"
+    },
+    "issueDateSource": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SourceRef"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "references": {
+      "items": {
+        "$ref": "#/$defs/Reference"
+      },
+      "title": "References",
+      "type": "array"
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    },
+    "openQuestions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Openquestions",
+      "type": "array"
+    },
+    "facts": {
+      "items": {
+        "$ref": "#/$defs/Fact"
+      },
+      "title": "Facts",
+      "type": "array"
+    },
+    "unclassifiedText": {
+      "description": "Sentences no rule understood. Listed so that nothing is dropped silently.",
+      "items": {
+        "$ref": "#/$defs/SourceRef"
+      },
+      "title": "Unclassifiedtext",
+      "type": "array"
+    }
+  },
+  "required": [
+    "noticeId",
+    "printedNoticeId",
+    "reviewVersion",
+    "reviewStatus",
+    "issuer",
+    "issuerSource",
+    "issueDate",
+    "issueDateSource",
+    "references",
+    "source",
+    "openQuestions",
+    "facts",
+    "unclassifiedText"
+  ],
+  "title": "NoticeDraft",
+  "type": "object"
+}

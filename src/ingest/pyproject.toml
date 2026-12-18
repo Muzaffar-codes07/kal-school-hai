@@ -1,0 +1,42 @@
+[project]
+name = "kal-school-hai-ingest"
+version = "0.1.0"
+description = "Role B: circular ingestion, validation and human review"
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2.7,<3", "pypdf>=5,<7"]
+
+[project.optional-dependencies]
+# Signs reviewer requests to the deployed API. Local work does not need it.
+aws = ["botocore[crt]>=1.41"]
+
+[project.scripts]
+notice-review = "ingest.review:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "jsonschema>=4.20", "ruff>=0.6", "mypy>=1.11"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["ingest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+per-file-ignores = { "tests/*" = ["S"] }
+
+[tool.mypy]
+strict = true
+packages = ["ingest"]
+
+[[tool.mypy.overrides]]
+module = "botocore.*"
+ignore_missing_imports = true

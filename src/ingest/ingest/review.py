@@ -18,7 +18,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from ingest.api_client import ApiContractError, ApiError, ApiUnavailableError, NoticeApi
-from ingest.contract import ContractError, carried_facts, to_contract
+from ingest.contract import ContractError, carried_facts, replay_dates, to_contract
 from ingest.models import Fact, NoticeDraft, Review, ReviewAction
 from ingest.parser import RuleBasedExtractor
 from ingest.pdf_extractor import UnreadablePdfError
@@ -310,6 +310,8 @@ def _run(args: argparse.Namespace) -> int:
         carried = carried_facts(draft)
         left_out = [fact.factId for fact in draft.facts if fact not in carried]
         print(f"no contract topic for: {', '.join(left_out) or 'none'}", file=sys.stderr)
+        team_dates = ", ".join(replay_dates(draft)) or "none"
+        print(f"replay window dates, not from the notice: {team_dates}", file=sys.stderr)
     elif args.command == "submit":
         _print_response(submit(store, _api_from_env(), args.notice_id))
     elif args.command == "status":

@@ -2,7 +2,7 @@
 
 18–20 December 2026 · All times IST. Use these times as internal targets. Tick a handoff when the receiving teammate can use it.
 
-A is Vedanshu and D is Muzaffar. Assign B and C by strength. If the team designated another submitter, replace A on the final submission task and keep exactly one submitter.
+A is Vedanshu, B is Shivam, C is Tuhin and D is Muzaffar. If the team designated another submitter, replace A on the final submission task and keep exactly one submitter.
 
 **Demo promise** — For 21 January 2026, a parent sees which sibling attends in person, the new test date, and the original source. A later forward of an older document cannot undo the update. The names and timetables are fictional. Label this a historical replay.
 
@@ -44,7 +44,7 @@ Own what is true for a child and when a change can be published. D implements yo
 
 **If behind** — Retain a single school, two grades and one relevant test per pupil. Cut generic rule editors and multi-school support.
 
-## B · Member 2 | Circulars and review
+## B · Shivam | Circulars and review
 
 Give every claim a school, scope and source a parent can open. Take this role if you are strong at careful data work or AI.
 
@@ -64,7 +64,7 @@ Give every claim a school, scope and source a parent can open. Take this role if
 
 **If behind** — Use verified manual entry with links to public originals. Drop OCR, web crawling, automatic publication and a separate admin dashboard.
 
-## C · Member 3 | Parent experience and video
+## C · Tuhin | Parent experience and video
 
 Show a family what to do next, what changed and why. Take this role if you are strong in frontend work and storytelling.
 

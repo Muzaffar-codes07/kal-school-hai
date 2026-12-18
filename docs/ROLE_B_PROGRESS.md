@@ -10,9 +10,16 @@ Last updated: Friday, 18 December 2026. How to run everything: [review/README.md
   school's public copies.
 - Validation, review command, and export to the team's notice format.
 - Client for the three reviewer routes. `publish` sends `reviewedClauses`, the clause IDs of the facts
-  marked reviewed, for the exact draft version the API holds. Tested against a mock and, on this
-  computer, the real Lambda code: `main` with #38 merged (267b959), and the same with #36 (1e3fed7) on top.
-  Both with DynamoDB Local and a simulated sign-in. **Never against the live API.**
+  marked reviewed, for the exact draft version the API holds. Tested against a mock and, on B's
+  computer, the real Lambda code with a simulated sign-in.
+- **S18 and S20 published on the live API (#19), 18 December 2026.** Muzaffar did it with the client from #46, and
+  Vedanshu confirmed both orders ([#14](https://github.com/Muzaffar-codes07/kal-school-hai/issues/14)). The API records
+  Muzaffar's sign-in as `reviewer`, not Shivam. Shivam's name is in `examples/*.json`.
+- A wrong field can be corrected before publishing (#19). Tested on one computer against the real API code: a bus fact
+  without Classes I to V became draft 1, the corrected one draft 2, and only draft 2 could be published.
+- Errors show only a code from the contract and the next step. Successful replies show only the fields and values
+  listed in `api_output.py`. Raw replies, AWS login errors and tracebacks stay off the terminal, because it may be
+  recorded.
 - Human review of the seven API facts by Shivam, against the original PDFs: 7 of 24 facts.
   S18-F01, S20-F01 and S20-F02 are confirmed. S18-F04, S20-F05, S20-F06 and S20-F12 are corrected.
 - Classes for those four corrected facts. They are the team's interpretation of the sample data, not the
@@ -24,14 +31,14 @@ Last updated: Friday, 18 December 2026. How to run everything: [review/README.md
 - [ ] Human review of the other 17 facts. None of them goes to the API.
 - [ ] The school's own meaning of three points in S20: which grades are "Middle and Senior classes" (F12), which are
       "junior classes" (F05), and what will be "available in the CT_GC" (F13).
-- [ ] Submit and publish through the real API (#19). The API is merged (#38). This waits for #36 to be merged
-      and deployed with the publisher's ARN in `ReviewerArns`. Two points that were open are settled:
-  - **Sign-in:** S20 is published from Muzaffar's AWS sign-in, with this review client. The API will
-    therefore record Muzaffar's sign-in as `reviewer`, not Shivam. Shivam's name is in `examples/*.json`.
-  - **Statement:** the publish request carries `reviewedClauses`, as in
-    `contracts/requests/publish-s20.json`. See [ROLE_B_HANDOFF.md](ROLE_B_HANDOFF.md).
-- [ ] Bedrock extraction (#20): not started. It is skipped unless everything is live by Saturday
-      19 December, 12:00 IST. It would implement `NoticeExtractor` in `ingest/parser.py`.
+- [ ] The client's newer error handling against real AWS replies. So far those replies are simulated.
+- [ ] Opening every source link from the live page, with Tuhin (#21). On B's computer, all nine "Why?" buttons of the
+      local page (three on the 18 January plan, six on the 20 January plan) name the right notice and paragraph, and
+      both links open that notice in the browser. Muzaffar and Vedanshu saw all six panels on the live page.
+- [ ] Bedrock extraction (#20): not started. The team's condition, everything live by Saturday 19 December, 12:00 IST,
+      is met for the plan and publishing. It still needs a decision and AWS access. It would implement
+      `NoticeExtractor` in `ingest/parser.py`. The rule it has to meet is already tested with stand-ins: an unreadable
+      PDF or a wrong reading changes neither the reviewed record nor anything published on the mock API.
 
 ## Validation warnings
 
@@ -75,15 +82,14 @@ Outside `src/ingest`, `review` and `examples`, B changed only these two files, [
 
 ## Test results in this repository, 18 December 2026
 
-Run on `main` at 267b959, with the changes of this client added.
+Run on `main` at 37fe465, with the changes to error handling added.
 
 | Command | Result |
 |---|---|
-| `npm test` (team) | 91 passed, 0 failed, 1 skipped (needs AWS) |
-| `uv run pytest -ra` in `src/ingest` | 186 passed, 0 failed, 0 skipped, with the PDFs and the `aws` extra |
-| The same without either, as in a fresh checkout | 40 passed, 146 skipped |
-| This client against the real Lambda code, without and with #36, DynamoDB Local | S18 then S20 published, lost replies retried, wrong lists refused |
-| The mock against the same code, 400 random requests | Same status and body every time |
+| `npm test` (team) | 136 passed, 0 failed, 1 skipped (needs AWS) |
+| `uv run pytest -ra` in `src/ingest` | 329 passed, 0 failed, 0 skipped, with the PDFs and the `aws` extra |
+| The same without either, as in a fresh checkout | 169 passed, 160 skipped |
+| This client against the real Lambda code and the memory store, both orders | Published as revisions 1 and 2. Lost replies retried, wrong lists and sign-ins refused |
 | `uv run ruff check .`, `ruff format --check .`, `uv run mypy` | Clean |
 
-API calls to a real service: none.
+These runs made no calls to AWS. The live results above are Muzaffar's and Vedanshu's.

@@ -1,0 +1,54 @@
+{
+  "schoolId": "sanskriti",
+  "revision": 1,
+  "day": "2025-12-15",
+  "asOf": "2025-12-14",
+  "children": [
+    {
+      "ref": "K",
+      "action": "GO_FOR_TEST",
+      "reason": "TEST_REQUIRES_CAMPUS",
+      "lessons": {
+        "state": "KNOWN",
+        "value": "HYBRID",
+        "evidence": [
+          "S14-lessons"
+        ]
+      },
+      "exam": {
+        "state": "KNOWN",
+        "value": "IN_PERSON",
+        "evidence": [
+          "S14-exam"
+        ],
+        "applies": "YES",
+        "originalDate": "2025-12-15",
+        "newDate": null
+      },
+      "transport": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "request": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "restriction": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "onlineAttendance": {
+        "state": "KNOWN",
+        "value": "CAMERA_EACH_LESSON",
+        "evidence": [
+          "S14-onlineAttendance"
+        ]
+      },
+      "pickupTime": null,
+      "onlineLink": null
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "schoolId": "sanskriti",
+  "revision": 1,
+  "day": "2026-01-21",
+  "asOf": "2026-01-18",
+  "children": [
+    {
+      "ref": "K",
+      "action": "HYBRID",
+      "reason": "ONLINE_WHERE_AVAILABLE",
+      "lessons": {
+        "state": "KNOWN",
+        "value": "HYBRID",
+        "evidence": [
+          "S18-lessons"
+        ]
+      },
+      "exam": {
+        "state": "KNOWN",
+        "value": "DATE_PENDING",
+        "evidence": [
+          "S18-exam"
+        ],
+        "applies": "YES",
+        "originalDate": "2026-01-21",
+        "newDate": null
+      },
+      "transport": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "request": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "restriction": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "onlineAttendance": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "pickupTime": null,
+      "onlineLink": null
+    },
+    {
+      "ref": "M",
+      "action": "HYBRID",
+      "reason": "ONLINE_WHERE_AVAILABLE",
+      "lessons": {
+        "state": "KNOWN",
+        "value": "HYBRID",
+        "evidence": [
+          "S18-lessons"
+        ]
+      },
+      "exam": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": [],
+        "applies": "NO",
+        "originalDate": "2026-01-21",
+        "newDate": null
+      },
+      "transport": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "request": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "restriction": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "onlineAttendance": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "pickupTime": null,
+      "onlineLink": null
+    }
+  ]
+}

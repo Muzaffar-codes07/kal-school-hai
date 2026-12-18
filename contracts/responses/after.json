@@ -1,0 +1,100 @@
+{
+  "schoolId": "sanskriti",
+  "revision": 2,
+  "day": "2026-01-21",
+  "asOf": "2026-01-20",
+  "children": [
+    {
+      "ref": "K",
+      "action": "GO_FOR_CLASS",
+      "reason": "ON_SITE_LESSONS",
+      "lessons": {
+        "state": "KNOWN",
+        "value": "IN_PERSON",
+        "evidence": [
+          "S20-senior"
+        ]
+      },
+      "exam": {
+        "state": "KNOWN",
+        "value": "MOVED",
+        "evidence": [
+          "S20-exam"
+        ],
+        "newDate": "2026-01-22",
+        "applies": "YES",
+        "originalDate": "2026-01-21"
+      },
+      "transport": {
+        "state": "KNOWN",
+        "value": "REGULAR",
+        "evidence": [
+          "S20-transport"
+        ]
+      },
+      "request": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "restriction": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "onlineAttendance": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "pickupTime": null,
+      "onlineLink": null
+    },
+    {
+      "ref": "M",
+      "action": "HYBRID",
+      "reason": "ONLINE_WHERE_AVAILABLE",
+      "lessons": {
+        "state": "KNOWN",
+        "value": "HYBRID",
+        "evidence": [
+          "S20-junior"
+        ]
+      },
+      "exam": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": [],
+        "applies": "NO",
+        "originalDate": "2026-01-21",
+        "newDate": null
+      },
+      "transport": {
+        "state": "KNOWN",
+        "value": "REGULAR",
+        "evidence": [
+          "S20-transport"
+        ]
+      },
+      "request": {
+        "state": "KNOWN",
+        "value": "PREFER_CAMPUS",
+        "evidence": [
+          "S20-request"
+        ]
+      },
+      "restriction": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "onlineAttendance": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "pickupTime": null,
+      "onlineLink": null
+    }
+  ]
+}

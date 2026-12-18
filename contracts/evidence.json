@@ -1,0 +1,92 @@
+{
+  "S18-lessons": {
+    "clauseId": "S18-lessons",
+    "document": "S18",
+    "url": "https://sanskritischool.edu.in/News2026/Jan/January18.pdf",
+    "issued": "2026-01-18",
+    "page": 1,
+    "anchor": "Opening paragraph",
+    "summary": "Both sample grades have hybrid lessons from 19 January."
+  },
+  "S18-exam": {
+    "clauseId": "S18-exam",
+    "document": "S18",
+    "url": "https://sanskritischool.edu.in/News2026/Jan/January18.pdf",
+    "issued": "2026-01-18",
+    "page": 1,
+    "anchor": "Unit test paragraph",
+    "summary": "Unit tests follow the return to physical classes. No new date is given."
+  },
+  "S20-junior": {
+    "clauseId": "S20-junior",
+    "document": "S20",
+    "url": "https://sanskritischool.edu.in/News2026/Jan/JAN%2020_School%20_Offline%20Class%20Advisory.pdf",
+    "issued": "2026-01-20",
+    "page": 1,
+    "anchor": "Opening paragraph",
+    "summary": "Primary grades remain hybrid."
+  },
+  "S20-request": {
+    "clauseId": "S20-request",
+    "document": "S20",
+    "url": "https://sanskritischool.edu.in/News2026/Jan/JAN%2020_School%20_Offline%20Class%20Advisory.pdf",
+    "issued": "2026-01-20",
+    "page": 1,
+    "anchor": "Paragraph above Important Instructions",
+    "summary": "The school requests that younger pupils attend in person."
+  },
+  "S20-senior": {
+    "clauseId": "S20-senior",
+    "document": "S20",
+    "url": "https://sanskritischool.edu.in/News2026/Jan/JAN%2020_School%20_Offline%20Class%20Advisory.pdf",
+    "issued": "2026-01-20",
+    "page": 1,
+    "anchor": "Opening paragraph",
+    "summary": "Grades VI to IX and XI return to campus on 21 January."
+  },
+  "S20-exam": {
+    "clauseId": "S20-exam",
+    "document": "S20",
+    "url": "https://sanskritischool.edu.in/News2026/Jan/JAN%2020_School%20_Offline%20Class%20Advisory.pdf",
+    "issued": "2026-01-20",
+    "page": 1,
+    "anchor": "Point 3",
+    "summary": "Middle and senior unit tests due on 19 or 21 January move to 22 January."
+  },
+  "S20-transport": {
+    "clauseId": "S20-transport",
+    "document": "S20",
+    "url": "https://sanskritischool.edu.in/News2026/Jan/JAN%2020_School%20_Offline%20Class%20Advisory.pdf",
+    "issued": "2026-01-20",
+    "page": 1,
+    "anchor": "Paragraph above Important Instructions",
+    "summary": "Buses run on their usual schedule. No exact stop time appears."
+  },
+  "S14-lessons": {
+    "clauseId": "S14-lessons",
+    "document": "S14",
+    "url": "https://sanskritischool.edu.in/News2025/Dec/DECEMBER%2014%2C2025.pdf",
+    "issued": "2025-12-14",
+    "page": 1,
+    "anchor": "Opening paragraph",
+    "summary": "Class VIII is covered by the hybrid rule."
+  },
+  "S14-exam": {
+    "clauseId": "S14-exam",
+    "document": "S14",
+    "url": "https://sanskritischool.edu.in/News2025/Dec/DECEMBER%2014%2C2025.pdf",
+    "issued": "2025-12-14",
+    "page": 1,
+    "anchor": "Unit test paragraph",
+    "summary": "Scheduled unit tests on 15 December must be taken in person."
+  },
+  "S14-onlineAttendance": {
+    "clauseId": "S14-onlineAttendance",
+    "document": "S14",
+    "url": "https://sanskritischool.edu.in/News2025/Dec/DECEMBER%2014%2C2025.pdf",
+    "issued": "2025-12-14",
+    "page": 1,
+    "anchor": "Final instructions for online students",
+    "summary": "Keep the camera on during each online lesson for attendance."
+  }
+}

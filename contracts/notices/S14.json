@@ -1,0 +1,78 @@
+{
+  "document": "S14",
+  "schoolId": "sanskriti",
+  "sourceUrl": "https://sanskritischool.edu.in/News2025/Dec/DECEMBER%2014%2C2025.pdf",
+  "issued": "2025-12-14",
+  "clauses": [
+    {
+      "id": "S14-lessons",
+      "schoolId": "sanskriti",
+      "issuer": "sanskriti",
+      "series": "winter",
+      "issued": "2025-12-14",
+      "from": "2025-12-15",
+      "through": "2025-12-15",
+      "topic": "lessons",
+      "value": "HYBRID",
+      "grades": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        11
+      ],
+      "page": 1,
+      "anchor": "Opening paragraph"
+    },
+    {
+      "id": "S14-exam",
+      "schoolId": "sanskriti",
+      "issuer": "sanskriti",
+      "series": "winter",
+      "issued": "2025-12-14",
+      "from": "2025-12-15",
+      "through": "2025-12-15",
+      "topic": "exam",
+      "value": "IN_PERSON",
+      "grades": [
+        8
+      ],
+      "examKind": "UNIT",
+      "originalDates": [
+        "2025-12-15"
+      ],
+      "page": 1,
+      "anchor": "Unit test paragraph"
+    },
+    {
+      "id": "S14-onlineAttendance",
+      "schoolId": "sanskriti",
+      "issuer": "sanskriti",
+      "series": "winter",
+      "issued": "2025-12-14",
+      "from": "2025-12-15",
+      "through": "2025-12-15",
+      "topic": "onlineAttendance",
+      "value": "CAMERA_EACH_LESSON",
+      "grades": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        11
+      ],
+      "page": 1,
+      "anchor": "Final instructions for online students"
+    }
+  ]
+}

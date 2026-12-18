@@ -1,0 +1,12 @@
+{
+  "name": "kal-school-hai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "check": "node contracts/check.mjs",
+    "mock": "node contracts/mock.mjs",
+    "test": "node contracts/check.mjs && node --test"
+  }
+}

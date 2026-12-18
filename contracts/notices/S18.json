@@ -1,0 +1,54 @@
+{
+  "document": "S18",
+  "schoolId": "sanskriti",
+  "sourceUrl": "https://sanskritischool.edu.in/News2026/Jan/January18.pdf",
+  "issued": "2026-01-18",
+  "clauses": [
+    {
+      "id": "S18-lessons",
+      "schoolId": "sanskriti",
+      "issuer": "sanskriti",
+      "series": "winter",
+      "issued": "2026-01-18",
+      "from": "2026-01-19",
+      "through": "2026-01-22",
+      "topic": "lessons",
+      "value": "HYBRID",
+      "grades": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        11
+      ],
+      "page": 1,
+      "anchor": "Opening paragraph"
+    },
+    {
+      "id": "S18-exam",
+      "schoolId": "sanskriti",
+      "issuer": "sanskriti",
+      "series": "winter",
+      "issued": "2026-01-18",
+      "from": "2026-01-19",
+      "through": "2026-01-22",
+      "topic": "exam",
+      "value": "DATE_PENDING",
+      "grades": [
+        8
+      ],
+      "examKind": "UNIT",
+      "originalDates": [
+        "2026-01-19",
+        "2026-01-21"
+      ],
+      "page": 1,
+      "anchor": "Unit test paragraph"
+    }
+  ]
+}

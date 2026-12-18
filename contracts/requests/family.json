@@ -1,0 +1,25 @@
+{
+  "day": "2026-01-21",
+  "children": [
+    {
+      "ref": "K",
+      "grade": 8,
+      "lessonScheduled": "YES",
+      "exam": {
+        "kind": "UNIT",
+        "originalDate": "2026-01-21",
+        "scheduled": "YES"
+      }
+    },
+    {
+      "ref": "M",
+      "grade": 4,
+      "lessonScheduled": "YES",
+      "exam": {
+        "kind": "UNIT",
+        "originalDate": "2026-01-21",
+        "scheduled": "NO"
+      }
+    }
+  ]
+}

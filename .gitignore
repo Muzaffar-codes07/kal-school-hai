@@ -1,0 +1,17 @@
+node_modules/
+.aws-sam/
+dist/
+*.log
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+samconfig.toml
+*.pem
+
+# Raw circulars and uploads stay out of the public repo
+uploads/
+*.pdf
+
+.DS_Store

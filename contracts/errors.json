@@ -1,0 +1,31 @@
+[
+  {
+    "status": 403,
+    "body": {
+      "error": "REVIEWER_REQUIRED"
+    },
+    "ui": "Keep the draft private. Use the assigned reviewer account."
+  },
+  {
+    "status": 409,
+    "body": {
+      "error": "STALE_REVISION",
+      "currentRevision": 2
+    },
+    "ui": "Reload and check for changes before publishing again."
+  },
+  {
+    "status": 422,
+    "body": {
+      "error": "UNSUPPORTED_DAY"
+    },
+    "ui": "Select the historical day covered by the demo."
+  },
+  {
+    "status": 503,
+    "body": {
+      "error": "STORE_UNAVAILABLE"
+    },
+    "ui": "Unable to verify the latest plan. Retry or consult the official notice."
+  }
+]

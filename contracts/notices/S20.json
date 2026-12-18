@@ -1,0 +1,115 @@
+{
+  "document": "S20",
+  "schoolId": "sanskriti",
+  "sourceUrl": "https://sanskritischool.edu.in/News2026/Jan/JAN%2020_School%20_Offline%20Class%20Advisory.pdf",
+  "issued": "2026-01-20",
+  "clauses": [
+    {
+      "id": "S20-junior",
+      "schoolId": "sanskriti",
+      "issuer": "sanskriti",
+      "series": "winter",
+      "issued": "2026-01-20",
+      "from": "2026-01-21",
+      "through": "2026-01-22",
+      "topic": "lessons",
+      "value": "HYBRID",
+      "grades": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "page": 1,
+      "anchor": "Opening paragraph"
+    },
+    {
+      "id": "S20-request",
+      "schoolId": "sanskriti",
+      "issuer": "sanskriti",
+      "series": "winter",
+      "issued": "2026-01-20",
+      "from": "2026-01-21",
+      "through": "2026-01-22",
+      "topic": "request",
+      "value": "PREFER_CAMPUS",
+      "grades": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "page": 1,
+      "anchor": "Paragraph above Important Instructions"
+    },
+    {
+      "id": "S20-senior",
+      "schoolId": "sanskriti",
+      "issuer": "sanskriti",
+      "series": "winter",
+      "issued": "2026-01-20",
+      "from": "2026-01-21",
+      "through": "2026-01-22",
+      "topic": "lessons",
+      "value": "IN_PERSON",
+      "grades": [
+        6,
+        7,
+        8,
+        9,
+        11
+      ],
+      "page": 1,
+      "anchor": "Opening paragraph"
+    },
+    {
+      "id": "S20-exam",
+      "schoolId": "sanskriti",
+      "issuer": "sanskriti",
+      "series": "winter",
+      "issued": "2026-01-20",
+      "from": "2026-01-21",
+      "through": "2026-01-22",
+      "topic": "exam",
+      "value": "MOVED",
+      "grades": [
+        8
+      ],
+      "examKind": "UNIT",
+      "originalDates": [
+        "2026-01-19",
+        "2026-01-21"
+      ],
+      "newDate": "2026-01-22",
+      "page": 1,
+      "anchor": "Point 3"
+    },
+    {
+      "id": "S20-transport",
+      "schoolId": "sanskriti",
+      "issuer": "sanskriti",
+      "series": "winter",
+      "issued": "2026-01-20",
+      "from": "2026-01-21",
+      "through": "2026-01-22",
+      "topic": "transport",
+      "value": "REGULAR",
+      "grades": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        11
+      ],
+      "page": 1,
+      "anchor": "Paragraph above Important Instructions"
+    }
+  ]
+}

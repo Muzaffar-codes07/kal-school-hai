@@ -81,6 +81,7 @@ function examFact(fact, pupil) {
   if (fact.applies === 'NO') {
     return { text: fill(copy.exam.none, vars), note: copy.exam.noneNote, muted: true, evidence: [] };
   }
+  if (fact.state === 'CONFLICT') return conflictFact();
   if (fact.state !== 'KNOWN') return { text: fill(copy.exam.noUpdate, vars), unknown: true };
   switch (fact.value) {
     case 'MOVED':
@@ -94,8 +95,13 @@ function examFact(fact, pupil) {
   }
 }
 
+// The notices said something but disagree: never show this as "nothing was said".
+// The Why? button stays, so the parent can open each notice.
+const conflictFact = () => ({ text: copy.conflict, note: copy.conflictNote, conflict: true });
+
 function factWords(key, fact, child, pupil) {
   if (key === 'exam') return examFact(fact, pupil);
+  if (fact.state === 'CONFLICT') return conflictFact();
   if (fact.state !== 'KNOWN') return { text: copy.unknown, unknown: true };
   const text = plainValue(key, fact.value, { name: pupil.name });
   if (key !== 'transport') return { text };
@@ -110,7 +116,7 @@ export function describeChild(child, pupil) {
   const facts = [];
   for (const key of FACTS) {
     const fact = normalise(child[key]);
-    if (fact.state !== 'KNOWN' && !CORE.has(key)) continue;
+    if (fact.state !== 'KNOWN' && fact.state !== 'CONFLICT' && !CORE.has(key)) continue;
     facts.push({ key, label: copy.labels[key], evidence: fact.evidence, ...factWords(key, fact, child, pupil) });
   }
   return {

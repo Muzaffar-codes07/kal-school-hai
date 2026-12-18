@@ -11,12 +11,19 @@ export const actions = {
     tone: 'check',
     next: 'Check the class timetable to see if {name} sits this test.',
   },
+  // Code name from the backend design; to be confirmed with Vedanshu (A).
+  CHECK_SCHOOL: {
+    stamp: 'Check with school',
+    tone: 'check',
+    next: 'The notices disagree about {name}. Check with the school before deciding.',
+  },
   fallback: { stamp: 'See details', tone: 'check' },
 };
 
 export const reasons = {
   ON_SITE_LESSONS: 'Lessons for this class are back on campus.',
-  ONLINE_WHERE_AVAILABLE: 'Lessons are online where available.',
+  // The notices only say "hybrid mode"; they never say "online where available" (B, #5).
+  ONLINE_WHERE_AVAILABLE: 'Lessons are in hybrid mode.',
   TEST_REQUIRES_CAMPUS: 'The test has to be taken in person.',
   TEST_MEMBERSHIP_UNKNOWN: 'The notice does not say whether {name} sits this test.',
   fallback: 'Read the details below.',
@@ -32,9 +39,9 @@ export const labels = {
 };
 
 export const values = {
-  lessons: { IN_PERSON: 'On campus', HYBRID: 'Hybrid: online where available' },
-  transport: { REGULAR: 'Buses run as usual' },
-  request: { PREFER_CAMPUS: 'The school would like younger pupils on campus. This is a request, not a rule.' },
+  lessons: { IN_PERSON: 'On campus', HYBRID: 'Hybrid mode. The notice doesn’t say who attends on which day.' },
+  transport: { REGULAR: 'Buses run at regular timings' },
+  request: { PREFER_CAMPUS: 'The school requests parents of junior classes to send their children. This is a request, not a rule.' },
   onlineAttendance: { CAMERA_EACH_LESSON: 'Keep the camera on in every lesson.' },
   restriction: {},
 };
@@ -42,8 +49,9 @@ export const values = {
 export const examKinds = { UNIT: 'Unit test', fallback: 'Test' };
 
 export const exam = {
-  moved: '{kind} moved to {to}',
-  pending: '{kind} postponed. New date not announced yet',
+  // S20 point 3 says "Middle and Senior classes" and never names a class (B, #5).
+  moved: '{kind} for Middle and Senior classes moved to {to}. Check that this includes {name}’s class.',
+  pending: '{kind} will be held right after in-person classes resume. No date given yet.',
   was: 'Was {date}',
   inPerson: '{kind} on {date}, in person',
   inPersonMaybe: 'Tests on {date} are in person. Check if {name} has one',
@@ -53,6 +61,9 @@ export const exam = {
 };
 
 export const unknown = 'Not stated in the notices';
+// A fact in state CONFLICT: the notices said something, but they disagree.
+export const conflict = 'The notices disagree. Check with the school.';
+export const conflictNote = 'Tap Why? to open each notice.';
 export const unlisted = 'The notice says: {value}'; // safety net for a code with no wording yet
 export const noPickupTime = 'No exact pickup time in the notice';
 export const pickupAt = 'Pickup at {time}';
@@ -117,7 +128,10 @@ export const evidence = {
 export const ui = {
   why: 'Why?',
   retry: 'Try again',
+  reload: 'Reload',
   official: 'School website',
   service: 'Plan service: {host}',
+  requestId: 'Request ID {id}',
   refreshFailed: 'Could not check for updates. Showing the plan checked at {time}.',
+  olderPlan: 'The plan service sent an older plan (revision {older}). Still showing revision {shown}. If the plan was reset, reload the page.',
 };

@@ -25,7 +25,9 @@ export function validateFamily(body) {
 }
 
 export function validateCommand(body, key) {
-  requireThat(exact(body, ['draftVersion', 'expectedRevision'])
+  requireThat(exact(body, ['draftVersion', 'expectedRevision', 'reviewedClauses'])
+    && Array.isArray(body.reviewedClauses) && body.reviewedClauses.length <= 50
+    && body.reviewedClauses.every(id => matches(id, /^[A-Za-z0-9_-]{1,64}$/))
     && Number.isSafeInteger(body.draftVersion) && body.draftVersion > 0
     && Number.isSafeInteger(body.expectedRevision) && body.expectedRevision >= 0
     && matches(key, /^[a-zA-Z0-9_.:-]{1,128}$/), 'INVALID_COMMAND');

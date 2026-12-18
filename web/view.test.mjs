@@ -231,3 +231,13 @@ test('the school request carries the which-classes caution', () => {
   const request = factOf(viewOf(after, 'M'), 'request');
   assert.equal(request.caution, 'The notice doesn’t list which classes. Check that this includes Mira’s class.');
 });
+
+test('the upload script fills in the real DEPLOYED line, not a comment (#8)', () => {
+  // infra/publish-web.mjs replaces the first match of this pattern in config.js.
+  // Compare positions rather than slicing lines, so LF, CRLF and a last line without a newline all work.
+  const config = readFileSync(new URL('./config.js', import.meta.url), 'utf8');
+  const declaration = /^const DEPLOYED = '';\r?$/m.exec(config);
+  assert(declaration, 'config.js keeps an empty DEPLOYED declaration on its own line');
+  assert.equal(/const DEPLOYED = '[^']*';/.exec(config).index, declaration.index,
+    'the first match is the declaration itself, not a comment above it');
+});

@@ -22,6 +22,8 @@ export const actions = {
 };
 
 export const reasons = {
+  ON_SITE_LESSONS_AND_MOVED_TEST: 'Lessons are on campus. The rescheduled test is today. Check that it includes {name}’s class.',
+  MOVED_TEST_TODAY: 'The rescheduled test is today. Check the timetable for the time and venue.',
   ON_SITE_LESSONS: 'Lessons for this class are back on campus.',
   // The notices only say "hybrid mode"; they never say "online where available" (B, #5).
   ONLINE_WHERE_AVAILABLE: 'Lessons are in hybrid mode.',

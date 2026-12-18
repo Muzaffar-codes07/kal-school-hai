@@ -1,10 +1,12 @@
 // Every store must pass these tests: the in-memory one today, DynamoDB next.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { setTimeout as wait } from 'node:timers/promises';
 import { load } from '../../contracts/mock.mjs';
 
 const school = 'sanskriti';
 const clausesOf = (...ids) => ids.flatMap((id) => load('notices/' + id).clauses);
+const namesOf = (noticeId) => clausesOf(noticeId).map(({ id }) => id);
 
 const command = (noticeId, expectedRevision, extra = {}) => ({
   schoolId: school,
@@ -169,6 +171,73 @@ export function storeContract(name, makeStore) {
     await ready(store, 'S18');
     for (const field of ['reviewer', 'idempotencyKey', 'digest']) {
       await assert.rejects(store.commitRevision(command('S18', 0, { [field]: undefined })), { code: 'INVALID_COMMAND' });
+    }
+    assert.equal((await store.readHead(school)).revision, 0);
+  });
+
+  it('the review is saved with the revision: who, which clauses, which draft and when', async (store) => {
+    await ready(store, 'S20', 'S20');
+    const start = Date.now();
+    await store.commitRevision(command('S20', 0, { draftVersion: 2, reviewedClauses: namesOf('S20') }));
+    const { reviewer, review } = await store.readRevision(school, 1);
+    const { at, ...rest } = review;
+    assert.equal(reviewer, 'reviewer-1');
+    assert.deepEqual(rest, { draftVersion: 2, clauses: namesOf('S20') });
+    assert.equal(new Date(at).toISOString(), at);
+    assert(start <= Date.parse(at) && Date.parse(at) <= Date.now());
+    assert(!('review' in (await store.readHead(school))), 'the family route never sees it');
+  });
+
+  it('a retry keeps the first review exactly as it was saved', async (store) => {
+    await ready(store, 'S20');
+    const reviewed = command('S20', 0, { reviewedClauses: namesOf('S20') });
+    const receipt = await store.commitRevision(reviewed);
+    const saved = await store.readRevision(school, 1);
+    assert(saved.review);
+    await wait(5);
+    assert.deepEqual(await store.commitRevision(reviewed), receipt);
+    assert.deepEqual(await store.readRevision(school, 1), saved);
+  });
+
+  it('the reviewed clauses can come in any order', async (store) => {
+    await ready(store, 'S20');
+    const receipt = await store.commitRevision(command('S20', 0, { reviewedClauses: namesOf('S20').reverse() }));
+    assert.equal(receipt.revision, 1);
+    assert.equal((await store.readRevision(school, 1)).review.clauses.length, 5);
+  });
+
+  for (const [what, change] of [
+    ['leaves out a clause', (all) => all.slice(1)],
+    ['adds a clause the draft does not have', (all) => [...all, 'S18-lessons']],
+    ['swaps in a clause from another notice', (all) => ['S18-lessons', ...all.slice(1)]],
+    ['names one clause twice and misses another', (all) => [all[0], ...all.slice(0, -1)]],
+    ['names nothing', () => []],
+  ]) {
+    it(`a review that ${what} is refused`, async (store) => {
+      await ready(store, 'S20');
+      const wrong = command('S20', 0, { reviewedClauses: change(namesOf('S20')) });
+      await assert.rejects(store.commitRevision(wrong), { code: 'REVIEW_INCOMPLETE' });
+      assert.equal((await store.readHead(school)).revision, 0);
+      assert.equal((await store.readDraft(school, 'S20')).status, 'NEEDS_REVIEW');
+    });
+  }
+
+  it('a review of an older draft is refused', async (store) => {
+    await ready(store);
+    const notice = load('notices/S20');
+    await store.saveDraft(school, { ...notice, clauses: notice.clauses.slice(1) }, 'S20');
+    await store.saveDraft(school, notice, 'S20');
+    const older = command('S20', 0, { draftVersion: 1, reviewedClauses: namesOf('S20').slice(1) });
+    await assert.rejects(store.commitRevision(older), { code: 'STALE_DRAFT' });
+    assert.equal((await store.readHead(school)).revision, 0);
+  });
+
+  it('a review in the wrong shape is refused', async (store) => {
+    await ready(store, 'S20');
+    for (const reviewedClauses of [null, 'S20-exam', {}, [1], ['']]) {
+      await assert.rejects(store.commitRevision(command('S20', 0, { reviewedClauses })), {
+        code: 'INVALID_COMMAND', fields: ['reviewedClauses'],
+      });
     }
     assert.equal((await store.readHead(school)).revision, 0);
   });

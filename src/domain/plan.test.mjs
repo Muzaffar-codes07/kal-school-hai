@@ -83,3 +83,21 @@ test('effective day boundaries and timetable context', () => {
   const closed = extra('transport', { topic: 'restriction', value: 'CAMPUS_CLOSED' }).head;
   assert.equal(plan(closed, family).children[0].action, 'CHECK_SCHOOL');
 });
+
+test('a moved exam on the requested day never implies an in-person test', () => {
+  const query = { schoolId, ...load('requests/moved-today') };
+  assert.deepEqual(plan(after, query), load('responses/moved-today'));
+  const child = query.children[0];
+  for (const scheduled of ['NO', 'UNKNOWN']) {
+    child.lessonScheduled = scheduled;
+    const [result] = plan(after, query).children;
+    assert.equal(result.action, 'CHECK_TIMETABLE');
+    assert.equal(result.reason, 'MOVED_TEST_TODAY');
+    assert.equal(result.exam.newDate, query.day);
+    assert.deepEqual(result.exam.evidence, ['S20-exam']);
+  }
+  child.exam.scheduled = 'UNKNOWN';
+  assert.equal(plan(after, query).children[0].reason, 'TEST_MEMBERSHIP_UNKNOWN');
+  child.exam.scheduled = 'NO';
+  assert.equal(plan(after, query).children[0].reason, 'LESSON_MEMBERSHIP_UNKNOWN');
+});

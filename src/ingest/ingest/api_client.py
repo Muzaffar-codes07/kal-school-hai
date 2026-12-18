@@ -1,15 +1,14 @@
-"""HTTP client for the reviewer routes in contracts/README.md. Role A owns approval.
+"""HTTP client for the reviewer routes in contracts/v1.md. Role A owns that contract.
 
-The reviewer routes are still to be built in src/api. Two things are therefore unconfirmed:
-the field names of GET /notices/{id} (taken from Role D's store: `notice`, `draftVersion`,
-`status`; plus `currentRevision`, as in contracts/errors.json), and AWS sign-in (from Role D's
-infra/template.yaml, not merged yet). See docs/ROLE_B_HANDOFF.md.
+Publishing sends `reviewedClauses`: the clause IDs a person checked in this exact draft version.
+The API compares them with the draft it holds, and records them with the AWS sign-in it sees.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import time
 import uuid
 from dataclasses import dataclass
 from http.client import HTTPException
@@ -23,17 +22,40 @@ from ingest.contract import SCHOOL_ID
 BASE_PATH = f"/v1/schools/{SCHOOL_ID}"
 TIMEOUT_SECONDS = 10
 PUBLISH_ATTEMPTS = 3
+RETRY_WAIT_SECONDS = 0.5
 MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 _AWS_HOST = re.compile(r"[a-z0-9]+\.execute-api\.(?P<region>[a-z0-9-]+)\.amazonaws\.com")
 
 
-class ApiError(Exception):
-    """The API answered with an error. `status` is the HTTP status code."""
+# What the person publishing should do next, for the error codes in contracts/v1.md.
+NEXT_STEPS = {
+    "REVIEWER_REQUIRED": "this AWS sign-in is not on the API's reviewer list",
+    "INVALID_COMMAND": "the API does not accept this request format; nothing was published",
+    "REVIEW_INCOMPLETE": "the reviewed clauses are not exactly those of this draft; "
+    "nothing was published",
+    "STALE_DRAFT": "the API holds a newer draft, or this one is already published; run status, "
+    "review what changed and submit again",
+    "STALE_REVISION": "another notice was published first; run status, then publish again",
+    "KEY_REUSED": "this draft was already published with a different request; run status",
+    "INTERNAL_ERROR": "unexpected API error; run status before trying again",
+    "STORE_UNAVAILABLE": "the API could not reach its storage; run the same command again",
+}
 
-    def __init__(self, status: int, message: str) -> None:
-        super().__init__(f"API returned {status}: {message}")
+
+class ApiError(Exception):
+    """The API answered with an error. `status` is the HTTP status, `code` the contract's name."""
+
+    def __init__(self, status: int, detail: str) -> None:
+        try:
+            body = json.loads(detail)
+        except ValueError:
+            body = None
+        code = body.get("error") if isinstance(body, dict) else None
         self.status = status
+        self.code = code if isinstance(code, str) else None
+        hint = NEXT_STEPS.get(self.code or "")
+        super().__init__(f"API returned {status}: {detail}" + (f"\n{hint}" if hint else ""))
 
 
 class ApiUnavailableError(Exception):
@@ -52,7 +74,11 @@ class _NoRedirects(HTTPRedirectHandler):
 
 
 def publish_key(notice_id: str, draft_version: int, expected_revision: int) -> str:
-    """The same request always gets the same key, so a retry cannot publish twice."""
+    """The same request always gets the same key, so a retry cannot publish twice.
+
+    The reviewed clauses are left out on purpose: the API then refuses a changed list under a key
+    that was already used (KEY_REUSED), instead of seeing a new request.
+    """
     name = f"kal-school-hai:{SCHOOL_ID}/{notice_id}/{draft_version}/{expected_revision}"
     return str(uuid.uuid5(uuid.NAMESPACE_URL, name))
 
@@ -86,21 +112,31 @@ class NoticeApi:
         return body
 
     def request_publication(
-        self, notice_id: str, draft_version: int, expected_revision: int
+        self,
+        notice_id: str,
+        draft_version: int,
+        expected_revision: int,
+        reviewed_clauses: list[str],
     ) -> dict[str, Any]:
-        """POST /notices/{id}/publish. A lost reply is retried with the same key and body.
+        """POST /notices/{id}/publish. A lost reply or a 503 is retried with the same key and body.
 
-        The body has no reviewer field: the server must take the identity from the sign-in.
+        The body has no reviewer field: the server takes the identity from the sign-in.
         """
         path = f"/notices/{quote(notice_id, safe='')}/publish"
-        body = {"draftVersion": draft_version, "expectedRevision": expected_revision}
+        body = {
+            "draftVersion": draft_version,
+            "expectedRevision": expected_revision,
+            "reviewedClauses": list(reviewed_clauses),
+        }
         headers = {"Idempotency-Key": publish_key(notice_id, draft_version, expected_revision)}
         for attempt in range(1, PUBLISH_ATTEMPTS + 1):
             try:
                 return self._call("POST", path, body, headers)
-            except ApiUnavailableError:
-                if attempt == PUBLISH_ATTEMPTS:
+            except (ApiUnavailableError, ApiError) as error:
+                refused = isinstance(error, ApiError) and error.status != 503
+                if refused or attempt == PUBLISH_ATTEMPTS:
                     raise
+                time.sleep(RETRY_WAIT_SECONDS * attempt)
         raise AssertionError("unreachable")
 
     def _call(

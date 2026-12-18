@@ -2,7 +2,7 @@
   "schemaVersion": "1.0",
   "noticeId": "S20",
   "printedNoticeId": null,
-  "reviewVersion": 1,
+  "reviewVersion": 6,
   "reviewStatus": "needs_review",
   "issuer": "Sanskriti School",
   "issuerSource": {
@@ -60,8 +60,15 @@
       "pickupTime": null,
       "notStated": [],
       "openQuestions": [],
-      "reviewStatus": "draft",
-      "review": null
+      "reviewStatus": "reviewed",
+      "review": {
+        "reviewer": "Shivam",
+        "reviewedAt": "2026-12-18T11:23:19.432551Z",
+        "action": "confirmed",
+        "note": null,
+        "previousValues": {},
+        "factHash": "59ef4d6cd9ca193ea3f33bb43f3384b7c881e3c7683d46a206e9a86a979c12e9"
+      }
     },
     {
       "page": 1,
@@ -91,8 +98,15 @@
         "effectiveDate"
       ],
       "openQuestions": [],
-      "reviewStatus": "draft",
-      "review": null
+      "reviewStatus": "reviewed",
+      "review": {
+        "reviewer": "Shivam",
+        "reviewedAt": "2026-12-18T11:23:19.595432Z",
+        "action": "confirmed",
+        "note": null,
+        "previousValues": {},
+        "factHash": "6e85ec455ac8870bda57f10a048dc1a5b3711e0210af62389e0f68e349064c4d"
+      }
     },
     {
       "page": 1,
@@ -149,7 +163,13 @@
       "topic": "send_to_school",
       "value": "REQUESTED_TO_SEND_WARDS",
       "obligation": "optional",
-      "grade": [],
+      "grade": [
+        "I",
+        "II",
+        "III",
+        "IV",
+        "V"
+      ],
       "gradeText": "junior classes",
       "audience": null,
       "effectiveDate": null,
@@ -158,14 +178,22 @@
       "previousDates": [],
       "pickupTime": null,
       "notStated": [
-        "grade",
         "effectiveDate"
       ],
       "openQuestions": [
         "The notice does not say which grades 'junior classes' covers."
       ],
-      "reviewStatus": "needs_review",
-      "review": null
+      "reviewStatus": "reviewed",
+      "review": {
+        "reviewer": "Shivam",
+        "reviewedAt": "2026-12-18T11:23:19.758163Z",
+        "action": "corrected",
+        "note": "Class applicability is based on the team's interpretation of the sample data, not explicitly stated in the original school circular. The circular says only 'junior classes'. Junior attendance is a request, not a mandatory requirement.",
+        "previousValues": {
+          "grade": []
+        },
+        "factHash": "66ddd8ec761680350b946ab48a1fff421fcea828326624f174228073606cc2f7"
+      }
     },
     {
       "page": 1,
@@ -176,7 +204,18 @@
       "topic": "bus_schedule",
       "value": "REGULAR_TIMINGS",
       "obligation": "informational",
-      "grade": [],
+      "grade": [
+        "I",
+        "II",
+        "III",
+        "IV",
+        "V",
+        "VI",
+        "VII",
+        "VIII",
+        "IX",
+        "XI"
+      ],
       "gradeText": null,
       "audience": null,
       "effectiveDate": null,
@@ -185,13 +224,21 @@
       "previousDates": [],
       "pickupTime": null,
       "notStated": [
-        "grade",
-        "pickupTime",
-        "effectiveDate"
+        "effectiveDate",
+        "pickupTime"
       ],
       "openQuestions": [],
-      "reviewStatus": "draft",
-      "review": null
+      "reviewStatus": "reviewed",
+      "review": {
+        "reviewer": "Shivam",
+        "reviewedAt": "2026-12-18T11:23:19.921597Z",
+        "action": "corrected",
+        "note": "Class applicability is based on the team's interpretation of the sample data, not explicitly stated in the original school circular. Regular bus timings are stated, but exact pickup time is unknown.",
+        "previousValues": {
+          "grade": []
+        },
+        "factHash": "bb9720c1dcc1e65e53cf6275f0181c14f651d72dc0bf8e0763e4ae4e5732c66b"
+      }
     },
     {
       "page": 1,
@@ -317,7 +364,9 @@
       "topic": "unit_test_date",
       "value": "RESCHEDULED",
       "obligation": "informational",
-      "grade": [],
+      "grade": [
+        "VIII"
+      ],
       "gradeText": "Middle and Senior classes",
       "audience": null,
       "effectiveDate": null,
@@ -328,14 +377,21 @@
         "2026-01-21"
       ],
       "pickupTime": null,
-      "notStated": [
-        "grade"
-      ],
+      "notStated": [],
       "openQuestions": [
         "The notice does not say which grades 'Middle and Senior classes' covers."
       ],
-      "reviewStatus": "needs_review",
-      "review": null
+      "reviewStatus": "reviewed",
+      "review": {
+        "reviewer": "Shivam",
+        "reviewedAt": "2026-12-18T11:23:20.088574Z",
+        "action": "corrected",
+        "note": "Class applicability is based on the team's interpretation of the sample data, not explicitly stated in the original school circular. The circular says Middle and Senior classes without defining the grades.",
+        "previousValues": {
+          "grade": []
+        },
+        "factHash": "75250b586769e08813edc14b7629d7fdf171715f2d93c107905c7677cb02a986"
+      }
     },
     {
       "page": 1,

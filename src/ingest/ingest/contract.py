@@ -49,6 +49,15 @@ def carried_facts(draft: NoticeDraft) -> list[Fact]:
     return [fact for fact in draft.facts if fact.topic in TOPICS]
 
 
+def reviewed_clauses(draft: NoticeDraft) -> list[str]:
+    """The clause IDs a person vouched for: only facts marked reviewed, never simply all."""
+    return [
+        _clause_id(draft.noticeId, fact)
+        for fact in carried_facts(draft)
+        if fact.reviewStatus == "reviewed"
+    ]
+
+
 def to_contract(draft: NoticeDraft, document: SourceDocument) -> dict[str, Any]:
     problems: list[str] = []
     if draft.noticeId not in REPLAY_WINDOW:
@@ -134,13 +143,17 @@ def _grade_numbers(fact: Fact) -> list[int]:
     return [GRADE_ORDER.index(grade) for grade in fact.grade if grade != "NURSERY"]
 
 
+def _clause_id(notice_id: str, fact: Fact) -> str:
+    topic, values = TOPICS[fact.topic]
+    return f"{notice_id}-{CLAUSE_NAMES.get((notice_id, topic, values[fact.value]), topic)}"
+
+
 def _clause(draft: NoticeDraft, fact: Fact, document: SourceDocument) -> dict[str, Any]:
     topic, values = TOPICS[fact.topic]
     value = values[fact.value]
     first, last = _covered_dates(draft.noticeId, fact)
-    name = CLAUSE_NAMES.get((draft.noticeId, topic, value), topic)
     clause: dict[str, Any] = {
-        "id": f"{draft.noticeId}-{name}",
+        "id": _clause_id(draft.noticeId, fact),
         "schoolId": SCHOOL_ID,
         "issuer": SCHOOL_ID,
         "series": SERIES,

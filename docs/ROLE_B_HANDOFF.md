@@ -2,12 +2,14 @@
 
 `examples/S18.json` and `examples/S20.json` are B's review records: 24 facts, each with its page and
 block. The seven facts that go to the API also have their exact wording. They are **not** the API format. `notice-review export` turns a
-reviewed record into the format of `contracts/notices`. **No fact has been reviewed yet.**
+reviewed record into the format of `contracts/notices`. **Shivam checked the seven API
+facts against the original PDFs on 18 December 2026. The other 17 facts are not reviewed.**
 
 ## For everyone: scope that the circulars do not print
 
 `contracts/notices` gives each clause a grade list "limited to the example". These values are the
-team's choice, not the school's wording. A reviewer has to enter them, with a note, before export works.
+team's choice, not the school's wording. They are recorded as reviewer corrections, each with a note saying
+so, and `validate` keeps warning that the circulars do not print them.
 
 | Clause | In the sample | Printed in the circular |
 |---|---|---|
@@ -16,15 +18,71 @@ team's choice, not the school's wording. A reviewer has to enter them, with a no
 | S20-transport | Classes 1 to 9 and 11 | No classes at all |
 | S18-exam | Class 8, tests of 19 and 21 January | No classes and no dates; both dates come from S20 |
 
-With those entries made, the export equals the two samples exactly (`tests/test_contract.py`).
+The export has the same content as the two samples. Only the order of the S20 clauses differs.
+
+## For everyone: where each date comes from
+
+| Fact (clause) | Printed in its own notice | From another notice | Filled in by the replay window | Unknown |
+|---|---|---|---|---|
+| S18-F01 (S18-lessons) | Starts 19 January, "until further notice" | | `through` | End date |
+| S18-F04 (S18-exam) | | Old test dates 19 and 21 January, from S20 point 3 | `from`, `through` | New test date, start, end |
+| S20-F01 (S20-senior) | Starts 21 January | | `through` | End date |
+| S20-F02 (S20-junior) | "till further notice" | | `from`, `through` | Start and end date |
+| S20-F05 (S20-request) | | | `from`, `through` | Start and end date |
+| S20-F06 (S20-transport) | | | `from`, `through` | Start, end and pickup time |
+| S20-F12 (S20-exam) | Tests move from 19 and 21 to 22 January | | `from`, `through` | |
+
+- **22 January has two meanings.** In `newDate` it is the school's new test date. In `through` it is only
+  the last day of our replay. Never show `from` or `through` to parents.
+- The exported JSON does not mark which dates are ours. Unknown dates stay `null` in `examples/*.json`,
+  `export` lists the window dates on the terminal, and the S18-F04 note names S20 as the source.
+- Checked on 18 December against the merged API (#38), in memory: the plan and evidence replies
+  contain neither `from` nor `through`, and `pickupTime` is `null`.
+
+## For everyone: who vouches for what
+
+Five different things are recorded. They are easy to mix up in the demo, so please keep them apart:
+
+| What | Who or what sets it | Where it is |
+|---|---|---|
+| **Fact review:** this fact matches the PDF | Shivam, with a note for each team interpretation | `review` of each fact in `examples/*.json`. The API never sees it |
+| **Publisher:** the AWS identity that sent the request | AWS sign-in, checked by the API. For S20 this is Muzaffar's | `reviewer` in the saved revision |
+| **Clauses vouched for** | The review client, from the facts marked reviewed | `review.clauses` in the saved revision |
+| **Draft version** they belong to | The API, when the draft is submitted | `review.draftVersion` in the saved revision |
+| **Time of publication** | The store's clock, never the client's | `review.at` in the saved revision |
+
+- The saved revision calls the publisher `reviewer`. **It doesn't name Shivam**, and Shivam isn't the
+  authenticated AWS publisher. To show who checked the facts, show `examples/*.json`.
+- The record shows who vouched for which clauses. It can't prove that a person read the PDF.
+- A family never receives any of this: the plan and evidence replies leave it out.
+- The store (#44) and the API (#38) are merged. Nothing has been published on the live API yet.
+
+## Publishing S18 and S20
+
+Run this from Muzaffar's AWS sign-in, once this client and #36 are merged, the API is deployed and the test data is
+cleared. Use `examples/` from `main`, so the reviewed records are the ones that get published.
+
+1. `submit`, then `status`: check the draft, its version and the `preview` the API returns.
+2. `publish`: it stops unless the API holds exactly the reviewed content, and then sends
+   `reviewedClauses` for that version: two clauses for S18, five for S20.
+3. If no reply arrives, run `status`. `PUBLISHED` means it went through. `NEEDS_REVIEW` means you can run
+   `publish` again.
+
+| Reply | Meaning | What to do |
+|---|---|---|
+| 403 `REVIEWER_REQUIRED` | The AWS sign-in isn't in `ReviewerArns` | Ask D. Don't work around it |
+| 409 `STALE_DRAFT` | A newer draft exists, or this one is published | `status`, review what changed, `submit` again |
+| 409 `STALE_REVISION` | Another notice was published first | `status`, then `publish` again |
+| 409 `KEY_REUSED` | This draft was published with a different request | `status`. Nothing was changed |
+| 422 `REVIEW_INCOMPLETE` | The clauses aren't exactly those of the draft | Nothing was published. Finish the review |
+| 422 `INVALID_COMMAND` | Client and API disagree on the format | Nothing was published. Tell A and B |
+| 500 `INTERNAL_ERROR` | Unexpected error | `status` first, then D checks the log |
+| 503 `STORE_UNAVAILABLE` | Storage didn't answer, after three tries | Run the same command again |
 
 ## Role A: decisions and API
 
-Please confirm:
-
-1. `GET /notices/{id}` returns `notice`, `draftVersion`, `currentRevision` and `status`. The contract
-   describes these in words only. I took the names from D's store and `contracts/errors.json`.
-2. The reviewer's identity comes from the AWS sign-in, since `publish-s20.json` has no reviewer field.
+Both points I asked about are settled by [`contracts/v1.md`](../contracts/v1.md): the field names of `GET /notices/{id}`, and the
+reviewer's identity, which comes only from the AWS sign-in.
 
 For your information:
 
@@ -40,15 +98,16 @@ For your information:
 - Exact quotations for the API facts are in `examples/*.json` under `evidence`, if you want more than
   the summaries in `contracts/evidence.json`. Please ask A before adding them to the contract.
 - S20 *requests* that junior pupils attend. It gives no pickup time, only "regular timings".
-- Until a reviewer settles S20-exam, "your Class VIII test moved" is our reading, not a quotation.
+- "Your Class VIII test moved" is our reading, not a quotation. The review recorded it as a team
+  interpretation, so please keep the caution about checking the class.
 
 ## Role D: AWS, storage and integration
 
-- `infra/seed.mjs` on `d/dynamodb` marks the sample clauses `approved: true` with reviewer
-  `seed-script`. That is fine for a test table. For the demo, please publish through review instead,
-  or label the data as seeded.
+- `infra/seed.mjs` marks the sample clauses `approved: true` with reviewer `seed-script`, and saves no
+  `review`. That is fine for a test table. For the demo, please publish through review instead, as agreed
+  in #19, or label the data as seeded.
 - The client signs with AWS SigV4 for `execute-api`, following `infra/template.yaml`. D has
-  run it against the live API: sign-in works and the notice routes answer `NOT_BUILT_YET`. I still need a
-  reviewer login.
+  run it against the live API: sign-in works, and the notice routes answer 501 until they are deployed.
+  S20 is published from Muzaffar's sign-in, so B needs no AWS login.
 - Suggested, your decision: a CI job that runs `uv run pytest` in `src/ingest`. The current check runs
   the Node tests only.

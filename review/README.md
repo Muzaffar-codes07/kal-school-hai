@@ -66,7 +66,13 @@ review publish S20 --reviewer <your-name>
 review status S20
 ```
 
-`publish` refuses unless every fact it sends is reviewed and the API holds exactly that draft.
+`publish` refuses unless every fact it sends is reviewed and the API holds exactly that draft. It then sends
+`reviewedClauses`: the clause ID of each reviewed fact, for that draft version. The API checks the list
+again. If a draft changes, it needs a new review and a new `submit`.
+
+The API records the **AWS sign-in** that published, not the name in `--reviewer`. The name of the person who
+checked each fact is in `examples/*.json`. If a reply gets lost, run `review status S20` before anything else.
+[docs/ROLE_B_HANDOFF.md](../docs/ROLE_B_HANDOFF.md) explains each error code.
 
 To practise, run `uv run --project src/ingest python src/ingest/tests/mock_api.py` and use
 `KSH_API_URL=http://127.0.0.1:8099`. It is a **mock**: nothing is published. Work on a copy with

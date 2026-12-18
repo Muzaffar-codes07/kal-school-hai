@@ -2,7 +2,7 @@
   "schemaVersion": "1.0",
   "noticeId": "S18",
   "printedNoticeId": null,
-  "reviewVersion": 1,
+  "reviewVersion": 3,
   "reviewStatus": "draft",
   "issuer": "Sanskriti School",
   "issuerSource": {
@@ -66,8 +66,15 @@
       "pickupTime": null,
       "notStated": [],
       "openQuestions": [],
-      "reviewStatus": "draft",
-      "review": null
+      "reviewStatus": "reviewed",
+      "review": {
+        "reviewer": "Shivam",
+        "reviewedAt": "2026-12-18T11:23:19.116902Z",
+        "action": "confirmed",
+        "note": null,
+        "previousValues": {},
+        "factHash": "48d40c642ad6c6a016f2b0cfe430ec0fcccb9b5d5ac4ba486163c3e3daa6c372"
+      }
     },
     {
       "page": 1,
@@ -124,21 +131,35 @@
       "topic": "unit_test_date",
       "value": "AFTER_OFFLINE_CLASSES_RESUME",
       "obligation": "informational",
-      "grade": [],
+      "grade": [
+        "VIII"
+      ],
       "gradeText": null,
       "audience": null,
       "effectiveDate": null,
       "effectiveUntil": null,
       "eventDate": null,
-      "previousDates": [],
+      "previousDates": [
+        "2026-01-19",
+        "2026-01-21"
+      ],
       "pickupTime": null,
       "notStated": [
-        "grade",
         "eventDate"
       ],
       "openQuestions": [],
-      "reviewStatus": "draft",
-      "review": null
+      "reviewStatus": "reviewed",
+      "review": {
+        "reviewer": "Shivam",
+        "reviewedAt": "2026-12-18T11:23:19.273420Z",
+        "action": "corrected",
+        "note": "Class applicability is based on the team's interpretation of the sample data, not explicitly stated in the original school circular. The previous dates of January 19 and 21 come from S20 (page 1, point 3), not S18. S18 gives no new test date.",
+        "previousValues": {
+          "grade": [],
+          "previousDates": []
+        },
+        "factHash": "9e375bf67f435fc8cd097468153d8aa02ec58380a0c3eac8e79f3481317e6075"
+      }
     },
     {
       "page": 1,

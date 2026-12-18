@@ -23,6 +23,7 @@ from ingest.models import (
     Reference,
     Source,
     SourceRef,
+    Topic,
 )
 from ingest.pdf_extractor import SourceDocument, TextBlock
 
@@ -144,7 +145,7 @@ def classify_obligation(text: str) -> tuple[Obligation, list[str]]:
 class Rule:
     pattern: re.Pattern[str]
     category: Category
-    topic: str
+    topic: Topic
     value: str
     # Fields a reader would need here; reported in notStated when the notice omits them.
     expects: tuple[NullableField, ...] = ()
@@ -155,7 +156,7 @@ class Rule:
 def _rule(
     pattern: str,
     category: Category,
-    topic: str,
+    topic: Topic,
     value: str,
     expects: tuple[NullableField, ...] = (),
     question: str | None = None,
@@ -221,8 +222,26 @@ _CITATION = re.compile(
 )
 
 
+# Topics where one sentence can only have one value.
+_SINGLE_VALUE_TOPICS = frozenset({"class_mode", "unit_test_date"})
+
+
 def split_sentences(text: str) -> list[str]:
     return _SENTENCE_END.split(text)
+
+
+def matching_rules(sentence: str) -> list[Rule]:
+    return [rule for rule in RULES if rule.pattern.search(sentence)]
+
+
+def find_doubt(rule: Rule, sentence: str) -> str | None:
+    """Why this rule's reading of the sentence cannot be relied on, if there is a reason."""
+    if _NEGATION.search(sentence) and not rule.negative:
+        return f"Negative or conditional wording: '{rule.value}' may be wrong."
+    values = {other.value for other in matching_rules(sentence) if other.topic == rule.topic}
+    if rule.topic in _SINGLE_VALUE_TOPICS and len(values) > 1:
+        return f"The sentence mentions {' and '.join(sorted(values))}; it must be split by hand."
+    return None
 
 
 class RuleBasedExtractor:
@@ -241,10 +260,10 @@ class RuleBasedExtractor:
         unclassified: list[SourceRef] = []
         for block in body:
             for sentence in split_sentences(block.text):
-                rules = [rule for rule in RULES if rule.pattern.search(sentence)]
+                rules = matching_rules(sentence)
                 for rule in rules:
                     fact_id = f"{notice_id}-F{len(facts) + 1:02d}"
-                    facts.append(_build_fact(fact_id, rule, sentence, block, issue_date))
+                    facts.append(build_fact(fact_id, rule, sentence, block, issue_date))
                 if not rules and not _BOILERPLATE.search(sentence):
                     unclassified.append(_ref(block, sentence))
 
@@ -345,7 +364,7 @@ def _find_effective_date(sentence: str, issue_date: date | None) -> tuple[date |
     return None, questions
 
 
-def _build_fact(
+def build_fact(
     fact_id: str, rule: Rule, sentence: str, block: TextBlock, issue_date: date | None
 ) -> Fact:
     grades, grade_text, questions = find_grades(sentence)
@@ -353,8 +372,9 @@ def _build_fact(
     questions += obligation_questions
     if rule.question:
         questions.append(rule.question)
-    if _NEGATION.search(sentence) and not rule.negative:
-        questions.append(f"Negative or conditional wording: '{rule.value}' may be wrong.")
+    doubt = find_doubt(rule, sentence)
+    if doubt:
+        questions.append(doubt)
 
     effective: date | None = None
     event: date | None = None

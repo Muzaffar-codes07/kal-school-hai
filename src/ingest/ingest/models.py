@@ -30,6 +30,51 @@ Category = Literal[
     "activities",
     "communication",
 ]
+Topic = Literal[
+    "class_mode",
+    "online_participation",
+    "unit_test_date",
+    "unit_test_notice_period",
+    "unit_test_preparation",
+    "unit_test_information",
+    "bus_schedule",
+    "send_to_school",
+    "mask",
+    "rfid",
+    "air_purifiers",
+    "school_readiness",
+    "uniform",
+    "tiffin",
+    "canteen",
+    "planned_activities",
+    "updates",
+]
+# The only category and values each topic may have. A typo here must never remove a fact quietly.
+VOCABULARY: dict[Topic, tuple[Category, frozenset[str]]] = {
+    "class_mode": ("lessons", frozenset({"HYBRID", "OFFLINE"})),
+    "online_participation": (
+        "lessons",
+        frozenset({"KEEP_CAMERA_ON", "JOIN_CLASSES_PER_TIMETABLE"}),
+    ),
+    "unit_test_date": ("unit_test", frozenset({"RESCHEDULED", "AFTER_OFFLINE_CLASSES_RESUME"})),
+    "unit_test_notice_period": ("unit_test", frozenset({"ONE_WEEK_GAP_NOT_ASSURED"})),
+    "unit_test_preparation": ("unit_test", frozenset({"PREPARE_WELL"})),
+    "unit_test_information": ("unit_test", frozenset({"AVAILABLE_IN_CT_GC_SHORTLY"})),
+    "bus_schedule": ("transport", frozenset({"REGULAR_TIMINGS"})),
+    "send_to_school": ("junior_request", frozenset({"REQUESTED_TO_SEND_WARDS"})),
+    "mask": ("health_safety", frozenset({"WEAR_N95_MASK"})),
+    "rfid": ("health_safety", frozenset({"WEAR_RFID"})),
+    "air_purifiers": ("health_safety", frozenset({"OPERATIONAL_IN_ALL_CLASSROOMS"})),
+    "school_readiness": ("health_safety", frozenset({"SCHOOL_STATES_IT_IS_EQUIPPED"})),
+    "uniform": ("uniform_essentials", frozenset({"WEAR_WINTER_UNIFORM"})),
+    "tiffin": ("uniform_essentials", frozenset({"BRING_PACKED_TIFFIN"})),
+    "canteen": ("uniform_essentials", frozenset({"CANTEEN_VISITS_DISCOURAGED"})),
+    "planned_activities": (
+        "activities",
+        frozenset({"SOME_TO_BE_RESCHEDULED", "REVISED_SCHEDULE_TO_FOLLOW"}),
+    ),
+    "updates": ("communication", frozenset({"CHECK_WEBSITE_AND_GOOGLE_CLASSROOM"})),
+}
 Obligation = Literal["mandatory", "optional", "informational"]
 # draft: extracted, nobody has looked. needs_review: ambiguous or flagged. reviewed: human checked.
 ReviewStatus = Literal["draft", "needs_review", "reviewed"]
@@ -94,7 +139,7 @@ class Review(Strict):
 class Fact(SourceRef):
     factId: str = Field(pattern=r"^[A-Za-z0-9]+-F\d{2,}$")
     category: Category
-    topic: NonEmpty
+    topic: Topic
     value: NonEmpty = Field(description="Normalised code; `evidence` holds the actual wording")
     obligation: Obligation
     grade: list[Grade] = Field(
@@ -116,6 +161,14 @@ class Fact(SourceRef):
 
     @model_validator(mode="after")
     def _check_consistency(self) -> Self:
+        category, values = VOCABULARY[self.topic]
+        if self.category != category:
+            raise ValueError(f"category of topic '{self.topic}' must be '{category}'")
+        if self.value not in values:
+            allowed = ", ".join(sorted(values))
+            raise ValueError(
+                f"value '{self.value}' does not exist for topic '{self.topic}'; use {allowed}"
+            )
         if self.pickupTime is not None and self.category != "transport":
             raise ValueError("pickupTime is only allowed on transport facts")
         if (self.eventDate or self.previousDates) and self.category != "unit_test":

@@ -41,8 +41,25 @@
           "type": "string"
         },
         "topic": {
-          "minLength": 1,
-          "pattern": "\\S",
+          "enum": [
+            "class_mode",
+            "online_participation",
+            "unit_test_date",
+            "unit_test_notice_period",
+            "unit_test_preparation",
+            "unit_test_information",
+            "bus_schedule",
+            "send_to_school",
+            "mask",
+            "rfid",
+            "air_purifiers",
+            "school_readiness",
+            "uniform",
+            "tiffin",
+            "canteen",
+            "planned_activities",
+            "updates"
+          ],
           "title": "Topic",
           "type": "string"
         },

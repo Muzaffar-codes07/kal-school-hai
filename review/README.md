@@ -39,7 +39,7 @@ if the result still matches the PDF; anything you add that is not printed stays 
 ## Send it
 
 ```sh
-export KSH_API_URL=https://<id>.execute-api.ap-south-1.amazonaws.com
+export KSH_API_URL=https://<id>.execute-api.ap-southeast-2.amazonaws.com
 uv sync --project src/ingest --extra aws   # signs requests with your own `aws login`
 review submit S20
 review publish S20 --reviewer <your-name>

@@ -67,7 +67,7 @@ def test_blank_evidence_is_rejected(raw):
 
 def test_unsupported_fields_are_named(raw):
     raw["facts"][0]["colour"] = "red"
-    with pytest.raises(DraftInvalidError, match="facts.0.colour.*unsupported_field"):
+    with pytest.raises(DraftInvalidError, match="S20-F01.colour.*unsupported_field"):
         parse_draft(raw)
 
 
@@ -94,10 +94,11 @@ def test_junior_request_cannot_be_mandatory(raw):
     assert codes(raw) == {"value_error"}
 
 
-def test_request_moved_to_another_category_still_cannot_be_mandatory(store, raw):
-    request = raw_fact(raw, "REQUESTED_TO_SEND_WARDS")
-    request.update(category="lessons", obligation="mandatory")
+def test_request_cannot_become_mandatory_in_any_category(store, raw):
+    raw_fact(raw, "CANTEEN_VISITS_DISCOURAGED")["obligation"] = "mandatory"
     assert "request_made_mandatory" in source_codes(store, raw)
+    raw_fact(raw, "REQUESTED_TO_SEND_WARDS").update(category="lessons", obligation="mandatory")
+    assert codes(raw) == {"value_error"}
 
 
 def test_transport_and_test_fields_cannot_mix(raw):

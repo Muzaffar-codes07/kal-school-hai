@@ -233,7 +233,7 @@ def test_extractor_output_is_not_trusted(store, change):
 
 def test_edited_draft_is_replaced_only_on_request(store, drafts):
     path = store.draft_path("S20")
-    path.write_text(path.read_text().replace('"AVAILABLE_IN_CT_GC_SHORTLY"', '"EDITED"'))
+    path.write_text(path.read_text().replace("'CT_GC' is not explained", "EDITED"))
     with pytest.raises(DraftProtectedError, match="--replace"):
         ingest_notice(store, RuleBasedExtractor(), "S20", PDFS["S20"], URLS["S20"])
     assert "EDITED" in path.read_text()

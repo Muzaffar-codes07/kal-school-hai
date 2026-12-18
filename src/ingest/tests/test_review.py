@@ -106,10 +106,12 @@ def test_edit_after_review_is_detected(store, drafts):
     target = fact(drafts["S20"], "BRING_PACKED_TIFFIN").factId
     review_fact(store, "S20", target, REVIEWER, "confirmed")
     path = store.draft_path("S20")
-    path.write_text(path.read_text().replace('"BRING_PACKED_TIFFIN"', '"TIFFIN_OPTIONAL"'))
+    raw = json.loads(path.read_text())
+    next(item for item in raw["facts"] if item["factId"] == target)["notStated"] = ["grade"]
+    path.write_text(json.dumps(raw))
     draft = store.load("S20")
     found = check_against_source(draft, store.document(draft))
-    assert [issue.code for issue in found] == ["edited_after_review"]
+    assert [(i.code, i.path) for i in found] == [("edited_after_review", target)]
 
 
 def test_review_work_is_never_replaced_by_a_new_import(store, drafts):

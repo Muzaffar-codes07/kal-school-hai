@@ -15,6 +15,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from pydantic import ValidationError
+
 from ingest.api_client import ApiContractError, ApiError, ApiUnavailableError, NoticeApi
 from ingest.contract import ContractError, carried_facts, to_contract
 from ingest.models import Fact, NoticeDraft, Review, ReviewAction
@@ -28,6 +30,7 @@ from ingest.validator import (
     errors,
     parse_draft,
     publish_blockers,
+    schema_issues,
     write_json_schema,
 )
 
@@ -94,7 +97,11 @@ def review_fact(
     raw["reviewStatus"] = _notice_status(raw)
     result = parse_draft(raw)
     issues = check_against_source(result, store.document(result))
-    blocking = [i for i in errors(issues) if i.path.split(".")[0] == fact_id]
+    blocking = [
+        issue
+        for issue in errors(issues)
+        if issue.path.split(".")[0] == fact_id or issue.code == "fact_missing"
+    ]
     if blocking and action != "flagged":
         raise DraftInvalidError(blocking)
     store.save(result)
@@ -126,7 +133,10 @@ def _apply_review(
 
 def _hash(raw_fact: dict[str, Any]) -> str:
     unreviewed = {**raw_fact, "review": None, "reviewStatus": "needs_review"}
-    return Fact.model_validate(unreviewed).content_hash()
+    try:
+        return Fact.model_validate(unreviewed).content_hash()
+    except ValidationError as error:
+        raise DraftInvalidError(schema_issues(error, unreviewed)) from error
 
 
 def _notice_status(raw: dict[str, Any]) -> str:

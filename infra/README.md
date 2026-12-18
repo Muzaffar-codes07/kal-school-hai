@@ -64,6 +64,18 @@ For the second run, reset again, load `S20 S18`, and check `late`. The final pla
 
 `test:live` only reads. It checks the status, the request ID, which website may call the API, that reviewer routes refuse signed-out callers, and the plan and its sources against `contracts/responses`.
 
+## Competing publishes
+
+```sh
+node infra/reset.mjs --yes                  # it only runs on an empty school
+npm run test:races -- --publish             # publishes S18 and S20 for real, several times
+node infra/reset.mjs --yes                  # clear them again, because nobody reviewed them
+```
+
+It publishes both notices at the same moment against the same revision, three times over. One must win and the other must get `STALE_REVISION`. Repeating a publish must return the same receipt and add no revision.
+
+It signs in as you, so your ARN has to be in `ReviewerArns`. The output gives the request ID of each winner and loser, to find in the Lambda log.
+
 ## Match a request to AWS
 
 Every request logs one line with its ID, route, status and revision, and nothing a family sent. Use the request ID shown on the page:

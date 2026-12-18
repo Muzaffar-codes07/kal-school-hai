@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import * as copy from './copy.js';
 import { pupils, request, school } from './family.js';
 import {
-  ApiError, describeChild, describeError, describeHeader, formatDate,
+  ApiError, describeChild, describeError, describeHeader, diffPlans, formatDate,
   isSafeUrl, validateEvidence, validatePlan,
 } from './view.js';
 
@@ -38,7 +38,7 @@ test('every sample reply reads as plain words', () => {
     for (const child of body.children) {
       const view = describeChild(child, pupilFor(file, child.ref));
       const words = [view.stamp, view.reason, view.next, view.grade,
-        ...view.facts.flatMap(f => [f.label, f.text, f.note])].filter(Boolean);
+        ...view.facts.flatMap(f => [f.label, f.text, f.note, f.caution])].filter(Boolean);
       for (const line of words) {
         assert.doesNotMatch(line, RAW, `${file} ${child.ref}: "${line}"`);
         assert(!line.startsWith(unlistedPrefix), `${file} ${child.ref} has no wording: "${line}"`);
@@ -55,7 +55,9 @@ test('after S20: Kabir goes in, the test moved to 22 January, no pickup time is 
   assert.equal(kabir.stamp, copy.actions.GO_FOR_CLASS.stamp);
   const exam = factOf(kabir, 'exam');
   assert.match(exam.text, /22 Jan/);
-  assert.match(exam.text, /Check that this includes Kabir’s class/); // S20 names no class (B, #5)
+  // Date first; S20 names no class, so the caution sits in a note (B and D, #5).
+  assert.equal(exam.text, 'Unit test moved to Thu, 22 Jan');
+  assert.equal(exam.caution, 'The notice says Middle and Senior classes. Check that this includes Kabir’s class.');
   assert.match(exam.note, /21 Jan/);
   assert(exam.changed && exam.strike);
   assert.deepEqual(exam.evidence, ['S20-exam']);
@@ -134,7 +136,8 @@ test('notices that disagree are never shown as "nothing said"', () => {
   child.request = { state: 'CONFLICT', value: null, evidence: ['S20-request'] };
   const view = describeChild(child, pupils[0]);
   assert.equal(view.stamp, copy.actions.CHECK_SCHOOL.stamp);
-  assert.match(view.next, /disagree/);
+  // CHECK_SCHOOL also covers "no reliable evidence", so its next step stays neutral (D, #5).
+  assert.equal(view.next, 'The notices don’t settle this for Kabir. Check with the school before deciding.');
   for (const key of ['exam', 'transport', 'request']) {
     const fact = factOf(view, key);
     assert(fact, `${key} is shown`);
@@ -148,4 +151,83 @@ test('notices that disagree are never shown as "nothing said"', () => {
   const mira = structuredClone(after.children[1]);
   mira.exam = { ...mira.exam, state: 'CONFLICT', evidence: ['S20-exam'] };
   assert(factOf(describeChild(mira, pupils[1]), 'exam').muted);
+});
+
+test('S18 to S20: what changed lists each child’s new lines in plain words', () => {
+  const diff = diffPlans(before, after, pupils);
+  assert.equal(diff.since, 'Since the last plan you saw');
+  assert.equal(diff.nothing, null);
+  assert.equal(diff.summary, 'Updates for Kabir and Mira since the last plan you saw');
+  const kabir = diff.children.find(c => c.ref === 'K');
+  assert.deepEqual(kabir.items.map(i => i.key), ['action', 'lessons', 'exam', 'transport']);
+  const plan = kabir.items.find(i => i.key === 'action');
+  assert.deepEqual([plan.from, plan.to], [copy.actions.HYBRID.stamp, copy.actions.GO_FOR_CLASS.stamp]);
+  const exam = kabir.items.find(i => i.key === 'exam');
+  assert.match(exam.from, /No date given yet/);
+  // The class caution stays in the summary; the old date is not repeated (B, #7).
+  assert.equal(exam.to, 'Unit test moved to Thu, 22 Jan. The notice says Middle and Senior classes. Check that this includes Kabir’s class.');
+  const mira = diff.children.find(c => c.ref === 'M');
+  assert.deepEqual(mira.items.map(i => i.key), ['transport', 'request'], 'Mira’s lessons and test did not change');
+  const requestItem = mira.items.find(i => i.key === 'request');
+  assert.equal(requestItem.from, 'Not in the earlier plan');
+  assert(requestItem.added, 'a placeholder, so the page does not strike it through');
+  assert.equal(requestItem.to, 'The school requests parents of junior classes to send their children. This is a request, not a rule. The notice doesn’t list which classes. Check that this includes Mira’s class.');
+  for (const item of diff.children.flatMap(c => c.items)) {
+    for (const line of [item.label, item.from, item.to]) assert.doesNotMatch(line, RAW, line);
+  }
+});
+
+test('what changed stays quiet unless the newer plan has a higher revision', () => {
+  assert.equal(diffPlans(null, after, pupils), null);
+  assert.equal(diffPlans(after, load('responses/late.json'), pupils), null, 'same revision');
+  assert.equal(diffPlans(after, before, pupils), null, 'older revision');
+  assert.equal(diffPlans({ revision: 1 }, after, pupils), null, 'unreadable stored plan');
+  assert.equal(diffPlans({ revision: 1, children: [] }, after, pupils), null, 'empty stored plan');
+  assert.equal(diffPlans({ revision: 1, children: before.children.slice(0, 1) }, after, pupils), null, 'stored plan missing a child');
+  assert.equal(diffPlans({ ...before, revision: '1' }, after, pupils), null, 'revision is not a number');
+  assert.equal(diffPlans({ ...before, revision: -1 }, after, pupils), null, 'negative revision');
+  assert.equal(diffPlans({ ...before, children: [{ ref: 'K' }, { ref: 'M' }] }, after, pupils), null, 'children without actions');
+});
+
+test('a newer plan that changes nothing for the family says so', () => {
+  const diff = diffPlans(after, { ...after, revision: 3 }, pupils);
+  assert.deepEqual(diff.children, []);
+  assert.equal(diff.nothing, 'A newer plan was checked. Nothing changes for Kabir or Mira.');
+});
+
+test('codes from the plan API contract all read as plain words (contracts/v1.md, #38)', () => {
+  const base = structuredClone(after.children[0]);
+  const cases = [
+    { action: 'CHECK_SCHOOL', reason: 'CONFLICTING_INSTRUCTIONS', reasonText: 'The notices give different instructions for this day.' },
+    { action: 'CHECK_SCHOOL', reason: 'NO_CONFIRMED_PLAN', reasonText: 'The notices don’t confirm a plan for Kabir on this day.' },
+    { action: 'CHECK_TIMETABLE', reason: 'LESSON_MEMBERSHIP_UNKNOWN',
+      reasonText: 'The details you entered don’t say whether Kabir has lessons that day.',
+      next: 'Check the class timetable to see if Kabir has lessons that day.' },
+  ];
+  for (const { action, reason, reasonText, next } of cases) {
+    const view = describeChild({ ...base, action, reason }, pupils[0]);
+    assert.equal(view.reason, reasonText, reason);
+    assert.notEqual(view.stamp, copy.actions.fallback.stamp, reason);
+    if (next) assert.equal(view.next, next, `${reason} must not talk about a test`);
+  }
+  // CHECK_TIMETABLE for a test keeps its own next step.
+  assert.match(describeChild({ ...base, action: 'CHECK_TIMETABLE', reason: 'TEST_MEMBERSHIP_UNKNOWN' }, pupils[0]).next, /sits this test/);
+
+  const suspended = describeChild({ ...base, transport: { state: 'KNOWN', value: 'SUSPENDED', evidence: ['S20-transport'] } }, pupils[0]);
+  assert.equal(factOf(suspended, 'transport').text, 'Buses are not running');
+  assert.equal(factOf(suspended, 'transport').note, undefined, 'no pickup line when buses do not run');
+  const closed = describeChild({ ...base, restriction: { state: 'KNOWN', value: 'CAMPUS_CLOSED', evidence: ['S20-lessons'] } }, pupils[0]);
+  assert.equal(factOf(closed, 'restriction').text, 'The campus is closed');
+  for (const view of [suspended, closed]) {
+    for (const fact of view.facts) assert.doesNotMatch(fact.text, RAW);
+  }
+});
+
+test('a plan with no dated notice drops the date from the header', () => {
+  assert.equal(describeHeader({ ...after, asOf: null }).basis, 'Plan revision 2');
+});
+
+test('the school request carries the which-classes caution', () => {
+  const request = factOf(viewOf(after, 'M'), 'request');
+  assert.equal(request.caution, 'The notice doesn’t list which classes. Check that this includes Mira’s class.');
 });

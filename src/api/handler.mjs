@@ -1,3 +1,5 @@
+import { review } from './notices.mjs';
+import { replaySources } from './sources.mjs';
 import { plan } from '../domain/plan.mjs';
 import { errorResponse, requireThat } from './errors.mjs';
 import { matches, validateFamily } from './validation.mjs';
@@ -14,7 +16,7 @@ function parseBody(event) {
   }
 }
 
-export async function readHead(store, schoolId) {
+async function readHead(store, schoolId) {
   const head = await store.readHead(schoolId);
   requireThat(head, 'SCHOOL_NOT_FOUND');
   requireThat(head.schoolId === schoolId, 'STORE_UNAVAILABLE');
@@ -33,7 +35,7 @@ async function evidence(store, { schoolId, revision, clauseId }) {
   return { clauseId, document, url, issued, page, anchor, summary };
 }
 
-async function route(store, event) {
+async function route(store, event, config) {
   const params = event.pathParameters ?? {};
   const { schoolId } = params;
   requireThat(schoolId === 'sanskriti', 'SCHOOL_NOT_FOUND');
@@ -49,17 +51,32 @@ async function route(store, event) {
     }
     case 'GET ' + root + '/revisions/{revision}/evidence/{clauseId}':
       return [200, await evidence(store, params)];
+    case 'POST ' + root + '/notices':
+    case 'GET ' + root + '/notices/{noticeId}':
+    case 'POST ' + root + '/notices/{noticeId}/publish':
+      return review(store, event, () => parseBody(event), config);
     default:
       return [404, { error: 'NOT_FOUND' }];
   }
 }
 
 // API Gateway HTTP API payload v2. Never echo request bodies or storage errors.
-export function createHandler(store) {
+export function createHandler(store, {
+  reviewers = (process.env.KSH_REVIEWER_ARNS ?? '').split(',').map(s => s.trim()).filter(Boolean),
+  sources = replaySources,
+  audit = entry => console.info(JSON.stringify(entry)),
+} = {}) {
+  const config = { reviewers: new Set(reviewers), sources };
   return async (event, context) => {
-    const [statusCode, body] = await route(store, event).catch(errorResponse);
+    const [statusCode, body] = await route(store, event, config).catch(errorResponse);
     const headers = { 'content-type': 'application/json', 'cache-control': 'private, no-store' };
-    if (context?.awsRequestId) headers['x-request-id'] = context.awsRequestId;
+    const requestId = context?.awsRequestId;
+    if (matches(requestId, /^[a-zA-Z0-9_.:-]{1,128}$/)) {
+      headers['x-request-id'] = requestId;
+      if (statusCode === 200 && event.routeKey === 'POST ' + root + '/plans/resolve') {
+        audit({ requestId, schoolId: body.schoolId, revision: body.revision });
+      }
+    }
     return { statusCode, headers, body: JSON.stringify(body) };
   };
 }

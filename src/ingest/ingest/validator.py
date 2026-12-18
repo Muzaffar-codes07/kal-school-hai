@@ -17,6 +17,7 @@ from ingest.parser import (
     find_dates,
     find_doubt,
     matching_rules,
+    read_end_date,
     split_sentences,
 )
 from ingest.pdf_extractor import SourceDocument, clean
@@ -237,6 +238,7 @@ def _check_fact(fact: Fact, document: SourceDocument, issue_date: date | None) -
     if fact.obligation == "mandatory" and expected.obligation == "optional":
         message = "a printed request cannot become mandatory"
         issues.append(Issue("request_made_mandatory", f"{fact.factId}.obligation", message))
+    issues += _check_dates(fact)
     if fact.pickupTime and fact.pickupTime not in fact.evidence:
         message = "a pickup time must be printed in the notice"
         issues.append(Issue("pickup_time_invented", f"{fact.factId}.pickupTime", message))
@@ -246,6 +248,34 @@ def _check_fact(fact: Fact, document: SourceDocument, issue_date: date | None) -
             issues.append(Issue("question_removed", path, f"must keep: {question}"))
     if fact.review and fact.review.factHash != fact.content_hash():
         issues.append(Issue("edited_after_review", fact.factId, "changed since it was reviewed"))
+    return issues
+
+
+def _check_dates(fact: Fact) -> list[Issue]:
+    """The dates of one fact must agree with each other. Unknown dates are not compared."""
+    start, event = fact.effectiveDate, fact.eventDate
+    issues: list[Issue] = []
+
+    def report(code: str, name: str, message: str) -> None:
+        issues.append(Issue(code, f"{fact.factId}.{name}", message))
+
+    try:
+        end = read_end_date(fact.effectiveUntil)
+    except ValueError as error:
+        end = None
+        # A printed end that is unclear may wait for a person. The export refuses it until then.
+        if fact.reviewStatus != "needs_review":
+            report("end_date_unclear", "effectiveUntil", f"{error}; use YYYY-MM-DD")
+    if start and end and start > end:
+        report("date_range_invalid", "effectiveDate", f"starts on {start}, after its end on {end}")
+    if event and start and event < start:
+        message = f"the test on {event} is before the fact starts to apply on {start}"
+        report("event_outside_validity", "eventDate", message)
+    if event and end and event > end:
+        message = f"the test on {event} is after the fact stops applying on {end}"
+        report("event_outside_validity", "eventDate", message)
+    if event and event in fact.previousDates:
+        report("event_not_moved", "eventDate", f"{event} is also listed as a date it moved from")
     return issues
 
 

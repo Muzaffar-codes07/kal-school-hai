@@ -8,7 +8,7 @@ import { StoreError } from '../../src/store/errors.mjs';
 
 const call = async (store, routeKey, schoolId = 'sanskriti') => {
   const event = { routeKey, pathParameters: { schoolId } };
-  const reply = await createHandler(store)(event, { awsRequestId: 'req-1' });
+  const reply = await createHandler(store, () => {})(event, { awsRequestId: 'req-1' });
   return { ...reply, body: JSON.parse(reply.body) };
 };
 const STATUS = 'GET /v1/schools/{schoolId}/status';
@@ -59,4 +59,48 @@ test('seeding twice changes nothing', async () => {
   await seed(store, ['S18']);
   await seed(store, ['S18']);
   assert.equal((await store.readHead('sanskriti')).revision, 1);
+});
+
+// One request, returning the reply and every line it logged.
+const logged = async (store, event) => {
+  const lines = [];
+  const handler = createHandler(store, (line) => lines.push(line));
+  const reply = await handler(event, { awsRequestId: 'req-1' }).catch((error) => ({ error }));
+  return { reply, lines: lines.map((line) => JSON.parse(line)) };
+};
+const statusEvent = { routeKey: STATUS, pathParameters: { schoolId: 'sanskriti' } };
+
+test('each request logs one line with its ID, route, status and revision', async () => {
+  const store = createMemoryStore();
+  await seed(store, ['S18']);
+  const { lines } = await logged(store, statusEvent);
+  assert.deepEqual(lines, [{ requestId: 'req-1', route: STATUS, status: 200, revision: 1 }]);
+});
+
+test('a failed request logs the error code and what caused it', async () => {
+  const cause = Object.assign(Error('private detail'), { name: 'TimeoutError' });
+  const down = { readHead: async () => { throw new StoreError('STORE_UNAVAILABLE', { cause }); } };
+  const { lines } = await logged(down, statusEvent);
+  assert.deepEqual(lines, [
+    { requestId: 'req-1', route: STATUS, status: 503, error: 'STORE_UNAVAILABLE', cause: 'TimeoutError' },
+  ]);
+});
+
+test('an unexpected error is logged as a 500 and still reaches Lambda', async () => {
+  const broken = { readHead: async () => { throw new TypeError('bug'); } };
+  const { reply, lines } = await logged(broken, statusEvent);
+  assert.equal(reply.error.message, 'bug');
+  assert.deepEqual(lines, [{ requestId: 'req-1', route: STATUS, status: 500, error: 'TypeError' }]);
+});
+
+test('what a family sends is never logged', async () => {
+  const { lines } = await logged(createMemoryStore(), {
+    routeKey: 'POST /v1/schools/{schoolId}/plans/resolve',
+    rawPath: '/v1/schools/sanskriti/plans/resolve',
+    rawQueryString: 'child=Kabir',
+    pathParameters: { schoolId: 'sanskriti' },
+    requestContext: { http: { sourceIp: '203.0.113.7' } },
+    body: JSON.stringify(load('requests/family')),
+  });
+  assert.deepEqual(Object.keys(lines[0]).sort(), ['error', 'requestId', 'route', 'status']);
 });

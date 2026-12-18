@@ -127,11 +127,11 @@
     /* End card */
     #end .inner { display: flex; flex-direction: column; }
     #end h2 { margin: 48px 0 0; max-width: 1500px; font: 400 86px/1.08 var(--display); letter-spacing: -0.01em; }
-    .recap { display: flex; gap: 110px; align-items: flex-end; margin-top: 64px; }
+    .recap { display: flex; gap: 110px; align-items: flex-start; margin-top: 64px; }
     .recap .who { margin: 0 0 26px; font: 400 48px/1 var(--display); }
     .recap .who small { margin-left: 12px; font: 700 22px/1 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
     .stamp { white-space: nowrap; font-size: 50px; }
-    .recap .testline { margin: 0 0 10px; font: 700 42px/1.2 var(--body); color: var(--test); white-space: nowrap; }
+    .recap .testline { margin: 34px 0 10px; font: 700 42px/1.2 var(--body); color: var(--test); white-space: nowrap; }
     .recap .was { margin: 0 0 6px; font-size: 30px; color: var(--ink-soft); text-decoration: line-through; text-decoration-thickness: 3px; }
 
     .bottom { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 80px; }
@@ -142,6 +142,7 @@
     .repo { margin: 0; text-align: right; }
     .repo .label { display: block; margin-bottom: 14px; font: 700 22px/1 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
     .repo .url { font: 700 36px/1.2 var(--body); white-space: nowrap; }
+    .repo .url + .label { margin-top: 30px; }
   </style>
 </head>
 <body data-card="title">
@@ -157,7 +158,7 @@
       <div class="notice">
         <p class="label">School notice · Sunday</p>
         <p class="date">18 January 2026</p>
-        <p class="gist">Delhi's air gets worse. Classes go hybrid from 19 January.</p>
+        <p class="gist">Delhi's air gets worse. Nursery–IX and XI go hybrid from 19 January.</p>
       </div>
       <p class="later">Two days later</p>
       <div class="notice">
@@ -180,26 +181,25 @@
         <div>
           <p class="who">Kabir <small>Class VIII</small></p>
           <span class="stamp go">Goes in</span>
+          <p class="testline">Unit test moved to Thu, 22 Jan</p>
+          <p class="was">Was Wed, 21 Jan</p>
         </div>
         <div>
           <p class="who">Mira <small>Class IV</small></p>
           <span class="stamp hybrid">Hybrid day</span>
-        </div>
-        <div>
-          <p class="testline">Unit test moved to Thu, 22 Jan</p>
-          <p class="was">Was Wed, 21 Jan</p>
         </div>
       </div>
     </div>
 
     <div class="bottom">
       <ul class="limits">
-        <li class="label">What this shows</li>
+        <li class="label">About this demo</li>
         <li>Reviewed historical notices</li>
         <li>A fictional family</li>
         <li>Live PDF extraction is not demonstrated</li>
       </ul>
-      <p class="repo"><span class="label">Code</span><span class="url">github.com/Muzaffar-codes07/kal-school-hai</span></p>
+      <!-- Keep the AWS line only if the final footage uses the live service. -->
+      <p class="repo"><span class="label">Runs on AWS</span><span class="url">Amplify Hosting, API Gateway, Lambda, DynamoDB</span><span class="label">Code</span><span class="url">github.com/Muzaffar-codes07/kal-school-hai</span></p>
     </div>
     </div>
   </section>

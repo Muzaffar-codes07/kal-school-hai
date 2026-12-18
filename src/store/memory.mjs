@@ -1,5 +1,5 @@
 // In-memory store for local work and tests. Data is lost when the process stops.
-import { StoreError, checkCommand, requestOf } from './errors.mjs';
+import { StoreError, checkCommand, checkRequest, receiptFor, requestOf } from './errors.mjs';
 
 const copy = structuredClone;
 
@@ -42,16 +42,18 @@ export function createMemoryStore() {
       return copy(schools.get(schoolId)?.drafts.get(noticeId) ?? null);
     },
 
+    async readReceipt(request) {
+      checkRequest(request);
+      return copy(receiptFor(receipts.get(request.idempotencyKey), request));
+    },
+
     // No await in here, so two commits can never interleave.
     async commitRevision(command) {
       checkCommand(command);
       const { schoolId, noticeId, draftVersion, expectedRevision, idempotencyKey, reviewer } = command;
 
-      const earlier = receipts.get(idempotencyKey);
-      if (earlier) {
-        if (earlier.request !== requestOf(command)) throw new StoreError('KEY_REUSED');
-        return copy(earlier.receipt);
-      }
+      const earlier = receiptFor(receipts.get(idempotencyKey), command);
+      if (earlier) return copy(earlier);
 
       const school = mustFind(schoolId);
       const currentRevision = school.head.revision;

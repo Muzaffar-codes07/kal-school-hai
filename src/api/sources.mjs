@@ -25,7 +25,7 @@ export const replaySources = {
     facts: {
       'S20-junior': ['lessons', 'HYBRID', junior, 'Opening paragraph', 'Nursery to V stay in hybrid mode.'],
       'S20-request': ['request', 'PREFER_CAMPUS', junior, 'Paragraph above Important Instructions',
-        'The school requests that younger pupils attend in person.'],
+        'The school asks parents of junior classes to send their children to school.'],
       'S20-senior': ['lessons', 'IN_PERSON', [6, 7, 8, 9, 11], 'Opening paragraph',
         'Grades VI to IX and XI return to campus on 21 January.'],
       'S20-exam': ['exam', 'MOVED', [8], 'Point 3',

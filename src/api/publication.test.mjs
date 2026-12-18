@@ -173,7 +173,7 @@ for (const code of ['STALE_REVISION', 'STALE_DRAFT', 'STORE_UNAVAILABLE']) {
     };
     const { install } = await setup(store);
     await install('S18', 0);
-    assert.equal(attempts, 2);
+    assert.equal(attempts, store.readReceipt ? 1 : 2);
     assert.equal((await store.readHead(schoolId)).revision, 1);
     assert.equal(await store.readRevision(schoolId, 2), null);
   });
@@ -239,4 +239,28 @@ test('deny by default, ignore forged identity headers, never log request data or
     body: base64, isBase64Encoded: true }, { awsRequestId: 'read-id' });
   assert.equal(read.statusCode, 200);
   assert.deepEqual(logs, [{ requestId: 'read-id', schoolId, revision: 1 }]);
+});
+
+test('check authorized retries against the saved command before reading mutable state', async () => {
+  const store = createMemoryStore();
+  const { call, install } = await setup(store);
+  await install('S18', 0);
+  const expected = { schoolId, noticeId: 'S18', revision: 1 };
+  const opts = { noticeId: 'S18', key: 'S180' };
+  let reads = 0;
+  store.readReceipt = async identity => {
+    reads++;
+    assert.equal(identity.noticeId, 'S18');
+    assert.equal(identity.idempotencyKey, opts.key);
+    assert.equal(identity.schoolId, schoolId);
+    assert.equal(identity.digest.length, 64);
+    if (identity.expectedRevision !== 0) throw Object.assign(new Error(), { code: 'KEY_REUSED' });
+    return expected;
+  };
+  store.readDraft = store.readHead = async () => { throw new Error('unavailable'); };
+  assert.equal((await call(publish, command(0), { ...opts, user: null })).status, 403);
+  assert.equal(reads, 0);
+  assert.deepEqual((await call(publish, { draftVersion: 1, expectedRevision: 0 }, opts)).body, expected);
+  assert.equal((await call(publish, command(1), opts)).body.error, 'KEY_REUSED');
+  assert.equal(reads, 2);
 });

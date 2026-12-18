@@ -62,13 +62,23 @@ async function route(store, event, config) {
   }
 }
 
-// API Gateway HTTP API payload v2. Never echo request bodies or storage errors.
-export function createHandler(store, {
+function configFor({
   reviewers = (process.env.KSH_REVIEWER_ARNS ?? '').split(',').map(s => s.trim()).filter(Boolean),
   sources = replaySources,
-  audit = entry => console.info(JSON.stringify(entry)),
 } = {}) {
-  const config = { reviewers: new Set(reviewers), sources };
+  return { reviewers: new Set(reviewers), sources };
+}
+
+// Hook for the infrastructure wrapper in #36. It owns formatting and logging.
+export async function answer(store, event) {
+  const [status, body] = await route(store, event, configFor()).catch(errorResponse);
+  return { status, body };
+}
+
+// Standalone Gateway v2 entry point for the replay and handler tests.
+export function createHandler(store, options = {}) {
+  const config = configFor(options);
+  const audit = options.audit ?? (entry => console.info(JSON.stringify(entry)));
   return async (event, context) => {
     const [statusCode, body] = await route(store, event, config).catch(errorResponse);
     const headers = { 'content-type': 'application/json', 'cache-control': 'private, no-store' };

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { load } from '../../contracts/mock.mjs';
 import { createMemoryStore } from '../store/memory.mjs';
 import { candidate } from '../domain/snapshot.mjs';
-import { createHandler } from './handler.mjs';
+import { answer, createHandler } from './handler.mjs';
 
 const schoolId = 'sanskriti';
 const family = load('requests/family');
@@ -91,4 +91,14 @@ test('a missing citation alone does not make an approved day unsupported', async
   const result = await call({ readHead: async () => ({ ...head, evidence: {} }) });
   assert.equal(result.statusCode, 200);
   assert.equal(JSON.parse(result.body).children[0].lessons.state, 'UNKNOWN');
+});
+
+test('the Lambda wrapper receives status and body for both coverage outcomes', async () => {
+  const store = createMemoryStore();
+  await store.seedSchool(schoolId);
+  const event = { routeKey: 'POST /v1/schools/{schoolId}/plans/resolve', pathParameters: { schoolId },
+    body: JSON.stringify(family) };
+  assert.deepEqual(await answer(store, event), { status: 422, body: { error: 'UNSUPPORTED_DAY' } });
+  await publish(store, 'S18');
+  assert.deepEqual(await answer(store, event), { status: 200, body: load('responses/before') });
 });

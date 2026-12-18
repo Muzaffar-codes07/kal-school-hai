@@ -43,7 +43,8 @@ class Store:
 
     def draft_path(self, notice_id: str) -> Path:
         if not re.fullmatch(r"[A-Za-z0-9]+", notice_id):
-            raise ValueError(f"invalid notice id: {notice_id!r}")
+            message = f"{notice_id!r} must be letters and digits only"
+            raise DraftInvalidError([Issue("invalid_notice_id", "noticeId", message)])
         return self.data_dir / f"{notice_id}.json"
 
     def notice_ids(self) -> list[str]:

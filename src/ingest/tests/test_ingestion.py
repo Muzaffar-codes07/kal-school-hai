@@ -1,13 +1,26 @@
 """Expected values were transcribed by hand from the rendered PDF pages, not from the parser."""
 
+from copy import deepcopy
 from datetime import date
 
 import pytest
-from conftest import PDFS, ROOT, URLS, extract_fixture, fact, needs_pdfs
+from conftest import (
+    PDFS,
+    ROOT,
+    URLS,
+    extract_fixture,
+    fact,
+    needs_pdfs,
+    review_carried,
+    settle_scope,
+)
+from mock_api import running_mock
 from pypdf import PdfWriter
 
+from ingest.api_client import NoticeApi
 from ingest.parser import RuleBasedExtractor, find_dates, find_grades
 from ingest.pdf_extractor import UnreadablePdfError, extract_document
+from ingest.review import publish, submit
 from ingest.store import DraftProtectedError, Store, ingest_notice
 from ingest.validator import DraftInvalidError
 
@@ -229,6 +242,51 @@ def test_extractor_output_is_not_trusted(store, change):
     with pytest.raises(DraftInvalidError):
         ingest_notice(store, _Misreading(change), "S20", PDFS["S20"], URLS["S20"])
     assert not store.draft_path("S20").exists()
+
+
+def _wrong_test_date(draft):
+    next(item for item in draft.facts if item.value == "RESCHEDULED").eventDate = date(2026, 1, 23)
+
+
+def _plausible_but_different(draft):
+    draft.openQuestions.append("A question nobody asked before")
+
+
+@pytest.mark.parametrize(
+    ("change", "refusal"),
+    [
+        (None, UnreadablePdfError),
+        (_invent_evidence, DraftInvalidError),
+        (_approve_itself, DraftInvalidError),
+        (_wrong_test_date, DraftInvalidError),
+        (_plausible_but_different, DraftProtectedError),
+    ],
+)
+def test_a_failed_or_wrong_reading_changes_nothing_that_is_published(
+    store, drafts, change, refusal
+):
+    """Issue #20, for any extractor: reading a notice again can't touch the approved plan."""
+    settle_scope(store, "S20")
+    review_carried(store, "S20")
+    with running_mock() as (server, url):
+        submit(store, NoticeApi(url), "S20")
+        publish(store, NoticeApi(url), "S20")
+        record = store.draft_path("S20").read_bytes()
+        approved = deepcopy((server.revision, server.published, server.drafts, server.reviews))
+        calls = len(server.calls)
+
+        _blank_pdf(store.data_dir / "circulars" / "scan.pdf")
+        file = PDFS["S20"] if change else "scan.pdf"
+        with pytest.raises(refusal):
+            ingest_notice(
+                store, _Misreading(change or (lambda _: None)), "S20", file, URLS["S20"], True
+            )
+
+        assert store.draft_path("S20").read_bytes() == record
+        assert approved == (server.revision, server.published, server.drafts, server.reviews)
+        assert len(server.calls) == calls, "reading a notice never contacts the API"
+    if refusal is not DraftProtectedError:
+        assert store.failures()["S20"]["file"] == file, "a person has to see it"
 
 
 def test_edited_draft_is_replaced_only_on_request(store, drafts):

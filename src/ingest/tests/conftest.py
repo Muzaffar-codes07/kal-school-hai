@@ -6,9 +6,10 @@ import pytest
 from ingest.contract import carried_facts
 from ingest.parser import RuleBasedExtractor
 from ingest.pdf_extractor import SourceDocument, split_blocks
-from ingest.review import parse_assignments, review_fact
+from ingest.review import main, parse_assignments, review_fact
 from ingest.store import Store, ingest_notice
 
+SECRET = "arn:aws:iam::000000000000:user/LEAK"  # invented; must never be printed
 ROOT = Path(__file__).resolve().parents[3]
 CIRCULARS = ROOT / "examples" / "circulars"
 PDFS = {"S18": "January18.pdf", "S20": "JAN 20_School _Offline Class Advisory.pdf"}
@@ -104,3 +105,25 @@ def review_carried(store, notice_id):
     for item in carried_facts(store.load(notice_id)):
         if item.reviewStatus != "reviewed":
             review_fact(store, notice_id, item.factId, REVIEWER, "confirmed", NOTE)
+
+
+@pytest.fixture
+def terminal(tmp_path, monkeypatch, capsys):
+    """Runs one API command for S20 and returns everything it printed.
+
+    Building a request needs the PDFs, so `submit` and `publish` send a fixed one here.
+    """
+    monkeypatch.setenv("KSH_REVIEWERS", "tester")
+    monkeypatch.setattr("ingest.review.submit", lambda _, api, __: api.submit_draft({}))
+    monkeypatch.setattr(
+        "ingest.review.publish", lambda _, api, name: api.request_publication(name, 1, 1, ["x"])
+    )
+
+    def run(url, command="status"):
+        monkeypatch.setenv("KSH_API_URL", url)
+        reviewer = ["--reviewer", "tester"] if command == "publish" else []
+        code = main(["--data-dir", str(tmp_path), command, "S20", *reviewer])
+        shown = capsys.readouterr()
+        return code, shown.out, shown.err
+
+    return run

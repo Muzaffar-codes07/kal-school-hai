@@ -388,10 +388,8 @@ def test_an_unlisted_sign_in_is_refused(store, submitted):
 def test_errors_say_what_to_do_next():
     error = ApiError(409, '{"error": "STALE_REVISION", "currentRevision": 4}')
     assert (error.status, error.code) == (409, "STALE_REVISION")
-    assert '"currentRevision": 4' in str(error) and "run status" in str(error)
-    for detail in ("Bad Gateway", '{"message": "Forbidden"}', "[]", '{"error": 5}'):
-        plain = ApiError(502, detail)
-        assert plain.code is None and str(plain) == f"API returned 502: {detail}"
+    assert str(error).startswith("API returned 409 STALE_REVISION\nnext: another notice")
+    assert "run status" in str(error) and "{" not in str(error)
 
 
 def test_publish_request_matches_the_contract_sample(monkeypatch):

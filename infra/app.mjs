@@ -1,4 +1,4 @@
-// What Lambda runs. A's API plugs in here once src/api is ready.
+import { createHandler as createApiHandler } from '../src/api/handler.mjs';
 import { StoreError } from '../src/store/errors.mjs';
 
 const HTTP_STATUS = { SCHOOL_NOT_FOUND: 404, STORE_UNAVAILABLE: 503 };
@@ -20,7 +20,7 @@ export const createHandler = (store) => async (event, context) => {
       if (!head) throw new StoreError('SCHOOL_NOT_FOUND');
       return reply(200, { schoolId: head.schoolId, revision: head.revision });
     }
-    return reply(501, { error: 'NOT_BUILT_YET' });
+    return createApiHandler(store)(event, context);
   } catch (error) {
     if (!HTTP_STATUS[error.code]) throw error;
     if (error.cause) console.error(error.code, error.cause.name);

@@ -14,7 +14,7 @@ async function getJson(path,body) {
   const res=await fetch(root+path,{redirect:'error',signal:AbortSignal.timeout(9000),
     ...(body?{method:'POST',body:JSON.stringify(body),headers:{'content-type':'application/json'}}:{})});
   assert.equal(res.status,200,'Expected 200 from '+path+', received '+res.status);
-  if(res.headers.get('x-demo-mode')) console.log('Checking a fixture response only.');
+  if(res.headers.get('x-demo-mode')) console.log('Demo mode', res.headers.get('x-demo-mode'));
   return res.json();
 }
 const expected=load('responses/'+scenario);

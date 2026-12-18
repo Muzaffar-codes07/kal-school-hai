@@ -9,16 +9,37 @@ Last updated: Friday, 18 December 2026. How to run everything: [review/README.md
 - Every quotation, topic, value, date and grade checked against the PDFs. The files are byte-identical to the
   school's public copies.
 - Validation, review command, and export to the team's notice format.
-- Client for the three reviewer routes, tested against a **mock only**.
+- Client for the three reviewer routes, tested against a mock and, on this computer, the code in #38.
+  **Never against the live API.**
+- Human review of the seven API facts by Shivam, against the original PDFs: 7 of 24 facts.
+  S18-F01, S20-F01 and S20-F02 are confirmed. S18-F04, S20-F05, S20-F06 and S20-F12 are corrected.
+- Classes for those four corrected facts. They are the team's interpretation of the sample data, not the
+  school's wording, see [ROLE_B_HANDOFF.md](ROLE_B_HANDOFF.md).
+- S18 and S20 validate with 0 errors, and both exports have the same content as the team samples.
 
 ## Not done
 
-- [ ] Human review: 0 of 24 facts.
-- [ ] Three unclear points in S20: which grades are "Middle and Senior classes" (F12), which are
+- [ ] Human review of the other 17 facts. None of them goes to the API.
+- [ ] The school's own meaning of three points in S20: which grades are "Middle and Senior classes" (F12), which are
       "junior classes" (F05), and what will be "available in the CT_GC" (F13).
-- [ ] Scope for S20-F06 and S18-F04, see [ROLE_B_HANDOFF.md](ROLE_B_HANDOFF.md).
-- [ ] Submit and publish through the real API. The notice routes are not built yet.
+- [ ] Submit and publish through the real API (#19). This waits for:
+  - #38: the API must require a reviewer's statement for the exact draft and log failures;
+  - this client to send that statement, once its format is agreed;
+  - #36 merged and deployed, with the reviewer's ARN in `ReviewerArns`;
+  - a decision on how the reviewer signs in (#31).
 - [ ] Bedrock extraction, planned for Saturday: implement `NoticeExtractor` in `ingest/parser.py`.
+
+## Validation warnings
+
+`validate` gives five warnings and no errors. They are expected and should stay visible:
+
+| Fact | Field | Why |
+|---|---|---|
+| S18-F04 | `grade` VIII | S18 names no class for the tests |
+| S18-F04 | `previousDates` 19 and 21 January | Printed in S20 (point 3), not in S18 |
+| S20-F05 | `grade` I to V | S20 says only "junior classes" |
+| S20-F06 | `grade` I to IX and XI | S20 names no class for the buses |
+| S20-F12 | `grade` VIII | S20 says only "Middle and Senior classes" |
 
 ## How it works
 
@@ -48,7 +69,7 @@ B's own empty `.gitkeep` placeholders.
 
 | Command | Result |
 |---|---|
-| `npm test` (team) | Passes, same as on `main` |
+| `npm test` (team) | 47 passed, 0 failed, 1 skipped (needs AWS) |
 | `uv run pytest -ra` in `src/ingest` | 160 passed, 0 failed, 0 skipped, with the PDFs and the `aws` extra |
 | The same without either, as in a fresh checkout | 39 passed, 121 skipped |
 | `uv run ruff check .`, `ruff format --check .`, `uv run mypy` | Clean |

@@ -5,7 +5,7 @@ import { pupils, request, school } from './family.js';
 import * as copy from './copy.js';
 import {
   ApiError, describeChild, describeError, describeEvidence, describeHeader,
-  fill, formatDate, validateEvidence, validatePlan,
+  diffPlans, fill, formatDate, validateEvidence, validatePlan,
 } from './view.js';
 
 const root = `${API_BASE}/v1/schools/${school.id}`;
@@ -20,7 +20,26 @@ let latest = 0; // sequence number of the newest plan request
 let shown = null; // the plan on screen
 let checkedAt = null;
 let shownRequestId = null; // x-request-id of the reply on screen, when the API exposes it
+let changes = null; // what changed at the newest revision, kept while that revision is on screen
 const sources = new Map(); // `${revision}/${clauseId}` -> Promise<evidence record>
+
+// The last plan this browser showed, so a later visit can say what changed since then.
+// Holds only the fictional replay plan. Storage can be blocked, so every access is guarded.
+const seenKey = `ksh:seen:${API_BASE}:${school.id}:${request.day}`;
+function readSeen() {
+  try {
+    return JSON.parse(localStorage.getItem(seenKey));
+  } catch {
+    return null;
+  }
+}
+function writeSeen(plan) {
+  try {
+    localStorage.setItem(seenKey, JSON.stringify({ revision: plan.revision, children: plan.children }));
+  } catch {
+    // Not remembering is fine: the page just won't compare across visits.
+  }
+}
 
 function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
@@ -80,9 +99,13 @@ async function load() {
       return;
     }
     const fresh = !shown || plan.revision !== shown.revision;
+    const diff = diffPlans(shown ?? readSeen(), plan, pupils);
+    if (diff) changes = diff;
+    else if (changes?.toRevision !== plan.revision) changes = null;
     shown = plan;
     shownRequestId = requestId;
     checkedAt = new Date();
+    writeSeen(plan);
     renderPlan(plan, fresh);
   } catch (error) {
     if (seq !== latest) return;
@@ -112,30 +135,61 @@ function renderPlan(plan, fresh) {
     h('span', {}, header.basis),
     h('span', { class: 'checked' }, fill(copy.header.checked, { time: clock(checkedAt) })),
   );
-  main.replaceChildren(...pupils.map((pupil, i) => {
+  const cards = pupils.map((pupil, i) => {
     const child = plan.children.find(c => c.ref === pupil.ref);
-    return renderChild(describeChild(child, pupil), plan.revision, i, fresh);
-  }));
+    const updated = new Set(changes?.children.find(c => c.ref === pupil.ref)?.items.map(item => item.key));
+    return renderChild(describeChild(child, pupil), plan.revision, i, fresh, updated);
+  });
+  main.replaceChildren(...(changes ? [renderChanges(changes)] : []), ...cards);
 }
 
-function renderChild(view, revision, index, fresh) {
+// Folded by default so each child's answer stays near the top; the cards tag what changed.
+function renderChanges(diff) {
+  if (diff.nothing) {
+    return h('section', { class: 'changes', 'aria-labelledby': 'changes-title' },
+      h('h2', { id: 'changes-title' }, copy.changes.heading),
+      h('p', { class: 'changes-since' }, diff.since),
+      h('p', { class: 'changes-none' }, diff.nothing),
+    );
+  }
+  return h('details', { class: 'changes' },
+    h('summary', {},
+      h('h2', {}, copy.changes.heading),
+      h('span', { class: 'changes-since' }, diff.summary),
+    ),
+    diff.children.map(child => h('div', { class: 'changes-child' },
+      h('h3', {}, child.name),
+      h('ul', {}, child.items.map(item => h('li', {},
+        h('span', { class: 'changes-label' }, item.label),
+        h('span', { class: 'changes-to' }, item.to),
+        h('span', { class: `changes-from${item.added ? ' is-new' : ''}` }, fill(copy.changes.was, { from: item.from })),
+      ))),
+    )),
+    // The slip has no Why? buttons of its own, so point to the cards (B, #7).
+    h('p', { class: 'changes-hint' }, copy.changes.hint),
+  );
+}
+
+function renderChild(view, revision, index, fresh, updated = new Set()) {
+  const tag = key => updated.has(key) && h('span', { class: 'updated' }, copy.changes.updated);
   return h('article', {
     class: `card tone-${view.tone}${fresh ? ' fresh' : ''}`,
     style: `--i:${index}`,
     'aria-labelledby': `name-${view.ref}`,
   },
   h('h2', { id: `name-${view.ref}` }, view.name, h('span', { class: 'grade' }, view.grade)),
-  h('p', { class: 'stamp' }, view.stamp),
+  h('p', { class: 'stamp-row' }, h('span', { class: 'stamp' }, view.stamp), tag('action')),
   h('p', { class: 'reason' }, view.reason),
   view.next && h('p', { class: 'next' }, view.next),
   h('dl', { class: 'facts' }, view.facts.map(fact => h('div', {
     class: ['fact', fact.unknown && 'is-unknown', fact.muted && 'is-muted', fact.changed && 'is-changed', fact.conflict && 'is-conflict'].filter(Boolean).join(' '),
   },
-  h('dt', {}, fact.label),
+  h('dt', {}, fact.label, tag(fact.key)),
   h('dd', {},
     // Changed text sits in an inline <mark> so the highlighter follows each wrapped line.
     h('span', { class: 'value' }, fact.changed ? h('mark', {}, fact.text) : fact.text),
     fact.note && h('span', { class: `note${fact.strike ? ' strike' : ''}` }, fact.note),
+    fact.caution && h('span', { class: 'note caution' }, fact.caution),
     fact.evidence.length > 0 && h('button', {
       type: 'button',
       class: 'why',

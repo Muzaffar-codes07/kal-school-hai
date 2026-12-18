@@ -19,7 +19,8 @@ The in-memory store works today. The DynamoDB one will have the same functions a
 | `readRevision(schoolId, revision)` | The same, plus `noticeId` and `reviewer`, or `null`. Use it for the evidence route |
 | `saveDraft(schoolId, notice, noticeId)` | `{ noticeId, draftVersion }`. Saving again gives the next version |
 | `readDraft(schoolId, noticeId)` | `{ noticeId, draftVersion, status, notice }`, or `null`. Status is `NEEDS_REVIEW` or `PUBLISHED` |
-| `commitRevision(command)` | The receipt: `{ schoolId, noticeId, revision }` |
+| `commitRevision(command)` | The receipt: `{ schoolId, noticeId, revision }`. A retry gets the same one |
+| `readReceipt(command)` | The receipt of an earlier publish with this key, or `null`. It doesn't need `reviewer`, `clauses` or `evidence`. Check it before refusing a draft that is already published |
 
 ## Publishing
 
@@ -43,3 +44,4 @@ The store checks versions and saves everything together. It does **not** check d
 | `KEY_REUSED` | 409 | Same key, different request |
 | `SCHOOL_NOT_FOUND`, `DRAFT_NOT_FOUND` | 404 | |
 | `INVALID_COMMAND` | 422 | `fields` lists what is missing |
+| `STORE_UNAVAILABLE` | 503 | AWS did not answer, and no receipt was found. Retry with the same key |

@@ -111,6 +111,18 @@ export function storeContract(name, makeStore) {
     assert.equal(await store.readRevision(school, 3), null);
   });
 
+  it('the receipt of an earlier publish can be looked up', async (store) => {
+    await ready(store, 'S18');
+    const { clauses, evidence, reviewer, ...request } = command('S18', 0);
+    assert.equal(await store.readReceipt(request), null);
+    const receipt = await store.commitRevision(command('S18', 0));
+    assert.deepEqual(await store.readReceipt(request), receipt);
+    await assert.rejects(store.readReceipt({ ...request, digest: 'something-else' }), { code: 'KEY_REUSED' });
+    await assert.rejects(store.readReceipt({ ...request, idempotencyKey: undefined }), {
+      code: 'INVALID_COMMAND', fields: ['idempotencyKey'],
+    });
+  });
+
   for (const [what, change] of [
     ['content', { digest: 'something-else' }],
     ['expected revision', { expectedRevision: 1 }],

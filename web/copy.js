@@ -11,11 +11,12 @@ export const actions = {
     tone: 'check',
     next: 'Check the class timetable to see if {name} sits this test.',
   },
-  // Code name from the backend design; to be confirmed with Vedanshu (A).
+  // Used both when notices disagree and when there is no reliable evidence (contracts/v1.md).
+  // Each fact line says which, so this stays neutral (D, #5).
   CHECK_SCHOOL: {
     stamp: 'Check with school',
     tone: 'check',
-    next: 'The notices disagree about {name}. Check with the school before deciding.',
+    next: 'The notices don’t settle this for {name}. Check with the school before deciding.',
   },
   fallback: { stamp: 'See details', tone: 'check' },
 };
@@ -26,7 +27,17 @@ export const reasons = {
   ONLINE_WHERE_AVAILABLE: 'Lessons are in hybrid mode.',
   TEST_REQUIRES_CAMPUS: 'The test has to be taken in person.',
   TEST_MEMBERSHIP_UNKNOWN: 'The notice does not say whether {name} sits this test.',
+  // lessonScheduled UNKNOWN comes from the details the parent entered, not from a notice.
+  LESSON_MEMBERSHIP_UNKNOWN: 'The details you entered don’t say whether {name} has lessons that day.',
+  CONFLICTING_INSTRUCTIONS: 'The notices give different instructions for this day.',
+  NO_CONFIRMED_PLAN: 'The notices don’t confirm a plan for {name} on this day.',
   fallback: 'Read the details below.',
+};
+
+// A next step that depends on the reason rather than the action. CHECK_TIMETABLE's own
+// next step is about a test, so an unknown lesson day needs its own.
+export const nextByReason = {
+  LESSON_MEMBERSHIP_UNKNOWN: 'Check the class timetable to see if {name} has lessons that day.',
 };
 
 export const labels = {
@@ -40,17 +51,25 @@ export const labels = {
 
 export const values = {
   lessons: { IN_PERSON: 'On campus', HYBRID: 'Hybrid mode. The notice doesn’t say who attends on which day.' },
-  transport: { REGULAR: 'Buses run at regular timings' },
+  transport: { REGULAR: 'Buses run at regular timings', SUSPENDED: 'Buses are not running' },
   request: { PREFER_CAMPUS: 'The school requests parents of junior classes to send their children. This is a request, not a rule.' },
   onlineAttendance: { CAMERA_EACH_LESSON: 'Keep the camera on in every lesson.' },
-  restriction: {},
+  restriction: { CAMPUS_CLOSED: 'The campus is closed' },
+};
+
+// A caution under a value, where the notice is vaguer than the line suggests (B, #7).
+// Cautions also stay in the "What changed" summary.
+export const valueCautions = {
+  request: { PREFER_CAMPUS: 'The notice doesn’t list which classes. Check that this includes {name}’s class.' },
 };
 
 export const examKinds = { UNIT: 'Unit test', fallback: 'Test' };
 
 export const exam = {
-  // S20 point 3 says "Middle and Senior classes" and never names a class (B, #5).
-  moved: '{kind} for Middle and Senior classes moved to {to}. Check that this includes {name}’s class.',
+  // Date first, the class caution in a note (D, #5). S20 point 3 says "Middle and Senior
+  // classes" and never names a class (B, #5); the replay's only moved test is S20's.
+  moved: '{kind} moved to {to}',
+  movedCaution: 'The notice says Middle and Senior classes. Check that this includes {name}’s class.',
   pending: '{kind} will be held right after in-person classes resume. No date given yet.',
   was: 'Was {date}',
   inPerson: '{kind} on {date}, in person',
@@ -72,6 +91,7 @@ export const classLabel = 'Class {grade}';
 export const header = {
   checking: 'Checking the latest notices…',
   basis: 'Based on notices up to {asOf} · plan revision {revision}',
+  basisNoDate: 'Plan revision {revision}', // asOf is null when no cited notice applies (contracts/v1.md)
   checked: 'Checked at {time}',
 };
 
@@ -100,6 +120,22 @@ export const errors = {
     title: 'Something went wrong',
     detail: 'The plan service replied with error {status}. Try again shortly.',
   },
+};
+
+export const changes = {
+  heading: 'What changed',
+  // Parents don't know what a plan revision is (B, #7).
+  since: 'Since the last plan you saw',
+  summary: 'Updates for {names} since the last plan you saw',
+  plan: 'Plan',
+  was: 'Was: {from}',
+  // This compares two plans, so say so rather than suggesting the notice was silent (B, #7).
+  notInEarlier: 'Not in the earlier plan',
+  noLonger: 'No longer in the plan',
+  hint: 'Tap Why? on the cards below to see the notice.',
+  // A higher revision is a newer plan, not necessarily a newer notice (an older notice can arrive last).
+  nothing: 'A newer plan was checked. Nothing changes for {names}.',
+  updated: 'Updated',
 };
 
 export const evidence = {

@@ -4,13 +4,27 @@
 //   SCHOOL#<id>  / NOTICE#<id>    draft and its status
 //   REQUEST#<key> / RECEIPT       makes retries safe
 import {
-  DynamoDBDocumentClient, GetCommand, PutCommand, TransactWriteCommand, UpdateCommand,
+  DynamoDBDocumentClient, GetCommand, PutCommand, TransactGetCommand, TransactWriteCommand, UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
 import { setTimeout as wait } from 'node:timers/promises';
-import { StoreError, checkCommand, requestOf } from './errors.mjs';
+import { StoreError, checkCommand, checkRequest, receiptFor, requestOf } from './errors.mjs';
 
 const ATTEMPTS = 4;
+const CANCELLED = 'TransactionCanceledException';
 const revisionKey = (revision) => 'REV#' + String(revision).padStart(6, '0');
+
+// Runs again when DynamoDB cancels a transaction, because another one got in the way.
+const retryCancelled = async (run) => {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      if (error.name !== CANCELLED) throw error;
+      if (attempt === ATTEMPTS) throw new StoreError('STORE_UNAVAILABLE', { cause: error });
+      await wait(50 * 2 ** attempt * Math.random());
+    }
+  }
+};
 
 // `run` keeps separate replays apart in one table. Leave it out for the live data.
 export function createDynamoStore({ client, table, run = '' }) {
@@ -28,11 +42,19 @@ export function createDynamoStore({ client, table, run = '' }) {
     }
   };
 
-  const read = async (Key) => {
-    const { Item } = await send(new GetCommand({ TableName: table, Key, ConsistentRead: true }));
+  const dataOf = (Item) => {
     if (!Item) return null;
     const { PK, SK, ...data } = Item;
     return data;
+  };
+  const read = async (Key) =>
+    dataOf((await send(new GetCommand({ TableName: table, Key, ConsistentRead: true }))).Item);
+
+  // Reads everything at one moment, so a publish is either fully visible or not at all.
+  const readTogether = async (...keys) => {
+    const TransactItems = keys.map((Key) => ({ Get: { TableName: table, Key } }));
+    const { Responses } = await send(new TransactGetCommand({ TransactItems }), CANCELLED);
+    return Responses.map(({ Item }) => dataOf(Item));
   };
 
   const readHead = (schoolId) => read(schoolKey(schoolId, 'HEAD'));
@@ -41,13 +63,11 @@ export function createDynamoStore({ client, table, run = '' }) {
   // Returns the saved receipt for a retry, or throws the reason this command can't go ahead.
   const review = async (command) => {
     const { schoolId, noticeId, draftVersion, expectedRevision, idempotencyKey } = command;
-    const [earlier, head, draft] = await Promise.all([
-      read(receiptKey(idempotencyKey)), readHead(schoolId), readDraft(schoolId, noticeId),
-    ]);
-    if (earlier) {
-      if (earlier.request !== requestOf(command)) throw new StoreError('KEY_REUSED');
-      return earlier.receipt;
-    }
+    const [saved, head, draft] = await readTogether(
+      receiptKey(idempotencyKey), schoolKey(schoolId, 'HEAD'), schoolKey(schoolId, `NOTICE#${noticeId}`),
+    );
+    const earlier = receiptFor(saved, command);
+    if (earlier) return earlier;
     if (!head) throw new StoreError('SCHOOL_NOT_FOUND');
     if (head.revision !== expectedRevision) {
       throw new StoreError('STALE_REVISION', { currentRevision: head.revision });
@@ -84,7 +104,7 @@ export function createDynamoStore({ client, table, run = '' }) {
         } },
         { Put: { ...isNew, Item: { ...receiptKey(idempotencyKey), request: requestOf(command), receipt } } },
       ],
-    }), 'TransactionCanceledException');
+    }), CANCELLED);
     return receipt;
   };
 
@@ -118,19 +138,22 @@ export function createDynamoStore({ client, table, run = '' }) {
       return { noticeId, draftVersion: Attributes.draftVersion };
     },
 
+    async readReceipt(request) {
+      checkRequest(request);
+      const [saved] = await retryCancelled(() => readTogether(receiptKey(request.idempotencyKey)));
+      return receiptFor(saved, request);
+    },
+
     async commitRevision(command) {
       checkCommand(command);
-      for (let attempt = 1; ; attempt++) {
-        const receipt = await review(command);
+      try {
+        return await retryCancelled(async () => (await review(command)) ?? write(command));
+      } catch (error) {
+        if (error.code !== 'STORE_UNAVAILABLE') throw error;
+        // The publish may have been saved without us hearing back, so look before reporting a failure.
+        const receipt = await retryCancelled(() => review(command));
         if (receipt) return receipt;
-        try {
-          return await write(command);
-        } catch (error) {
-          // Cancelled: someone else wrote first, or a brief clash. Look again to find out which.
-          if (error.name !== 'TransactionCanceledException') throw error;
-          if (attempt === ATTEMPTS) throw new StoreError('STORE_UNAVAILABLE', { cause: error });
-          await wait(50 * 2 ** attempt * Math.random());
-        }
+        throw error;
       }
     },
   };

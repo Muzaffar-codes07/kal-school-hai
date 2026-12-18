@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from '../../contracts/mock.mjs';
+import { StoreError } from '../store/errors.mjs';
 import { createMemoryStore } from '../store/memory.mjs';
 import { candidate } from '../domain/snapshot.mjs';
 import { answer, createHandler } from './handler.mjs';
@@ -58,7 +59,7 @@ test('reject invalid input before reading. Distinguish an empty school from miss
     { children: [{ ...family.children[0], exam: null }] }]) {
     assert.equal((await call({}, invalid ? { ...family, ...invalid } : invalid)).statusCode, 422);
   }
-  const failed = await call({ readHead() { throw new Error('private detail'); } });
+  const failed = await call({ readHead() { throw new StoreError('STORE_UNAVAILABLE'); } });
   assert.equal(failed.statusCode, 503);
   assert.deepEqual(JSON.parse(failed.body), { error: 'STORE_UNAVAILABLE' });
 });
@@ -101,4 +102,24 @@ test('the Lambda wrapper receives status and body for both coverage outcomes', a
   assert.deepEqual(await answer(store, event), { status: 422, body: { error: 'UNSUPPORTED_DAY' } });
   await publish(store, 'S18');
   assert.deepEqual(await answer(store, event), { status: 200, body: load('responses/before') });
+});
+
+test('both error paths preserve only safe diagnostic names and return generic error bodies', async () => {
+  const event = { routeKey: 'POST /v1/schools/{schoolId}/plans/resolve', pathParameters: { schoolId },
+    body: JSON.stringify(family), headers: { authorization: 'private' } };
+  const denied = Object.assign(new Error('private'), { name: 'AccessDeniedException' });
+  for (const [failure, status, error, cause] of [
+    [new StoreError('STORE_UNAVAILABLE', { cause: denied }), 503, 'STORE_UNAVAILABLE', 'AccessDeniedException'],
+    [new TypeError('private'), 500, 'INTERNAL_ERROR', 'TypeError'],
+    [Object.assign(new Error('private'), { name: 'private\nforged' }), 500, 'INTERNAL_ERROR', 'Error'],
+  ]) {
+    const store = { readHead() { throw failure; } };
+    const logs = [];
+    const handle = createHandler(store, { audit: entry => logs.push(entry) });
+    const reply = await handle(event, { awsRequestId: 'test-id' });
+    assert.equal(reply.statusCode, status);
+    assert.deepEqual(JSON.parse(reply.body), { error });
+    assert.deepEqual(logs, [{ requestId: 'test-id', status, error, cause }]);
+    assert.deepEqual(await answer(store, event), { status, body: { error }, cause });
+  }
 });

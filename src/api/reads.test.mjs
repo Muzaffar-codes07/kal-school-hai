@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from '../../contracts/mock.mjs';
 import { StoreError } from '../store/errors.mjs';
-import { createMemoryStore } from '../store/memory.mjs';
+import { createTestStore } from '../../contracts/acceptance/store.mjs';
 import { candidate } from '../domain/snapshot.mjs';
 import { answer, createHandler } from './handler.mjs';
 
@@ -25,7 +25,7 @@ async function publish(store, noticeId) {
 }
 
 test('both siblings use the same snapshot even if the next publication finishes mid-request', async () => {
-  const store = createMemoryStore();
+  const store = createTestStore();
   await store.seedSchool(schoolId);
   await publish(store, 'S18');
   let reads = 0;
@@ -46,7 +46,7 @@ test('both siblings use the same snapshot even if the next publication finishes 
 });
 
 test('reject invalid input before reading. Distinguish an empty school from missing or unavailable storage', async () => {
-  const store = createMemoryStore();
+  const store = createTestStore();
   assert.equal((await call(store)).statusCode, 404);
   await store.seedSchool(schoolId);
   const empty = await call(store);
@@ -65,7 +65,7 @@ test('reject invalid input before reading. Distinguish an empty school from miss
 });
 
 test('coverage follows approved school notices, independently of the replay calendar and pupil scope', async () => {
-  const store = createMemoryStore();
+  const store = createTestStore();
   await store.seedSchool(schoolId);
   await publish(store, 'S18');
   const december = load('requests/test-yes');
@@ -95,7 +95,7 @@ test('a missing citation alone does not make an approved day unsupported', async
 });
 
 test('the Lambda wrapper receives status and body for both coverage outcomes', async () => {
-  const store = createMemoryStore();
+  const store = createTestStore();
   await store.seedSchool(schoolId);
   const event = { routeKey: 'POST /v1/schools/{schoolId}/plans/resolve', pathParameters: { schoolId },
     body: JSON.stringify(family) };

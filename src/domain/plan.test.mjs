@@ -71,7 +71,7 @@ test('unsupported winners never fall back to older evidence. Ignore unpublished 
   assert.equal(k.exam.state, 'UNKNOWN');
   assert.equal(k.lessons.value, 'HYBRID');
   assert.deepEqual(m.lessons.evidence, ['S18-lessons']);
-  assert.equal(plan(empty, family).children[0].action, 'CHECK_SCHOOL');
+  assert.equal(plan(empty, family), null);
 });
 
 test('effective day boundaries and timetable context', () => {

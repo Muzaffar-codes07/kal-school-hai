@@ -47,7 +47,9 @@ async function route(store, event, config) {
     case 'POST ' + root + '/plans/resolve': {
       const body = parseBody(event);
       validateFamily(body);
-      return [200, plan(await readHead(store, schoolId), { ...body, schoolId })];
+      const result = plan(await readHead(store, schoolId), { ...body, schoolId });
+      requireThat(result, 'UNSUPPORTED_DAY');
+      return [200, result];
     }
     case 'GET ' + root + '/revisions/{revision}/evidence/{clauseId}':
       return [200, await evidence(store, params)];

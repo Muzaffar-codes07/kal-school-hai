@@ -18,6 +18,9 @@ function decide({ lessons, exam, restriction }, child, day) {
 export function plan(snapshot, { schoolId, day, children }) {
   if (snapshot.schoolId !== schoolId) throw new Error('School mismatch');
   const active = activeClauses(snapshot, day);
+  // Coverage is a property of the published school day, before filtering
+  // by pupil or citation. A covered day can still have entirely unknown facts.
+  if (active.length === 0) return null;
   const clauses = active.filter(c => snapshot.evidence[c.id]?.clauseId === c.id);
   const asOf = clauses.reduce((latest, c) => !latest || c.issued > latest ? c.issued : latest, null);
   return {

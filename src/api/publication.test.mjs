@@ -232,10 +232,11 @@ test('deny by default, ignore forged identity headers, never log request data or
   assert.equal(denied.statusCode, 403);
   assert.equal(denied.body, JSON.stringify({ error: 'REVIEWER_REQUIRED' }));
   assert.deepEqual(logs, []);
-  await store.seedSchool(schoolId);
+  const { install } = await setup(store);
+  await install('S18', 0);
   const base64 = Buffer.from(JSON.stringify(request)).toString('base64');
   const read = await handle({ ...event, routeKey: 'POST /v1/schools/{schoolId}/plans/resolve',
     body: base64, isBase64Encoded: true }, { awsRequestId: 'read-id' });
   assert.equal(read.statusCode, 200);
-  assert.deepEqual(logs, [{ requestId: 'read-id', schoolId, revision: 0 }]);
+  assert.deepEqual(logs, [{ requestId: 'read-id', schoolId, revision: 1 }]);
 });

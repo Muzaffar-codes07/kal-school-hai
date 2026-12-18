@@ -48,9 +48,9 @@ test('reject invalid input before reading. Distinguish an empty school from miss
   const store = createMemoryStore();
   assert.equal((await call(store)).statusCode, 404);
   await store.seedSchool(schoolId);
-  const empty = JSON.parse((await call(store)).body);
-  assert.equal(empty.revision, 0);
-  assert.equal(empty.children[0].lessons.state, 'UNKNOWN');
+  const empty = await call(store);
+  assert.equal(empty.statusCode, 422);
+  assert.deepEqual(JSON.parse(empty.body), { error: 'UNSUPPORTED_DAY' });
   assert.equal((await call(store, '{')).statusCode, 400);
   assert.equal((await call(store, 'x'.repeat(33000))).statusCode, 413);
   for (const invalid of [null, { day: '2026-02-30' }, { day: '2026-12-18' }, { children: [] },
@@ -61,4 +61,34 @@ test('reject invalid input before reading. Distinguish an empty school from miss
   const failed = await call({ readHead() { throw new Error('private detail'); } });
   assert.equal(failed.statusCode, 503);
   assert.deepEqual(JSON.parse(failed.body), { error: 'STORE_UNAVAILABLE' });
+});
+
+test('coverage follows approved school notices, independently of the replay calendar and pupil scope', async () => {
+  const store = createMemoryStore();
+  await store.seedSchool(schoolId);
+  await publish(store, 'S18');
+  const december = load('requests/test-yes');
+  await store.saveDraft(schoolId, load('notices/S14'), 'S14');
+  for (const body of [december, { ...family, day: '2026-01-23' }]) {
+    const result = await call(store, body);
+    assert.equal(result.statusCode, 422);
+    assert.deepEqual(JSON.parse(result.body), { error: 'UNSUPPORTED_DAY' });
+  }
+  // A day can be covered while a whole grade or a topic lacks evidence.
+  const child = { ...family.children[0], grade: 10 };
+  const covered = await call(store, { ...family, children: [child, family.children[1]] });
+  assert.equal(covered.statusCode, 200);
+  const [first, second] = JSON.parse(covered.body).children;
+  assert.equal(first.lessons.state, 'UNKNOWN');
+  assert.equal(second.lessons.value, 'HYBRID');
+  assert.equal(second.transport.state, 'UNKNOWN');
+  await publish(store, 'S14');
+  assert.equal((await call(store, december)).statusCode, 200);
+});
+
+test('a missing citation alone does not make an approved day unsupported', async () => {
+  const head = candidate({ schoolId, revision: 0, clauses: [], evidence: {} }, load('notices/S18'), load('evidence'));
+  const result = await call({ readHead: async () => ({ ...head, evidence: {} }) });
+  assert.equal(result.statusCode, 200);
+  assert.equal(JSON.parse(result.body).children[0].lessons.state, 'UNKNOWN');
 });

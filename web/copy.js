@@ -61,6 +61,12 @@ export const values = {
 
 // A caution under a value, where the notice is vaguer than the line suggests (B, #7).
 // Cautions also stay in the "What changed" summary.
+// The closing sentence of a value that a parent must not miss: shown on its own line.
+// Display only. It must be the exact end of the value above, so the words never change.
+export const valueStress = {
+  request: { PREFER_CAMPUS: 'This is a request, not a rule.' },
+};
+
 export const valueCautions = {
   request: { PREFER_CAMPUS: 'The notice doesn’t list which classes. Check that this includes {name}’s class.' },
 };
@@ -77,7 +83,7 @@ export const exam = {
   inPerson: '{kind} on {date}, in person',
   inPersonMaybe: 'Tests on {date} are in person. Check if {name} has one',
   none: 'No test for {name} that day',
-  noneNote: 'From the details you entered',
+  noneNote: 'From the family’s details',
   noUpdate: 'No update in the notices',
 };
 
@@ -95,6 +101,7 @@ export const header = {
   basis: 'Based on notices up to {asOf} · plan revision {revision}',
   basisNoDate: 'Plan revision {revision}', // asOf is null when no cited notice applies (contracts/v1.md)
   checked: 'Checked at {time}',
+  checkedSame: 'Same plan · checked {time}',
 };
 
 export const errors = {

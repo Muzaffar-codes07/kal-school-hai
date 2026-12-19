@@ -114,7 +114,9 @@ function factWords(key, fact, child, pupil) {
   if (fact.state !== 'KNOWN') return { text: copy.unknown, unknown: true };
   const text = plainValue(key, fact.value, { name: pupil.name });
   const caution = copy.valueCautions[key]?.[fact.value];
-  if (caution) return { text, caution: fill(caution, { name: pupil.name }) };
+  const stress = copy.valueStress[key]?.[fact.value];
+  const extra = stress && text.endsWith(stress) ? { stress } : {};
+  if (caution) return { text, ...extra, caution: fill(caution, { name: pupil.name }) };
   // A pickup time only matters when buses run.
   if (key !== 'transport' || fact.value === 'SUSPENDED') return { text };
   const note = child.pickupTime ? fill(copy.pickupAt, { time: child.pickupTime }) : copy.noPickupTime;

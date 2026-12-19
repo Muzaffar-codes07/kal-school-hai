@@ -237,7 +237,8 @@ export const bell = {
 // Device alerts are opt-in and only fire when a check finds a newer plan.
 export const alerts = {
   title: 'Kal School Hai? · replay',
-  body: 'The replay plan changed for {names}. Open to see what changed.',
+  body: 'The replay plan for {day} changed for {names}. Open to see what changed.',
+  bodyPrivate: 'The replay plan for {day} changed. Open to see what changed.',
   heading: 'Alerts on this device',
   explain: 'Get an alert when a check finds a newer plan. This is a replay of January 2026, so alerts are about the replay.',
   turnOn: 'Turn on alerts',
@@ -251,7 +252,7 @@ export const alerts = {
 // What the widget page shows, and clearing this device (#76, #61).
 export const privacy = {
   heading: 'What the widget shows',
-  explain: 'The widget page is for a home screen that others may see. It can show each child’s name and answer, or only that there is an update. The rest of this app always shows the details.',
+  explain: 'The widget page and alerts can show on a screen others may see. They can show each child’s name and answer, or only that there is an update. The rest of this app always shows the details.',
   on: 'The widget shows names and answers.',
   off: 'The widget shows no names or answers.',
   show: 'Show names and answers',
@@ -264,6 +265,7 @@ export const privacy = {
   confirm: 'Yes, clear everything',
   cancel: 'Keep it',
   cleared: 'Cleared. Nothing from this app is left in this browser.',
+  blocked: 'This browser blocks storage, so nothing from this app was kept.',
 };
 
 // The calendar shows only dates the plan and the notices give. The replay plans one day.
@@ -276,6 +278,9 @@ export const calendar = {
   notice: 'Latest notice used for this plan',
   wasDue: 'Was due this day. Moved to {to}.',
   when: { past: 'Earlier', plan: 'Plan day', later: 'Coming up' },
+  // Certainty in words, from the evidence (#58). There is no "usual timetable" line: no
+  // timetable source exists yet, and a day without a notice is never shown as a school day.
+  basis: { confirmed: 'Confirmed by notice', conflict: 'Notices disagree', open: 'Not settled by the notices' },
   // Says "this plan": an older notice may exist that this plan doesn't use (S18 after S20).
   empty: 'This plan has nothing dated in this week.',
   covers: 'This replay plans {day} only. Other days show only dates the notices give.',

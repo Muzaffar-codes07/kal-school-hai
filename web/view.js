@@ -318,8 +318,15 @@ export function describeNotifications(diff, tasks) {
 }
 
 // The device alert for a newer plan. It names the replay, so it never reads as today's news.
-export const deviceAlert = diff => (diff?.children.length
-  ? { title: copy.alerts.title, body: fill(copy.alerts.body, { names: new Intl.ListFormat('en-IN', { type: 'conjunction' }).format(diff.children.map(c => c.name)) }) }
+// It carries the plan's date, like every other surface (#59). With names hidden (#76) it
+// names no child: a notification can show on a lock screen.
+export const deviceAlert = (diff, day, detail = true) => (diff?.children.length
+  ? {
+    title: copy.alerts.title,
+    body: detail
+      ? fill(copy.alerts.body, { day: formatDate(day, 'short'), names: new Intl.ListFormat('en-IN', { type: 'conjunction' }).format(diff.children.map(c => c.name)) })
+      : fill(copy.alerts.bodyPrivate, { day: formatDate(day, 'short') }),
+  }
   : null);
 
 // Your details: what the plan is worked out from. Read only until setup exists (#61).
@@ -356,11 +363,14 @@ export function calendarEvents(plan, views) {
   if (utc(plan.asOf)) events.push({ iso: plan.asOf, kind: 'notice', ref: null, title: copy.calendar.notice, text: null });
   views.forEach((view, i) => {
     const who = { ref: view.ref, name: view.name, hue: hueOf(i) };
-    events.push({ ...who, iso: plan.day, kind: 'plan', title: `${view.name} · ${view.stamp}`, text: view.reason, settled: isSettled(view) });
+    // How sure the day is comes from the evidence, never from how far away it is (#58).
+    const basis = view.facts.some(f => f.conflict) ? copy.calendar.basis.conflict
+      : isSettled(view) ? copy.calendar.basis.confirmed : copy.calendar.basis.open;
+    events.push({ ...who, iso: plan.day, kind: 'plan', title: `${view.name} · ${view.stamp}`, text: view.reason, settled: isSettled(view), basis });
     const raw = plan.children.find(c => c.ref === view.ref)?.exam;
     const fact = view.facts.find(f => f.key === 'exam');
     if (raw?.state !== 'KNOWN' || raw.value !== 'MOVED' || !utc(raw.newDate) || !fact) return;
-    events.push({ ...who, iso: raw.newDate, kind: 'moved', title: `${view.name} · ${fact.label}`, text: mainLine(fact), fact });
+    events.push({ ...who, iso: raw.newDate, kind: 'moved', title: `${view.name} · ${fact.label}`, text: mainLine(fact), fact, basis: copy.calendar.basis.confirmed });
     if (utc(raw.originalDate) && raw.originalDate !== raw.newDate) {
       events.push({ ...who, iso: raw.originalDate, kind: 'was', title: `${view.name} · ${fact.label}`, text: fill(copy.calendar.wasDue, { to: formatDate(raw.newDate, 'short') }) });
     }

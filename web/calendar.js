@@ -32,6 +32,7 @@ export function renderCalendar(plan, views, ref, why) {
           h('ul', { class: 'events' }, day.items.map(item => h('li', { class: `event is-${item.kind}${item.hue ? ` hue-${item.hue}` : ''}` },
             h('p', { class: 'event-title' }, item.title),
             item.text && h('p', { class: 'event-text' }, item.text),
+            item.basis && h('p', { class: `event-basis${item.basis === copy.calendar.basis.confirmed ? '' : ' is-open'}` }, item.basis),
             item.fact?.evidence.length > 0 && why(item.name, item.fact),
           ))),
         ))),

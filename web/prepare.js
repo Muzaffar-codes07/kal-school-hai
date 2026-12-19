@@ -3,7 +3,7 @@
 // Bring and travel lines come from web/sample.js until the plan publishes them, so each is
 // marked Sample and has no Why?.
 import * as copy from './copy.js';
-import { fill } from './view.js';
+import { fill, formatDate } from './view.js';
 import { store, storedMap } from './store.js';
 import { h } from './dom.js';
 
@@ -102,7 +102,7 @@ export function renderPrepare(view, extra, { day, keys, site }) {
   drawMine();
 
   return h('section', { class: 'prepare', 'aria-labelledby': 'prep-title' },
-    h('h2', { id: 'prep-title' }, copy.prepare.heading),
+    h('h2', { id: 'prep-title' }, copy.prepare.heading, ' ', h('span', { class: 'h-date' }, formatDate(day, 'short'))),
     h('div', { class: 'prep-block' },
       h('h3', {}, copy.prepare.bring, ' ', prep.bring.length > 0 && sampleChip()),
       prep.lead && h('p', { class: 'muted' }, prep.lead),

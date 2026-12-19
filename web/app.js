@@ -83,8 +83,12 @@ async function load() {
     shownRequestId = requestId;
     checkedAt = new Date();
     store.set(seenKey, { revision: plan.revision, children: plan.children });
+    document.querySelector('.banner')?.remove(); // a good check clears "couldn't check again"
     if (diff) alertDevice(diff);
-    render({ fresh });
+    // The same revision again: only say when it was checked, so a reminder being typed or
+    // a focused control is never rebuilt under the parent's hands.
+    if (fresh) render({ fresh });
+    else renderMeta(describeHeader(plan), false);
   } catch (error) {
     if (seq !== latest) return;
     if (shown) renderBanner(fill(copy.ui.refreshFailed, { time: clock(checkedAt) }));
@@ -96,7 +100,8 @@ async function load() {
 
 // #family (the default), #child-K, or #you.
 function route() {
-  const hash = decodeURIComponent(location.hash.slice(1));
+  let hash = '';
+  try { hash = decodeURIComponent(location.hash.slice(1)); } catch { /* a malformed link opens the family page */ }
   if (hash === 'you') return { page: 'you' };
   const ref = hash.startsWith('child-') ? hash.slice(6) : null;
   return pupils.some(p => p.ref === ref) ? { page: 'child', ref } : { page: 'family' };
@@ -126,14 +131,9 @@ function render({ fresh = false, focus = false } = {}) {
   const why = (name, fact) => whyButton(name, fact, plan.revision);
   renderService();
   if (!widgetOnly) renderPeople(at); // the widget page never holds names it doesn't show
-  renderBell(describeNotifications(changes, tasks), plan.revision);
+  renderBell(describeNotifications(changes, tasks), plan.revision, formatDate(plan.day, 'short'));
   refresh.hidden = false;
-  meta.replaceChildren(
-    h('span', {}, header.basis),
-    // A recheck that finds the same plan says so; otherwise it would look as if nothing happened.
-    h('span', { class: `checked${fresh ? '' : ' is-same'}` },
-      fill(fresh ? copy.header.checked : copy.header.checkedSame, { time: clock(checkedAt) })),
-  );
+  renderMeta(header, fresh);
   document.body.dataset.page = at.page;
   if (widgetOnly) {
     const widget = describeWidget(plan, views, shownMap(), todoCounts(plan, views));
@@ -153,7 +153,7 @@ function render({ fresh = false, focus = false } = {}) {
     content.replaceChildren(renderProfile(describeProfile(pupils, school)));
   } else {
     setTitle(header.day, school.name);
-    content.replaceChildren(renderWidget(describeWidget(plan, views, shownMap(), todoCounts(plan, views))), renderCalendar(plan, views, null, why), renderTasks(tasks, plan.revision));
+    content.replaceChildren(renderWidget(describeWidget(plan, views, shownMap(), todoCounts(plan, views))), renderCalendar(plan, views, null, why), renderTasks(tasks, plan.revision, formatDate(plan.day, 'short')));
   }
   if (focus) title.focus();
 }
@@ -164,6 +164,15 @@ function markShown(child, revision) {
   if (document.hidden || !child.facts.some(fact => fact.changed)) return;
   const seen = shownMap();
   if (seen[child.ref] !== revision) store.set(shownKey, { ...seen, [child.ref]: revision });
+}
+
+function renderMeta(header, fresh) {
+  meta.replaceChildren(
+    h('span', {}, header.basis),
+    // A recheck that finds the same plan says so; otherwise it would look as if nothing happened.
+    h('span', { class: `checked${fresh ? '' : ' is-same'}` },
+      fill(fresh ? copy.header.checked : copy.header.checkedSame, { time: clock(checkedAt) })),
+  );
 }
 
 function setTitle(text, sub) {
@@ -228,9 +237,12 @@ function renderGenericWidget(widget) {
 }
 
 // Everything to act on or check, for everyone, in one list. Alerts first.
-function renderTasks(tasks, revision) {
+// Every surface names the day it is about (#59).
+const dated = (text, date) => [text, ' ', h('span', { class: 'h-date' }, date)];
+
+function renderTasks(tasks, revision, date) {
   return h('section', { class: 'tasks', 'aria-labelledby': 'tasks-title' },
-    h('h2', { id: 'tasks-title' }, copy.tasks.heading),
+    h('h2', { id: 'tasks-title' }, ...dated(copy.tasks.heading, date)),
     tasks.length === 0
       ? h('p', { class: 'muted' }, copy.tasks.none)
       : h('ul', {}, tasks.map(task => h('li', { class: `task hue-${task.hue}` },
@@ -245,7 +257,7 @@ function renderTasks(tasks, revision) {
 }
 
 // The bell counts what is new for this plan until it is opened.
-function renderBell(notes, revision) {
+function renderBell(notes, revision, date) {
   const unread = store.get(readKey) === revision ? 0 : notes.items.length;
   bell.hidden = widgetOnly;
   bellCount.hidden = unread === 0;
@@ -253,7 +265,8 @@ function renderBell(notes, revision) {
   bell.setAttribute('aria-label', unread ? fill(copy.bell.unread, { count: unread }) : copy.bell.label);
   bell.onclick = () => {
     store.set(readKey, revision);
-    renderBell(notes, revision);
+    renderBell(notes, revision, date);
+    $('inbox-title').replaceChildren(...dated(copy.bell.heading, date));
     $('inbox-body').replaceChildren(...[
       notes.summary && h('p', { class: 'muted' }, notes.summary),
       notes.items.length === 0
@@ -334,10 +347,15 @@ function renderClearDevice() {
   const actions = h('div', { class: 'actions' });
   const ask = () => {
     const yes = h('button', { type: 'button', class: 'btn', onclick: () => {
-      for (const key of Object.keys(localStorage)) if (key.startsWith('ksh:')) localStorage.removeItem(key);
+      let done = true;
+      try {
+        for (const key of Object.keys(localStorage)) if (key.startsWith('ksh:')) localStorage.removeItem(key);
+      } catch { done = false; } // storage blocked: nothing was kept in the first place
       schedule();
-      actions.replaceChildren(start());
-      status.textContent = copy.privacy.cleared;
+      render(); // every panel on this page now shows the cleared settings
+      const panel = document.querySelector('[aria-labelledby="p-device"]');
+      panel.querySelector('[role="status"]').textContent = done ? copy.privacy.cleared : copy.privacy.blocked;
+      panel.querySelector('button').focus();
     } }, copy.privacy.confirm);
     actions.replaceChildren(yes, h('button', { type: 'button', class: 'btn ghost', onclick: () => { actions.replaceChildren(start()); actions.querySelector('button').focus(); } }, copy.privacy.cancel));
     yes.focus();
@@ -380,7 +398,7 @@ function schedule() {
 }
 // Only when the page is in the background: on screen, the bell already shows it.
 function alertDevice(diff) {
-  const note = deviceAlert(diff);
+  const note = deviceAlert(diff, shown?.day, widgetDetail()); // no names when the parent hid them (#76)
   if (!note || !alertsOn() || document.visibilityState === 'visible') return;
   try { new Notification(note.title, { body: note.body, tag: 'ksh-plan' }); } catch { /* the bell still shows it */ }
 }
@@ -431,6 +449,8 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 refresh.addEventListener('click', load);
+// "Skip to the plan" moves focus; changing the address would leave a child's page.
+document.querySelector('.skip')?.addEventListener('click', event => { event.preventDefault(); title.focus(); });
 $('day').textContent = formatDate(request.day);
 $('school').textContent = school.name;
 renderService();

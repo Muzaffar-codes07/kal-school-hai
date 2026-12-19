@@ -169,26 +169,56 @@ export const ui = {
   olderPlan: 'The latest check returned an older plan. Still showing the plan already on this page. Reload to check again.',
 };
 
-// v2 layout. B reviews these too.
+// v2: family page, child pages, your details. B reviews these too.
+export const nav = {
+  label: 'Family',
+  family: 'Family',
+  you: 'You',
+  familyTitle: 'Your family',
+};
+
 export const widget = {
   label: 'School day',
-  open: 'Full plan',
-  // The widget's link names everyone it covers.
-  openLabel: 'Open the full plan for {names}',
+  open: 'Open {name}’s plan',
   basis: 'From notices up to {asOf}',
 };
 
-export const tiles = { heading: 'The family at a glance', go: 'Go in', hybrid: 'Hybrid day', check: 'To check' };
-
-export const week = {
-  // The replay answers one day. Other days stay empty rather than guessed.
-  covers: 'This replay covers {day} only. Other days show only dates the notices give.',
-  coming: 'Dates from the notices',
+export const tasks = {
+  heading: 'To do and alerts',
+  alert: 'Alert',
+  todo: 'To do',
+  check: 'Next step',
+  none: 'Nothing to do or check for this day.',
 };
 
-export const notices = {
-  kind: 'School notice',
-  loading: 'Loading the notices…',
-  failed: 'Could not load the notices. Each Why? still opens its own.',
-  none: 'No notice is cited in this plan.',
+export const bell = {
+  label: 'Notifications',
+  unread: 'Notifications, {count} new',
+  heading: 'Notifications',
+  none: 'Nothing new since you last looked.',
+  change: 'Changed',
+  alert: 'Alert',
+};
+
+// Device alerts are opt-in and only fire when a check finds a newer plan.
+export const alerts = {
+  title: 'Kal School Hai? · replay',
+  body: 'The replay plan changed for {names}. Open to see what changed.',
+  heading: 'Alerts on this device',
+  explain: 'Get an alert when a check finds a newer plan. This is a replay of January 2026, so alerts are about the replay.',
+  turnOn: 'Turn on alerts',
+  turnOff: 'Turn off alerts',
+  on: 'Alerts are on.',
+  off: 'Alerts are off.',
+  blocked: 'Alerts are blocked in this browser’s settings.',
+  unsupported: 'This browser can’t show alerts.',
+};
+
+export const profile = {
+  heading: 'Your details',
+  intro: 'The plan is worked out from these details. The family is fictional, for the replay.',
+  school: 'School',
+  lessons: 'Lessons that day',
+  test: '{kind} on {date}',
+  answers: { YES: 'Yes', NO: 'No', UNKNOWN: 'Not sure' },
 };

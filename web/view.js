@@ -232,7 +232,7 @@ export function describeError(error) {
   return { title: copy.errors.other.title, detail: fill(copy.errors.other.detail, { status }), retry: true };
 }
 
-// ---- v2 layout: widget, tiles, week strip, notices. Still no DOM here. ----
+// ---- v2: family page, child pages, your details. Still no DOM here. ----
 
 // A child's colour says whose line it is, never what it says (#76).
 export const HUES = ['lilac', 'butter', 'mint', 'sky', 'rose'];
@@ -242,13 +242,15 @@ export const hueOf = index => HUES[index % HUES.length];
 const SETTLED = new Set(['go', 'test', 'hybrid']);
 export const isSettled = view => SETTLED.has(view.tone);
 
+const names = views => new Intl.ListFormat('en-IN', { type: 'conjunction' }).format(views.map(v => v.name));
+
 // The widget: each child's answer and the reason, nothing that needs a caution (#59).
 export function describeWidget(plan, views) {
-  const header = describeHeader(plan);
   return {
     date: formatDate(plan.day, 'short'),
-    basis: ISO_DATE.test(plan.asOf ?? '') ? fill(copy.widget.basis, { asOf: formatDate(plan.asOf, 'short') }) : header.basis,
-    openLabel: fill(copy.widget.openLabel, { names: new Intl.ListFormat('en-IN', { type: 'conjunction' }).format(views.map(v => v.name)) }),
+    basis: ISO_DATE.test(plan.asOf ?? '')
+      ? fill(copy.widget.basis, { asOf: formatDate(plan.asOf, 'short') })
+      : describeHeader(plan).basis,
     children: views.map((view, i) => ({
       ref: view.ref,
       name: view.name,
@@ -258,68 +260,68 @@ export function describeWidget(plan, views) {
       settled: isSettled(view),
       line: view.reason,
       hue: hueOf(i),
+      open: fill(copy.widget.open, { name: view.name }),
     })),
   };
 }
 
-// The family at a glance: how many children go in, stay hybrid or still need checking.
-export function describeTiles(views) {
-  const count = test => views.filter(test).length;
-  return [
-    { key: 'go', label: copy.tiles.go, count: count(v => v.tone === 'go' || v.tone === 'test') },
-    { key: 'hybrid', label: copy.tiles.hybrid, count: count(v => v.tone === 'hybrid') },
-    { key: 'check', label: copy.tiles.check, count: count(v => !isSettled(v)) },
-  ];
+// Everything a parent has to act on or check, for every child, in one list.
+// Alerts first (a change, or notices that disagree), then things to do. A line that
+// carries a caution keeps it (mainLine), so the list never reads more definite than the card.
+export function describeTasks(views) {
+  const alerts = [];
+  const todos = [];
+  views.forEach((view, i) => {
+    const who = { ref: view.ref, name: view.name, hue: hueOf(i) };
+    if (view.next) todos.push({ ...who, kind: 'todo', label: copy.tasks.check, text: view.next, fact: null });
+    for (const fact of view.facts) {
+      if (fact.changed) alerts.push({ ...who, kind: 'alert', label: fact.label, text: mainLine(fact), fact });
+      else if (fact.conflict) alerts.push({ ...who, kind: 'alert', label: fact.label, text: fact.text, fact });
+      else if (fact.caution) todos.push({ ...who, kind: 'todo', label: fact.label, text: mainLine(fact), fact });
+    }
+  });
+  return [...alerts, ...todos];
 }
 
-const isoParts = iso => ISO_DATE.exec(iso ?? '');
-const utc = iso => { const m = isoParts(iso); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null; };
-const isoOf = date => date.toISOString().slice(0, 10);
-const part = (date, options) => new Intl.DateTimeFormat('en-IN', { ...options, timeZone: 'UTC' }).format(date);
+// The bell: what changed since the plan this browser last showed, then the alerts.
+export function describeNotifications(diff, tasks) {
+  const items = [];
+  for (const child of diff?.children ?? []) {
+    for (const item of child.items) {
+      items.push({ kind: 'change', ref: child.ref, name: child.name, label: item.label, text: item.to, was: fill(copy.changes.was, { from: item.from }), added: Boolean(item.added) });
+    }
+  }
+  for (const task of tasks.filter(t => t.kind === 'alert')) {
+    items.push({ kind: 'alert', ref: task.ref, name: task.name, label: task.label, text: task.text });
+  }
+  return { items, summary: diff?.summary ?? diff?.nothing ?? null };
+}
 
-// The week around the plan's day, Monday first. Only the plan's day and dates the notices
-// give (a moved test) carry marks; every other day stays quiet, because the replay covers one day.
-export function describeWeek(plan, views) {
-  const day = utc(plan.day);
-  if (!day) return null;
-  const monday = new Date(day);
-  monday.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
-  const coming = [];
-  views.forEach((view, i) => {
-    const raw = plan.children.find(c => c.ref === view.ref)?.exam;
-    const fact = view.facts.find(f => f.key === 'exam');
-    if (raw?.state !== 'KNOWN' || raw.value !== 'MOVED' || !utc(raw.newDate) || !fact) return;
-    coming.push({ iso: raw.newDate, when: formatDate(raw.newDate, 'short'), ref: view.ref, name: view.name, hue: hueOf(i), text: mainLine(fact), label: fact.label, fact });
-  });
-  const days = Array.from({ length: 7 }, (_, n) => {
-    const date = new Date(monday);
-    date.setUTCDate(monday.getUTCDate() + n);
-    const iso = isoOf(date);
-    const marks = iso === plan.day
-      ? views.map((v, i) => ({ ref: v.ref, hue: hueOf(i) }))
-      : coming.filter(c => c.iso === iso).map(c => ({ ref: c.ref, hue: c.hue }));
-    return { iso, weekday: part(date, { weekday: 'short' }), date: part(date, { day: 'numeric' }), long: formatDate(iso), plan: iso === plan.day, marks };
-  });
+// The device alert for a newer plan. It names the replay, so it never reads as today's news.
+export const deviceAlert = diff => (diff?.children.length
+  ? { title: copy.alerts.title, body: fill(copy.alerts.body, { names: new Intl.ListFormat('en-IN', { type: 'conjunction' }).format(diff.children.map(c => c.name)) }) }
+  : null);
+
+// Your details: what the plan is worked out from. Read only until setup exists (#61).
+export function describeProfile(pupils, school) {
+  const answer = value => copy.profile.answers[value] ?? copy.profile.answers.UNKNOWN;
   return {
-    month: part(day, { month: 'long', year: 'numeric' }),
-    days,
-    coming: coming.sort((a, b) => a.iso.localeCompare(b.iso)),
-    covers: fill(copy.week.covers, { day: formatDate(plan.day, 'short') }),
+    school: school.name,
+    children: pupils.map((pupil, i) => ({
+      ref: pupil.ref,
+      name: pupil.name,
+      initial: pupil.name.slice(0, 1).toUpperCase(),
+      grade: classLabel(pupil.grade),
+      hue: hueOf(i),
+      rows: [
+        { label: copy.profile.lessons, value: answer(pupil.lessonScheduled) },
+        pupil.exam && {
+          label: fill(copy.profile.test, { kind: copy.examKinds[pupil.exam.kind] ?? copy.examKinds.fallback, date: formatDate(pupil.exam.originalDate, 'short') }),
+          value: answer(pupil.exam.scheduled),
+        },
+      ].filter(Boolean),
+    })),
   };
 }
 
-// Every clause the plan cites, once, so the notices list can load them.
-export const citedClauses = plan => [...new Set(plan.children.flatMap(child =>
-  FACTS.flatMap(key => (Array.isArray(child?.[key]?.evidence) ? child[key].evidence : []))))];
-
-// Evidence records grouped by notice, newest first. Only https links are offered.
-export function describeNotices(records) {
-  const byDoc = new Map();
-  for (const record of records) {
-    const key = record.document ?? record.url ?? record.clauseId;
-    const entry = byDoc.get(key) ?? { key, issued: record.issued, title: fill(copy.evidence.notice, { date: formatDate(record.issued) }), date: formatDate(record.issued, 'short'), url: isSafeUrl(record.url) ? record.url : null, summaries: [] };
-    if (!entry.summaries.includes(record.summary)) entry.summaries.push(record.summary);
-    byDoc.set(key, entry);
-  }
-  return [...byDoc.values()].sort((a, b) => String(b.issued).localeCompare(String(a.issued)));
-}
+export const familyNames = names;

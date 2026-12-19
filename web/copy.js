@@ -120,7 +120,7 @@ export const errors = {
   },
   other: {
     title: 'Something went wrong',
-    detail: 'The plan service replied with error {status}. Try again shortly.',
+    detail: 'We couldn’t load the plan. Try again shortly, or read the official notice.',
   },
 };
 
@@ -153,11 +153,14 @@ export const evidence = {
 
 export const ui = {
   why: 'Why?',
+  // Each child's answer above the cards, so a reader sees every child before scrolling.
+  glance: 'Each child at a glance',
+  whyHint: 'Tap {why} beside a line to see its notice.',
   retry: 'Try again',
   reload: 'Reload',
   official: 'School website',
   service: 'Plan service: {host}',
   requestId: 'Request ID {id}',
   refreshFailed: 'Could not check for updates. Showing the plan checked at {time}.',
-  olderPlan: 'The plan service sent an older plan (revision {older}). Still showing revision {shown}. If the plan was reset, reload the page.',
+  olderPlan: 'The latest check returned an older plan. Still showing the plan already on this page. Reload to check again.',
 };

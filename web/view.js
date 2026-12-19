@@ -2,7 +2,8 @@
 // so `npm test` can check every sample reply in Node.
 import * as copy from './copy.js';
 
-export const FACTS = ['lessons', 'exam', 'transport', 'request', 'onlineAttendance', 'restriction'];
+// What the school asks sits next to the lessons line: both are about whether a child goes in.
+export const FACTS = ['lessons', 'request', 'exam', 'transport', 'onlineAttendance', 'restriction'];
 // Always shown, even when unknown. The others appear only when a notice says something.
 const CORE = new Set(['lessons', 'exam', 'transport']);
 const UNKNOWN = Object.freeze({ state: 'UNKNOWN', value: null, evidence: [] });
@@ -27,7 +28,9 @@ export function formatDate(iso, style = 'long') {
   const options = style === 'short'
     ? { weekday: 'short', day: 'numeric', month: 'short' }
     : { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
-  return new Intl.DateTimeFormat('en-IN', { ...options, timeZone: 'UTC' }).format(date);
+  const text = new Intl.DateTimeFormat('en-IN', { ...options, timeZone: 'UTC' }).format(date);
+  // Short dates sit inside sentences: keep "Thu, 22 Jan" on one line on a narrow phone.
+  return style === 'short' ? text.replace(/ /g, '\u00a0') : text;
 }
 
 export const classLabel = grade => fill(copy.classLabel, { grade: ROMAN[grade] ?? grade });
@@ -145,7 +148,7 @@ export function describeChild(child, pupil) {
 const sentences = parts => parts.filter(Boolean).map(s => (/[.!?]$/.test(s) ? s : `${s}.`)).join(' ');
 const factLine = fact => (fact.note || fact.caution ? sentences([fact.text, fact.note, fact.caution]) : fact.text);
 // The main line plus any caution: a caution must never drop out of the summary (B, #7).
-const mainLine = fact => (fact.caution ? sentences([fact.text, fact.caution]) : fact.text);
+export const mainLine = fact => (fact.caution ? sentences([fact.text, fact.caution]) : fact.text);
 
 // What changed for each child between an earlier plan and a newer one, in the words the
 // parent sees. Null when there is no earlier revision to compare against.

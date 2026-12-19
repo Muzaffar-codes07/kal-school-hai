@@ -2,7 +2,7 @@
 // Fetch the plan, render the page the address asks for, open the notice behind each line.
 // All API text goes through textContent, never innerHTML.
 import { API_BASE } from './config.js';
-import { pupils, request, school } from './family.js';
+import { isReplayFamily, pupils, request, school } from './family.js';
 import * as copy from './copy.js';
 import {
   describeChild, describeError, describeHeader, describeNotifications, describeProfile, describeTasks,
@@ -12,8 +12,9 @@ import { h, icon } from './dom.js';
 import { renderCalendar, resetCalendar } from './calendar.js';
 import { fetchJson } from './api.js';
 import { store, storedMap } from './store.js';
-import { describePrepare, renderPrepare } from './prepare.js';
+import { describeDayPhase, describePrepare, renderPrepare } from './prepare.js';
 import { sample } from './sample.js';
+import { renderSetup, useReplayFamily } from './setup.js';
 import { sourceLines, whyButton } from './why.js';
 
 const $ = id => document.getElementById(id);
@@ -45,6 +46,14 @@ const detailKey = 'ksh:widget-detail'; // false: the widget page shows no names 
 const widgetDetail = () => store.get(detailKey) !== false;
 const prepKeys = { ticks: `ksh:ticks:${scope}`, mine: `ksh:mine:${scope}` }; // the parent's own ticks and reminders (#74)
 // How many things are left before school for each child: the widget shows only the count.
+// The clock for #73's day phase. On this computer only, ?now=2026-01-21T09:30 (school time)
+// previews a replay day; anywhere else the real clock is used, so the replay never shows one.
+const isLocalHost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+function nowForPhase() {
+  const asked = new URLSearchParams(location.search).get('now');
+  return isLocalHost && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(asked ?? '') ? new Date(`${asked}:00+05:30`) : new Date();
+}
+const phasesOf = (plan, views) => Object.fromEntries(views.map(v => [v.ref, describeDayPhase(v, sample[v.ref], plan.day, nowForPhase())?.text ?? null]));
 const todoCounts = (plan, views) => Object.fromEntries(views.map(v => [v.ref,
   describePrepare(v, sample[v.ref], { day: plan.day, ticks: storedMap(prepKeys.ticks), mine: storedMap(prepKeys.mine)[v.ref] }).left]));
 
@@ -136,7 +145,7 @@ function render({ fresh = false, focus = false } = {}) {
   renderMeta(header, fresh);
   document.body.dataset.page = at.page;
   if (widgetOnly) {
-    const widget = describeWidget(plan, views, shownMap(), todoCounts(plan, views));
+    const widget = describeWidget(plan, views, shownMap(), todoCounts(plan, views), phasesOf(plan, views));
     content.replaceChildren(widgetDetail() ? renderWidget(widget) : renderGenericWidget(describeGenericWidget(widget)));
   } else if (at.page === 'child') {
     const index = pupils.findIndex(p => p.ref === at.ref);
@@ -149,11 +158,11 @@ function render({ fresh = false, focus = false } = {}) {
       renderCalendar(plan, views, child.ref, why));
     markShown(child, plan.revision);
   } else if (at.page === 'you') {
-    setTitle(copy.profile.heading, copy.profile.intro);
+    setTitle(copy.profile.heading, isReplayFamily ? copy.profile.intro : copy.profile.introOwn);
     content.replaceChildren(renderProfile(describeProfile(pupils, school)));
   } else {
     setTitle(header.day, school.name);
-    content.replaceChildren(renderWidget(describeWidget(plan, views, shownMap(), todoCounts(plan, views))), renderCalendar(plan, views, null, why), renderTasks(tasks, plan.revision, formatDate(plan.day, 'short')));
+    content.replaceChildren(renderWidget(describeWidget(plan, views, shownMap(), todoCounts(plan, views), phasesOf(plan, views))), renderCalendar(plan, views, null, why), renderTasks(tasks, plan.revision, formatDate(plan.day, 'short')));
   }
   if (focus) title.focus();
 }
@@ -212,6 +221,7 @@ function renderWidget(widget) {
         ),
         h('span', { class: 'kid-line' }, kid.line),
         kid.todo && h('span', { class: 'kid-todo' }, kid.todo),
+        kid.phase && h('span', { class: 'kid-phase' }, kid.phase, h('span', { class: 'muted' }, ` · ${copy.phase.sample}`)),
         kid.changes.map(change => h('span', { class: 'kid-change' },
           h('span', { class: 'chip is-alert' }, copy.widget.changed), ' ',
           h('strong', {}, `${change.label}: `), change.text)),
@@ -321,6 +331,7 @@ function renderProfile(profile) {
         h('h2', { id: `p-${child.ref}` }, child.name, h('span', { class: 'grade' }, child.grade))),
       h('dl', { class: 'rows' }, child.rows.map(row => h('div', {}, h('dt', {}, row.label), h('dd', {}, row.value)))),
     )),
+    renderSetup(),
     renderAlertSetting(),
     renderPrivacySetting(),
     renderClearDevice(),
@@ -404,13 +415,16 @@ function alertDevice(diff) {
 }
 
 function renderError(error) {
-  const message = describeError(error);
+  // A family set up on this device that the replay doesn't cover gets the real reason (#61).
+  const notCovered = !isReplayFamily && error?.status === 422;
+  const message = notCovered ? { title: copy.setup.notCoveredTitle, detail: copy.setup.notCovered, retry: false } : describeError(error);
   meta.textContent = '';
   refresh.hidden = true; // the card's own Try again is the one retry while no plan is shown
   content.replaceChildren(h('article', { class: 'card problem', role: 'alert' },
     h('h2', {}, message.title),
     h('p', {}, message.detail),
     h('div', { class: 'actions' },
+      !isReplayFamily && h('button', { type: 'button', class: 'btn', onclick: useReplayFamily }, copy.setup.useReplay),
       message.retry && h('button', { type: 'button', class: 'btn', onclick: load }, copy.ui.retry),
       h('a', { class: 'btn ghost', href: school.site, target: '_blank', rel: 'noopener noreferrer' }, copy.ui.official),
     ),
@@ -452,7 +466,11 @@ refresh.addEventListener('click', load);
 // "Skip to the plan" moves focus; changing the address would leave a child's page.
 document.querySelector('.skip')?.addEventListener('click', event => { event.preventDefault(); title.focus(); });
 $('day').textContent = formatDate(request.day);
+if (!isReplayFamily) document.querySelector('.tape').textContent = copy.setup.tape;
 $('school').textContent = school.name;
 renderService();
 schedule();
 load();
+// A widget page left open moves on through the day (#73). Only the widget page: elsewhere a
+// redraw could take focus from the parent.
+if (widgetOnly) setInterval(() => { if (shown && !document.hidden) render(); }, 60_000);

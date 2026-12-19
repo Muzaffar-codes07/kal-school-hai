@@ -352,3 +352,21 @@ body[data-page='you'] .meta-row { display: none; }
 .event-basis.is-open::before { background: transparent; border: 2px dashed var(--ink); }
 /* The day a heading is about (#59). */
 .h-date { font-size: 0.8em; font-weight: 500; color: var(--ink-2); white-space: nowrap; }
+
+/* Your family setup (#61). */
+.panel.setup { justify-items: stretch; }
+.setup-form, .setup-list { display: grid; gap: 1rem; }
+.setup-child { border: 2px solid var(--panel); border-radius: 20px; padding: 0.9rem; display: grid; gap: 0.4rem; min-width: 0; }
+.setup-child > legend { font-weight: 700; padding: 0 0.35rem; }
+.setup-child label { font-weight: 600; }
+.setup-child input[type='text'], .setup-child input[type='date'], .setup-child select {
+  min-height: 2.75rem; border-radius: 14px; border: 2px solid var(--ink-2); padding: 0 0.8rem; font: inherit; background: var(--surface); color: var(--ink); width: 100%; }
+.choice { border: 0; padding: 0; margin: 0.3rem 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; min-width: 0; }
+.choice legend { font-weight: 600; margin-bottom: 0.3rem; padding: 0; }
+.choice label { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.5rem; font-weight: 400; }
+.choice input { width: 1.2rem; height: 1.2rem; accent-color: #121212; }
+.setup-child > .btn { justify-self: start; }
+.form-error:empty { display: none; }
+.form-error { font-weight: 600; }
+@media (prefers-color-scheme: dark) { .choice input { accent-color: #fff; } }
+.kid-phase { grid-column: 2; font-size: 0.88rem; font-weight: 600; }

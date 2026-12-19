@@ -171,6 +171,14 @@ export const prepare = {
   sampleNote: 'Lines marked Sample show how this will look. They are not from the school’s notices yet.',
 };
 
+// Where a child's school day is, on that day only (#73). Times are scheduled, never confirmed.
+export const phase = {
+  before: 'Before school · starts {start}',
+  during: 'School day · scheduled to end {end}',
+  after: 'Scheduled end {end} · time passed',
+  sample: 'sample times',
+};
+
 // The compact source line under each fact on a child's page (#60).
 export const sources = {
   school: 'School notice',
@@ -249,6 +257,34 @@ export const alerts = {
   unsupported: 'This browser can’t show alerts.',
 };
 
+// Setting up your own family on this device (#61). Nicknames never leave the device.
+export const setup = {
+  heading: 'Your family',
+  replay: 'This is the fictional replay family.',
+  own: 'This is the family you set up on this device.',
+  edit: 'Edit family',
+  useReplay: 'Use the replay family',
+  child: 'Child {n}',
+  name: 'Nickname',
+  nameHint: 'Stays on this device. It is never sent.',
+  grade: 'Class',
+  chooseGrade: 'Choose a class',
+  lessons: 'Lessons on {day}',
+  test: 'Unit test',
+  testDate: 'Original test date',
+  testDateHint: 'The service needs this date for now. Take it from the school’s notice.',
+  options: { YES: 'Yes', NO: 'No', UNKNOWN: 'Don’t know' },
+  add: 'Add a child',
+  remove: 'Remove {name}',
+  removeUnnamed: 'Remove child {n}',
+  save: 'Save',
+  cancel: 'Cancel',
+  invalid: 'Check each child: a nickname, a class and the original test date.',
+  notCoveredTitle: 'This family isn’t covered',
+  notCovered: 'The replay only answers for the fictional family. Use it, or edit your family under Your details once more schools and families are supported.',
+  tape: 'Historical replay · your family',
+};
+
 // What the widget page shows, and clearing this device (#76, #61).
 export const privacy = {
   heading: 'What the widget shows',
@@ -289,6 +325,7 @@ export const calendar = {
 export const profile = {
   heading: 'Your details',
   intro: 'The plan is worked out from these details. The family is fictional, for the replay.',
+  introOwn: 'The plan is worked out from these details, which you set up on this device.',
   school: 'School',
   lessons: 'Lessons that day',
   test: '{kind} on {date}',

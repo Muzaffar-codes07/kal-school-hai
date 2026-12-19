@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import * as copy from './copy.js';
 import { pupils } from './family.js';
 import { sample } from './sample.js';
-import { clock12, describePrepare } from './prepare.js';
+import { clock12, describeDayPhase, describePrepare, schoolClock } from './prepare.js';
 import { describeChild, describeWidget } from './view.js';
 
 const after = JSON.parse(readFileSync(new URL('../contracts/responses/after.json', import.meta.url), 'utf8'));
@@ -78,4 +78,31 @@ test('the sample file says it is sample data', () => {
   const text = readFileSync(new URL('./sample.js', import.meta.url), 'utf8');
   assert.match(text, /SAMPLE DATA\. Not from the school/);
   assert.match(copy.prepare.sampleNote, /not from the school’s notices/);
+});
+
+test('day phase follows the school clock on the plan day only, and never claims more than the schedule (#73)', () => {
+  const at = t => new Date(`${day}T${t}:00+05:30`);
+  const phase = (view, t, d = day) => describeDayPhase(view, sample[view.ref], d, at(t))?.phase ?? null;
+  assert.equal(phase(kabir, '07:49'), 'before');
+  assert.equal(phase(kabir, '07:50'), 'during');
+  assert.equal(phase(kabir, '14:39'), 'during');
+  assert.equal(phase(kabir, '14:40'), 'after');
+  // Two children, different end times.
+  assert.equal(phase(mira, '14:00'), 'after');
+  assert.equal(phase(kabir, '14:00'), 'during');
+  // Any other day, an open day, or no times: nothing.
+  assert.equal(phase(kabir, '09:00', '2026-01-22'), null);
+  assert.equal(describeDayPhase({ ...kabir, tone: 'check' }, sample.K, day, at('09:00')), null);
+  assert.equal(describeDayPhase(kabir, { times: {} }, day, at('09:00')), null);
+  assert.equal(describeDayPhase(kabir, sample.K, day, new Date('nope')), null);
+  // The school's date, not UTC's: 01:30 on 21 Jan in Delhi is still 20 Jan in UTC.
+  assert.deepEqual(schoolClock(new Date('2026-01-20T20:00:00Z')), { date: '2026-01-21', time: '01:30' });
+  for (const t of ['07:00', '10:00', '16:00']) {
+    assert.doesNotMatch(describeDayPhase(kabir, sample.K, day, at(t)).text, /dismiss|arriv|home|safe|is at/i);
+  }
+  assert.equal(describeDayPhase(kabir, sample.K, day, at('16:00')).text, 'Scheduled end 2:40\u00a0pm · time passed');
+});
+
+test('the replay day is in the past, so the real clock never shows a phase', () => {
+  assert.equal(describeDayPhase(kabir, sample.K, day, new Date()), null);
 });

@@ -11,6 +11,9 @@ import {
 import { h, icon } from './dom.js';
 import { renderCalendar, resetCalendar } from './calendar.js';
 import { fetchJson } from './api.js';
+import { store, storedMap } from './store.js';
+import { describePrepare, renderPrepare } from './prepare.js';
+import { sample } from './sample.js';
 import { sourceLines, whyButton } from './why.js';
 
 const $ = id => document.getElementById(id);
@@ -32,18 +35,16 @@ let checkedAt = null;
 let shownRequestId = null; // x-request-id of the reply on screen, when the API exposes it
 let changes = null; // what changed at the newest revision, kept while that revision is on screen
 
-// Browser storage holds only the fictional replay plan and two settings. It can be blocked,
-// so every access is guarded: the page still works, it just won't remember.
-const store = {
-  get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
-  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* not remembered */ } },
-};
 const scope = `${API_BASE}:${school.id}:${request.day}`;
 const seenKey = `ksh:seen:${scope}`; // the last plan shown, so a later visit can say what changed
 const readKey = `ksh:read:${scope}`; // the revision whose notifications were opened
 const shownKey = `ksh:shown:${scope}`; // { [ref]: revision } whose change a child's page has shown (#75)
 const alertsKey = 'ksh:alerts'; // device alerts turned on
-const shownMap = () => { const v = store.get(shownKey); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
+const shownMap = () => storedMap(shownKey);
+const prepKeys = { ticks: `ksh:ticks:${scope}`, mine: `ksh:mine:${scope}` }; // the parent's own ticks and reminders (#74)
+// How many things are left before school for each child: the widget shows only the count.
+const todoCounts = (plan, views) => Object.fromEntries(views.map(v => [v.ref,
+  describePrepare(v, sample[v.ref], { day: plan.day, ticks: storedMap(prepKeys.ticks), mine: storedMap(prepKeys.mine)[v.ref] }).left]));
 
 // No-break space, so "3:00 pm" never splits across lines.
 const clock = date => date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '\u00a0');
@@ -133,20 +134,23 @@ function render({ fresh = false, focus = false } = {}) {
   );
   document.body.dataset.page = at.page;
   if (widgetOnly) {
-    content.replaceChildren(renderWidget(describeWidget(plan, views, shownMap())));
+    content.replaceChildren(renderWidget(describeWidget(plan, views, shownMap(), todoCounts(plan, views))));
   } else if (at.page === 'child') {
     const index = pupils.findIndex(p => p.ref === at.ref);
     const child = views[index];
     setTitle(child.name, `${child.grade} · ${header.day}`);
     const updated = new Set(changes?.children.find(c => c.ref === child.ref)?.items.map(item => item.key));
-    content.replaceChildren(renderChild(child, plan.revision, index, fresh, updated), renderCalendar(plan, views, child.ref, why));
+    content.replaceChildren(
+      renderChild(child, plan.revision, index, fresh, updated),
+      renderPrepare(child, sample[child.ref], { day: plan.day, keys: prepKeys, site: school.site }),
+      renderCalendar(plan, views, child.ref, why));
     markShown(child, plan.revision);
   } else if (at.page === 'you') {
     setTitle(copy.profile.heading, copy.profile.intro);
     content.replaceChildren(renderProfile(describeProfile(pupils, school)));
   } else {
     setTitle(header.day, school.name);
-    content.replaceChildren(renderWidget(describeWidget(plan, views, shownMap())), renderCalendar(plan, views, null, why), renderTasks(tasks, plan.revision));
+    content.replaceChildren(renderWidget(describeWidget(plan, views, shownMap(), todoCounts(plan, views))), renderCalendar(plan, views, null, why), renderTasks(tasks, plan.revision));
   }
   if (focus) title.focus();
 }
@@ -195,6 +199,7 @@ function renderWidget(widget) {
           h('span', { class: `stamp${kid.settled ? '' : ' is-open'}` }, kid.stamp),
         ),
         h('span', { class: 'kid-line' }, kid.line),
+        kid.todo && h('span', { class: 'kid-todo' }, kid.todo),
         kid.changes.map(change => h('span', { class: 'kid-change' },
           h('span', { class: 'chip is-alert' }, copy.widget.changed), ' ',
           h('strong', {}, `${change.label}: `), change.text)),
@@ -360,8 +365,8 @@ function renderBanner(text, { reload = false } = {}) {
 for (const button of document.querySelectorAll('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
 for (const dialog of [$('why'), inbox]) dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
 window.addEventListener('hashchange', () => { resetCalendar(); if (shown) render({ focus: true }); });
-// A child's page seen in another tab clears that child's mark on a widget left open here.
-window.addEventListener('storage', event => { if (event.key === shownKey && shown && (widgetOnly || route().page === 'family')) render(); });
+// A child's page seen, or a tick made, in another tab updates a widget left open here.
+window.addEventListener('storage', event => { if ([shownKey, prepKeys.ticks, prepKeys.mine].includes(event.key) && shown && (widgetOnly || route().page === 'family')) render(); });
 document.addEventListener('visibilitychange', () => {
   const at = route();
   if (!document.hidden && shown && !widgetOnly && at.page === 'child') {

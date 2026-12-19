@@ -231,3 +231,95 @@ export function describeError(error) {
   if (status === 503) return pick(copy.errors.unavailable, true);
   return { title: copy.errors.other.title, detail: fill(copy.errors.other.detail, { status }), retry: true };
 }
+
+// ---- v2 layout: widget, tiles, week strip, notices. Still no DOM here. ----
+
+// A child's colour says whose line it is, never what it says (#76).
+export const HUES = ['lilac', 'butter', 'mint', 'sky', 'rose'];
+export const hueOf = index => HUES[index % HUES.length];
+
+// Tones that settle the day. "check" means the notices leave it open.
+const SETTLED = new Set(['go', 'test', 'hybrid']);
+export const isSettled = view => SETTLED.has(view.tone);
+
+// The widget: each child's answer and the reason, nothing that needs a caution (#59).
+export function describeWidget(plan, views) {
+  const header = describeHeader(plan);
+  return {
+    date: formatDate(plan.day, 'short'),
+    basis: ISO_DATE.test(plan.asOf ?? '') ? fill(copy.widget.basis, { asOf: formatDate(plan.asOf, 'short') }) : header.basis,
+    openLabel: fill(copy.widget.openLabel, { names: new Intl.ListFormat('en-IN', { type: 'conjunction' }).format(views.map(v => v.name)) }),
+    children: views.map((view, i) => ({
+      ref: view.ref,
+      name: view.name,
+      initial: view.name.slice(0, 1).toUpperCase(),
+      grade: view.grade,
+      stamp: view.stamp,
+      settled: isSettled(view),
+      line: view.reason,
+      hue: hueOf(i),
+    })),
+  };
+}
+
+// The family at a glance: how many children go in, stay hybrid or still need checking.
+export function describeTiles(views) {
+  const count = test => views.filter(test).length;
+  return [
+    { key: 'go', label: copy.tiles.go, count: count(v => v.tone === 'go' || v.tone === 'test') },
+    { key: 'hybrid', label: copy.tiles.hybrid, count: count(v => v.tone === 'hybrid') },
+    { key: 'check', label: copy.tiles.check, count: count(v => !isSettled(v)) },
+  ];
+}
+
+const isoParts = iso => ISO_DATE.exec(iso ?? '');
+const utc = iso => { const m = isoParts(iso); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null; };
+const isoOf = date => date.toISOString().slice(0, 10);
+const part = (date, options) => new Intl.DateTimeFormat('en-IN', { ...options, timeZone: 'UTC' }).format(date);
+
+// The week around the plan's day, Monday first. Only the plan's day and dates the notices
+// give (a moved test) carry marks; every other day stays quiet, because the replay covers one day.
+export function describeWeek(plan, views) {
+  const day = utc(plan.day);
+  if (!day) return null;
+  const monday = new Date(day);
+  monday.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+  const coming = [];
+  views.forEach((view, i) => {
+    const raw = plan.children.find(c => c.ref === view.ref)?.exam;
+    const fact = view.facts.find(f => f.key === 'exam');
+    if (raw?.state !== 'KNOWN' || raw.value !== 'MOVED' || !utc(raw.newDate) || !fact) return;
+    coming.push({ iso: raw.newDate, when: formatDate(raw.newDate, 'short'), ref: view.ref, name: view.name, hue: hueOf(i), text: mainLine(fact), label: fact.label, fact });
+  });
+  const days = Array.from({ length: 7 }, (_, n) => {
+    const date = new Date(monday);
+    date.setUTCDate(monday.getUTCDate() + n);
+    const iso = isoOf(date);
+    const marks = iso === plan.day
+      ? views.map((v, i) => ({ ref: v.ref, hue: hueOf(i) }))
+      : coming.filter(c => c.iso === iso).map(c => ({ ref: c.ref, hue: c.hue }));
+    return { iso, weekday: part(date, { weekday: 'short' }), date: part(date, { day: 'numeric' }), long: formatDate(iso), plan: iso === plan.day, marks };
+  });
+  return {
+    month: part(day, { month: 'long', year: 'numeric' }),
+    days,
+    coming: coming.sort((a, b) => a.iso.localeCompare(b.iso)),
+    covers: fill(copy.week.covers, { day: formatDate(plan.day, 'short') }),
+  };
+}
+
+// Every clause the plan cites, once, so the notices list can load them.
+export const citedClauses = plan => [...new Set(plan.children.flatMap(child =>
+  FACTS.flatMap(key => (Array.isArray(child?.[key]?.evidence) ? child[key].evidence : []))))];
+
+// Evidence records grouped by notice, newest first. Only https links are offered.
+export function describeNotices(records) {
+  const byDoc = new Map();
+  for (const record of records) {
+    const key = record.document ?? record.url ?? record.clauseId;
+    const entry = byDoc.get(key) ?? { key, issued: record.issued, title: fill(copy.evidence.notice, { date: formatDate(record.issued) }), date: formatDate(record.issued, 'short'), url: isSafeUrl(record.url) ? record.url : null, summaries: [] };
+    if (!entry.summaries.includes(record.summary)) entry.summaries.push(record.summary);
+    byDoc.set(key, entry);
+  }
+  return [...byDoc.values()].sort((a, b) => String(b.issued).localeCompare(String(a.issued)));
+}

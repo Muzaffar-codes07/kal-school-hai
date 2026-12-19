@@ -5,21 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Kal School Hai?</title>
   <meta name="description" content="A historical replay of Sanskriti School notices for 21 January 2026: what they meant for each child of a fictional family, with the line that says so.">
-  <meta name="theme-color" content="#f4ecdb" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1c2925" media="(prefers-color-scheme: dark)">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f4ecdb'/%3E%3Ctext x='16' y='25' font-size='24' text-anchor='middle' font-family='Georgia,serif' font-weight='700' fill='%23b0222b'%3E%3F%3C/text%3E%3C/svg%3E">
+  <meta name="theme-color" content="#121212">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%23121212'/%3E%3Ctext x='16' y='23' font-size='19' text-anchor='middle' font-family='Arial,sans-serif' font-weight='700' fill='%23e7d4fb'%3E%3F%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Rozha+One&family=Stardos+Stencil:wght@700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Mukta:wght@600&display=swap">
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <div class="page">
-    <header class="masthead">
+  <a class="skip" href="#plan-title">Skip to the full plan</a>
+  <header class="bar">
+    <div class="bar-inner">
+      <p class="brand"><span class="brand-mark" aria-hidden="true">?</span>Kal School Hai? <small lang="hi">कल स्कूल है?</small></p>
+      <nav class="bar-nav" aria-label="Sections">
+        <a href="#today">Today</a>
+        <a href="#plan-title">Plan</a>
+        <a href="#week-title">Week</a>
+        <a href="#notices-title">Notices</a>
+      </nav>
       <p class="tape">Historical replay · fictional family</p>
-      <h1>Kal School Hai? <span class="hi" lang="hi">कल स्कूल है?</span></h1>
-      <p class="day"><span id="day"></span><span id="school" class="school"></span></p>
+    </div>
+  </header>
+
+  <div class="app">
+    <section class="col col-today" id="today" aria-labelledby="hello">
+      <div class="hello">
+        <h1 id="hello">Kal School Hai? <span class="hi" lang="hi">कल स्कूल है?</span></h1>
+        <p class="day"><span id="day"></span><span id="school" class="school"></span></p>
+      </div>
+      <div id="widget" class="widget-slot" aria-live="polite" aria-busy="true"></div>
       <div class="meta-row">
         <p id="meta" class="meta" aria-live="polite"></p>
         <button id="refresh" class="refresh" type="button">
@@ -27,15 +42,39 @@
           <span>Check again</span>
         </button>
       </div>
-    </header>
+      <div id="tiles"></div>
+      <section class="week" aria-labelledby="week-title">
+        <h2 id="week-title">This week</h2>
+        <div id="week"></div>
+      </section>
+    </section>
 
-    <main id="plan" aria-live="polite" aria-busy="true"></main>
+    <main class="col col-plan" aria-labelledby="plan-title">
+      <div class="col-head">
+        <h2 id="plan-title" tabindex="-1">Full plan</h2>
+        <p class="col-sub">Each line comes from a school notice. Tap <strong>Why?</strong> to open it.</p>
+      </div>
+      <div id="plan" aria-live="polite" aria-busy="true"></div>
+    </main>
 
-    <footer class="colophon">
-      <p>A replay of real notices from Sanskriti School, Delhi, issued on 18 and 20 January 2026. The children are fictional. Tap <strong>Why?</strong> where shown to open the notice.</p>
-      <p id="service" class="service"></p>
-    </footer>
+    <aside class="col col-notices" aria-labelledby="notices-title">
+      <h2 id="notices-title">Notices</h2>
+      <p class="col-sub">The notices this plan uses, newest first.</p>
+      <div id="notices"></div>
+    </aside>
   </div>
+
+  <footer class="colophon">
+    <p>A replay of real notices from Sanskriti School, Delhi, issued on 18 and 20 January 2026. The children are fictional. Tap <strong>Why?</strong> where shown to open the notice.</p>
+    <p id="service" class="service"></p>
+  </footer>
+
+  <nav class="dock" aria-label="Sections">
+    <a href="#today"><span class="dot d1" aria-hidden="true"></span>Today</a>
+    <a href="#plan-title"><span class="dot d2" aria-hidden="true"></span>Plan</a>
+    <a href="#week-title"><span class="dot d3" aria-hidden="true"></span>Week</a>
+    <a href="#notices-title"><span class="dot d4" aria-hidden="true"></span>Notices</a>
+  </nav>
 
   <dialog id="why" class="sheet" aria-labelledby="why-title" aria-describedby="why-context">
     <div class="sheet-inner">

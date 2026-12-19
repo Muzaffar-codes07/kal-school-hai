@@ -160,9 +160,6 @@ export const evidence = {
 
 export const ui = {
   why: 'Why?',
-  // Each child's answer above the cards, so a reader sees every child before scrolling.
-  glance: 'Each child at a glance',
-  whyHint: 'Tap {why} beside a line to see its notice.',
   retry: 'Try again',
   reload: 'Reload',
   official: 'School website',
@@ -170,4 +167,28 @@ export const ui = {
   requestId: 'Request ID {id}',
   refreshFailed: 'Could not check for updates. Showing the plan checked at {time}.',
   olderPlan: 'The latest check returned an older plan. Still showing the plan already on this page. Reload to check again.',
+};
+
+// v2 layout. B reviews these too.
+export const widget = {
+  label: 'School day',
+  open: 'Full plan',
+  // The widget's link names everyone it covers.
+  openLabel: 'Open the full plan for {names}',
+  basis: 'From notices up to {asOf}',
+};
+
+export const tiles = { heading: 'The family at a glance', go: 'Go in', hybrid: 'Hybrid day', check: 'To check' };
+
+export const week = {
+  // The replay answers one day. Other days stay empty rather than guessed.
+  covers: 'This replay covers {day} only. Other days show only dates the notices give.',
+  coming: 'Dates from the notices',
+};
+
+export const notices = {
+  kind: 'School notice',
+  loading: 'Loading the notices…',
+  failed: 'Could not load the notices. Each Why? still opens its own.',
+  none: 'No notice is cited in this plan.',
 };

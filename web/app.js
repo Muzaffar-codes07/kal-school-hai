@@ -4,8 +4,9 @@ import { API_BASE } from './config.js';
 import { pupils, request, school } from './family.js';
 import * as copy from './copy.js';
 import {
-  ApiError, describeChild, describeError, describeEvidence, describeHeader,
-  diffPlans, fill, formatDate, mainLine, validateEvidence, validatePlan,
+  ApiError, citedClauses, describeChild, describeError, describeEvidence, describeHeader,
+  describeNotices, describeTiles, describeWeek, describeWidget, diffPlans, fill, formatDate,
+  hueOf, isSettled, mainLine, validateEvidence, validatePlan,
 } from './view.js';
 
 const root = `${API_BASE}/v1/schools/${school.id}`;
@@ -15,6 +16,13 @@ const meta = $('meta');
 const dayEl = $('day');
 const refresh = $('refresh');
 const sheet = $('why');
+const widgetEl = $('widget');
+const tilesEl = $('tiles');
+const weekEl = $('week');
+const noticesEl = $('notices');
+// ?view=widget shows the widget alone, for a home screen or a phone widget later (#59).
+const widgetOnly = new URLSearchParams(location.search).get('view') === 'widget';
+document.documentElement.classList.toggle('widget-only', widgetOnly);
 
 let latest = 0; // sequence number of the newest plan request
 let shown = null; // the plan on screen
@@ -117,15 +125,38 @@ async function load() {
   }
 }
 
+// Small inline icons. Decorative: every status is also in words.
+const ICONS = {
+  go: 'M4 20V9l8-5 8 5v11M9 20v-6h6v6',
+  test: 'M5 19h14M7 15l8.5-8.5a2.1 2.1 0 0 1 3 3L10 18H7z',
+  hybrid: 'M3 17h18M5 17V6h14v11M9 21h6',
+  check: 'M9.2 9a3 3 0 1 1 4.3 2.7c-.9.5-1.5 1.2-1.5 2.3M12 18h.01',
+  day: 'M4 7h16v13H4zM4 11h16M8 3v4M16 3v4',
+};
+const icon = (name, size = 18) => {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', size);
+  svg.setAttribute('height', size);
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', ICONS[name] ?? ICONS.check);
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '2');
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.append(path);
+  return svg;
+};
+
+const skeleton = () => h('div', { class: 'skeleton', 'aria-hidden': 'true' },
+  h('span', { class: 'bar-s w35' }), h('span', { class: 'bar-s w60 tall' }), h('span', { class: 'bar-s w90' }), h('span', { class: 'bar-s w80' }));
+
 function renderPending() {
   meta.textContent = copy.header.checking;
-  main.replaceChildren(...pupils.map(() => h('article', { class: 'card skeleton', 'aria-hidden': 'true' },
-    h('span', { class: 'bar w35' }),
-    h('span', { class: 'bar w60 tall' }),
-    h('span', { class: 'bar w90' }),
-    h('span', { class: 'bar w75' }),
-    h('span', { class: 'bar w80' }),
-  )));
+  widgetEl.replaceChildren(skeleton());
+  main.replaceChildren(...pupils.map(skeleton));
 }
 
 function renderPlan(plan, fresh) {
@@ -140,27 +171,93 @@ function renderPlan(plan, fresh) {
       fill(fresh ? copy.header.checked : copy.header.checkedSame, { time: clock(checkedAt) })),
   );
   const views = pupils.map(pupil => describeChild(plan.children.find(c => c.ref === pupil.ref), pupil));
+  widgetEl.replaceChildren(renderWidget(describeWidget(plan, views), fresh));
+  widgetEl.setAttribute('aria-busy', 'false');
+  tilesEl.replaceChildren(renderTiles(describeTiles(views)));
+  weekEl.replaceChildren(...renderWeek(describeWeek(plan, views), plan.revision));
   const cards = views.map((view, i) => {
     const updated = new Set(changes?.children.find(c => c.ref === view.ref)?.items.map(item => item.key));
-    return renderChild(view, plan.revision, i, fresh, updated);
+    return h('li', {}, renderChild(view, plan.revision, i, fresh, updated));
   });
   // Checking again on the same revision keeps an open What changed panel open.
   const keepOpen = !fresh && Boolean(main.querySelector('details.changes')?.open);
-  main.replaceChildren(renderGlance(views), ...(changes ? [renderChanges(changes, keepOpen)] : []), ...cards);
+  main.replaceChildren(...(changes ? [renderChanges(changes, keepOpen)] : []), h('ol', { class: 'timeline' }, cards));
+  if (fresh) loadNotices(plan);
 }
 
-// Every child's answer before the details: on a phone the second card starts below the fold.
-function renderGlance(views) {
-  const [before, after] = copy.ui.whyHint.split('{why}');
-  return h('nav', { class: 'glance', 'aria-label': copy.ui.glance },
-    h('ul', {}, views.map(view => h('li', {},
-      h('a', { class: `glance-item tone-${view.tone}`, href: `#card-${view.ref}`, onclick: () => arrive(view.ref) },
-        h('span', { class: 'glance-name' }, view.name),
-        h('span', { class: 'glance-stamp' }, view.stamp),
+// The first thing on a phone. The whole card opens the full plan; the pill says so.
+function renderWidget(widget, fresh) {
+  return h('article', { class: `widget${fresh ? ' fresh' : ''}`, 'aria-labelledby': 'widget-label' },
+    h('div', { class: 'widget-head' },
+      h('span', { class: 'icon-dot' }, icon('day')),
+      h('span', { class: 'widget-label', id: 'widget-label' }, copy.widget.label),
+      h('span', { class: 'widget-date' }, widget.date),
+    ),
+    h('ul', { class: 'widget-kids' }, widget.children.map(kid => h('li', { class: `kid hue-${kid.hue}` },
+      h('span', { class: 'avatar', 'aria-hidden': 'true' }, kid.initial),
+      h('span', { class: 'kid-top' },
+        h('span', { class: 'kid-name' }, kid.name, h('span', { class: 'visually-hidden' }, `, ${kid.grade}:`)),
+        h('span', { class: `stamp${kid.settled ? '' : ' is-open'}` }, kid.stamp),
+      ),
+      h('span', { class: 'kid-line' }, kid.line),
+    ))),
+    h('div', { class: 'widget-foot' },
+      h('span', { class: 'widget-basis' }, widget.basis),
+      h('a', { class: 'widget-open', href: fullPlanHref(), 'aria-label': widget.openLabel, onclick: openFullPlan },
+        copy.widget.open, h('span', { 'aria-hidden': 'true' }, '→')),
+    ),
+  );
+}
+
+// From the widget alone (?view=widget) the link opens the whole page; otherwise it jumps down.
+function fullPlanHref() {
+  if (!widgetOnly) return '#plan-title';
+  const url = new URL(location.href);
+  url.searchParams.delete('view');
+  url.hash = 'plan-title';
+  return url.href;
+}
+function openFullPlan(event) {
+  if (widgetOnly) return;
+  event.preventDefault();
+  const title = $('plan-title');
+  title.scrollIntoView({ block: 'start' });
+  title.focus({ preventScroll: true });
+}
+
+function renderTiles(tiles) {
+  return h('section', { 'aria-labelledby': 'tiles-title' },
+    h('h2', { id: 'tiles-title', class: 'visually-hidden' }, copy.tiles.heading),
+    h('ul', { class: 'tiles' }, tiles.map(tile => h('li', { class: `tile t-${tile.key}` },
+      h('b', {}, String(tile.count)), h('span', {}, tile.label)))),
+  );
+}
+
+function renderWeek(week, revision) {
+  if (!week) return [];
+  return [
+    h('p', { class: 'week-month' }, week.month),
+    h('ol', { class: 'strip' }, week.days.map(day => h('li', {
+      class: [day.plan && 'is-plan', day.marks.length && 'is-marked', !day.marks.length && 'is-quiet'].filter(Boolean).join(' '),
+      'aria-current': day.plan ? 'date' : null,
+    },
+    h('span', { class: 'wd', 'aria-hidden': 'true' }, day.weekday),
+    h('span', { class: 'dn', 'aria-hidden': 'true' }, day.date),
+    h('span', { class: 'visually-hidden' }, day.long),
+    h('span', { class: 'marks', 'aria-hidden': 'true' }, day.marks.map(m => h('i', { class: `hue-${m.hue}` })))))),
+    h('p', { class: 'week-note' }, week.covers),
+    week.coming.length > 0 && h('h3', { class: 'visually-hidden' }, copy.week.coming),
+    week.coming.length > 0 && h('ul', { class: 'coming' }, week.coming.map(item => h('li', { class: `hue-${item.hue}` },
+      h('span', { class: 'when' }, item.when),
+      h('div', {},
+        h('p', {}, h('strong', {}, `${item.name} · ${item.label}: `), item.text),
+        item.fact.evidence.length > 0 && h('button', {
+          type: 'button', class: 'why', 'aria-label': `${copy.ui.why} ${item.name}, ${item.label}`,
+          onclick: () => openWhy(item.name, item.fact, revision),
+        }, copy.ui.why),
       ),
     ))),
-    h('p', { class: 'glance-hint' }, before, h('strong', {}, copy.ui.why), after),
-  );
+  ].filter(Boolean);
 }
 
 // The closing sentence a parent must not miss gets its own line. The words are unchanged.
@@ -168,15 +265,6 @@ function valueText(fact) {
   if (!fact.stress) return fact.text;
   const lead = fact.text.slice(0, -fact.stress.length).trimEnd();
   return h('span', {}, lead, ' ', h('strong', { class: 'stress' }, fact.stress));
-}
-
-// After a jump from the glance strip, mark the card briefly so the eye lands on it.
-function arrive(ref) {
-  const card = $(`card-${ref}`);
-  if (!card) return;
-  card.classList.remove('arrived');
-  void card.offsetWidth; // restart the ring on a second tap
-  card.classList.add('arrived');
 }
 
 // Folded by default so each child's answer stays near the top; the cards tag what changed.
@@ -210,12 +298,16 @@ function renderChild(view, revision, index, fresh, updated = new Set()) {
   const tag = key => updated.has(key) && h('span', { class: 'updated' }, copy.changes.updated);
   return h('article', {
     id: `card-${view.ref}`,
-    class: `card tone-${view.tone}${fresh ? ' fresh' : ''}`,
-    style: `--i:${index}`,
+    class: `card hue-${hueOf(index)} tone-${view.tone}${fresh ? ' fresh' : ''}`,
+    style: `--i:${index + 1}`,
     'aria-labelledby': `name-${view.ref}`,
   },
-  h('h2', { id: `name-${view.ref}` }, view.name, h('span', { class: 'grade' }, view.grade)),
-  h('p', { class: 'stamp-row' }, h('span', { class: 'stamp' }, view.stamp), tag('action')),
+  h('span', { class: 'card-badge', 'aria-hidden': 'true' }, icon(view.tone, 20)),
+  h('div', { class: 'card-head' },
+    h('span', { class: 'avatar', 'aria-hidden': 'true' }, view.name.slice(0, 1).toUpperCase()),
+    h('h3', { id: `name-${view.ref}` }, view.name, h('span', { class: 'grade' }, view.grade)),
+  ),
+  h('p', { class: 'stamp-row' }, h('span', { class: `stamp${isSettled(view) ? '' : ' is-open'}` }, view.stamp), tag('action')),
   h('p', { class: 'reason' }, view.reason),
   view.next && h('p', { class: 'next' }, view.next),
   h('dl', { class: 'facts' }, view.facts.map(fact => h('div', {
@@ -236,11 +328,51 @@ function renderChild(view, revision, index, fresh, updated = new Set()) {
   )))));
 }
 
+// The notices this plan cites, loaded once per revision through the same cache as Why?.
+let noticesFor = null;
+async function loadNotices(plan) {
+  const revision = plan.revision;
+  if (noticesFor === revision) return;
+  noticesFor = revision;
+  const ids = citedClauses(plan);
+  if (!ids.length) return noticesEl.replaceChildren(h('p', { class: 'muted' }, copy.notices.none));
+  noticesEl.replaceChildren(h('p', { class: 'muted' }, copy.notices.loading));
+  const settled = await Promise.allSettled(ids.map(id => evidence(revision, id)));
+  if (noticesFor !== revision) return;
+  const records = settled.filter(r => r.status === 'fulfilled').map(r => r.value);
+  if (!records.length) {
+    noticesFor = null;
+    return noticesEl.replaceChildren(h('p', { class: 'muted' }, copy.notices.failed));
+  }
+  noticesEl.replaceChildren(...describeNotices(records).map(notice => h('article', { class: 'notice' },
+    h('h3', { class: 'notice-head' },
+      h('span', { class: 'visually-hidden' }, notice.title),
+      h('span', { class: 'icon-dot', 'aria-hidden': 'true' }, icon('day', 16)),
+      h('span', { 'aria-hidden': 'true' }, copy.notices.kind),
+      h('span', { class: 'notice-date', 'aria-hidden': 'true' }, notice.date)),
+    h('ul', {}, notice.summaries.map(text => h('li', {}, text))),
+    notice.url && h('a', { class: 'btn small', href: notice.url, target: '_blank', rel: 'noopener noreferrer' },
+      copy.evidence.open, h('span', { 'aria-hidden': 'true' }, ' ↗')),
+  )), ...(records.length < ids.length ? [h('p', { class: 'muted' }, copy.notices.failed)] : []));
+}
+
+function evidence(revision, id) {
+  const key = `${revision}/${id}`;
+  if (!sources.has(key)) {
+    const pending = getJson(`/revisions/${revision}/evidence/${encodeURIComponent(id)}`).then(record => validateEvidence(record, id));
+    pending.catch(() => sources.delete(key));
+    sources.set(key, pending);
+  }
+  return sources.get(key);
+}
+
 function renderError(error) {
   const message = describeError(error);
   meta.textContent = '';
   refresh.hidden = true; // the card's own Try again is the one retry while no plan is shown
-  main.replaceChildren(h('article', { class: 'card tone-check problem', role: 'alert' },
+  widgetEl.setAttribute('aria-busy', 'false');
+  main.replaceChildren();
+  widgetEl.replaceChildren(h('article', { class: 'widget problem', role: 'alert' },
     h('h2', {}, message.title),
     h('p', {}, message.detail),
     h('div', { class: 'actions' },
@@ -260,8 +392,8 @@ function renderService() {
 
 // A note above the plan on screen. `reload` swaps Try again for a full page reload.
 function renderBanner(text, { reload = false } = {}) {
-  main.querySelector('.banner')?.remove();
-  main.prepend(h('div', { class: 'banner', role: 'status' },
+  document.querySelector('.banner')?.remove();
+  widgetEl.before(h('div', { class: 'banner', role: 'status' },
     h('p', {}, text),
     reload
       ? h('button', { type: 'button', class: 'btn small', onclick: () => location.reload() }, copy.ui.reload)
@@ -285,18 +417,13 @@ function openWhy(name, fact, revision) {
 }
 
 async function loadSource(slot, id, revision) {
-  const key = `${revision}/${id}`;
   const status = slot.querySelector('.src-status');
   const body = slot.querySelector('.src-body');
   status.textContent = '';
   slot.setAttribute('aria-busy', 'true');
   body.replaceChildren(h('p', { class: 'loading' }, copy.evidence.loading));
   try {
-    if (!sources.has(key)) {
-      sources.set(key, getJson(`/revisions/${revision}/evidence/${encodeURIComponent(id)}`)
-        .then(record => validateEvidence(record, id)));
-    }
-    const source = describeEvidence(await sources.get(key));
+    const source = describeEvidence(await evidence(revision, id));
     body.replaceChildren(
       h('p', { class: 'src-title' }, source.title),
       h('p', { class: 'src-where' }, source.where),
@@ -305,7 +432,6 @@ async function loadSource(slot, id, revision) {
         copy.evidence.open, h('span', { 'aria-hidden': 'true' }, ' ↗')),
     );
   } catch {
-    sources.delete(key);
     status.textContent = copy.evidence.failed;
     body.replaceChildren(
       h('p', {}, copy.evidence.failed),

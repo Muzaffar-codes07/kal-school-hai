@@ -147,6 +147,14 @@ export const changes = {
   updated: 'Updated',
 };
 
+// The compact source line under each fact on a child's page (#60).
+export const sources = {
+  school: 'School notice',
+  line: '{date} · page {page}, {anchor}',
+  open: 'Original',
+  openLabel: 'Open the original school notice of {date} (PDF)',
+};
+
 export const evidence = {
   heading: 'Why?',
   notice: 'School notice of {date}',

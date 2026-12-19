@@ -310,3 +310,10 @@ body[data-page='you'] .meta-row { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Source lines under each fact on a child's page (#60): small, one tap to the original. */
+.src-lines { display: block; }
+.src-lines:not(:empty) { margin-top: 0.45rem; }
+.src-line { display: block; font-size: 0.82rem; line-height: 1.45; color: var(--ink-2); }
+.src-kind { font-weight: 600; color: var(--ink); }
+.src-line a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; white-space: nowrap; }

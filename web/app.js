@@ -5,21 +5,20 @@ import { API_BASE } from './config.js';
 import { pupils, request, school } from './family.js';
 import * as copy from './copy.js';
 import {
-  ApiError, describeChild, describeError, describeEvidence, describeHeader, describeNotifications,
-  describeProfile, describeTasks, describeWidget, deviceAlert, diffPlans, fill, formatDate, hueOf,
-  isSettled, mainLine, validateEvidence, validatePlan,
+  describeChild, describeError, describeHeader, describeNotifications, describeProfile, describeTasks,
+  describeWidget, deviceAlert, diffPlans, fill, formatDate, hueOf, isSettled, validatePlan,
 } from './view.js';
 import { h, icon } from './dom.js';
 import { renderCalendar, resetCalendar } from './calendar.js';
+import { fetchJson } from './api.js';
+import { sourceLines, whyButton } from './why.js';
 
-const root = `${API_BASE}/v1/schools/${school.id}`;
 const $ = id => document.getElementById(id);
 const view = $('view');
 const content = $('content');
 const meta = $('meta');
 const refresh = $('refresh');
 const title = $('view-title');
-const sheet = $('why');
 const inbox = $('inbox');
 const bell = $('bell');
 const bellCount = $('bell-count');
@@ -32,7 +31,6 @@ let shown = null; // the plan on screen
 let checkedAt = null;
 let shownRequestId = null; // x-request-id of the reply on screen, when the API exposes it
 let changes = null; // what changed at the newest revision, kept while that revision is on screen
-const sources = new Map(); // `${revision}/${clauseId}` -> Promise<evidence record>
 
 // Browser storage holds only the fictional replay plan and two settings. It can be blocked,
 // so every access is guarded: the page still works, it just won't remember.
@@ -46,24 +44,6 @@ const readKey = `ksh:read:${scope}`; // the revision whose notifications were op
 const shownKey = `ksh:shown:${scope}`; // { [ref]: revision } whose change a child's page has shown (#75)
 const alertsKey = 'ksh:alerts'; // device alerts turned on
 const shownMap = () => { const v = store.get(shownKey); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
-
-// The API's request ID ties what the parent sees to the Lambda log. A browser can read it
-// only if the API lists x-request-id in Access-Control-Expose-Headers.
-const REQUEST_ID = /^[\w.:-]{1,128}$/;
-
-async function fetchJson(path, init = {}) {
-  if (!API_BASE) throw new ApiError('NOT_CONFIGURED');
-  let res;
-  try {
-    res = await fetch(root + path, { ...init, cache: 'no-store', signal: AbortSignal.timeout(10_000) });
-  } catch {
-    throw new ApiError(0);
-  }
-  const body = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, body);
-  const id = res.headers.get('x-request-id');
-  return { body, requestId: id && REQUEST_ID.test(id) ? id : null };
-}
 
 // No-break space, so "3:00 pm" never splits across lines.
 const clock = date => date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '\u00a0');
@@ -275,10 +255,6 @@ function valueText(fact) {
   return h('span', {}, lead, ' ', h('strong', { class: 'stress' }, fact.stress));
 }
 
-const whyButton = (name, fact, revision) => h('button', {
-  type: 'button', class: 'why', 'aria-label': `${copy.ui.why} ${name}, ${fact.label}`, onclick: () => openWhy(name, fact, revision),
-}, copy.ui.why);
-
 // One child's page: the answer, then every line with its Why?.
 function renderChild(child, revision, index, fresh, updated = new Set()) {
   const tag = key => updated.has(key) && h('span', { class: 'updated' }, copy.changes.updated);
@@ -296,7 +272,7 @@ function renderChild(child, revision, index, fresh, updated = new Set()) {
       h('span', { class: 'value' }, fact.changed ? h('mark', {}, fact.text) : valueText(fact)),
       fact.note && h('span', { class: `note${fact.strike ? ' strike' : ''}` }, fact.note),
       fact.caution && h('span', { class: 'note caution' }, fact.caution),
-      fact.evidence.length > 0 && whyButton(child.name, fact, revision),
+      fact.evidence.length > 0 && [sourceLines(fact, revision), whyButton(child.name, fact, revision)],
     )))));
 }
 
@@ -381,63 +357,8 @@ function renderBanner(text, { reload = false } = {}) {
   ));
 }
 
-// One request per notice line and revision, shared by every Why?.
-function evidence(revision, id) {
-  const key = `${revision}/${id}`;
-  if (!sources.has(key)) {
-    const pending = fetchJson(`/revisions/${revision}/evidence/${encodeURIComponent(id)}`).then(r => validateEvidence(r.body, id));
-    pending.catch(() => sources.delete(key));
-    sources.set(key, pending);
-  }
-  return sources.get(key);
-}
-
-// Evidence always comes from the revision the parent is looking at.
-function openWhy(name, fact, revision) {
-  // Keep the caution with the line, so the sheet never reads more definite than the card.
-  $('why-context').textContent = `${name} · ${fact.label}: ${mainLine(fact)}`;
-  $('why-sources').replaceChildren(...fact.evidence.map(id => {
-    // Each source has its own status line, so a failure is announced with the source it belongs to.
-    const slot = h('section', { class: 'source' },
-      h('p', { class: 'src-status visually-hidden', role: 'status' }),
-      h('div', { class: 'src-body' }));
-    loadSource(slot, id, revision);
-    return slot;
-  }));
-  sheet.showModal();
-}
-
-async function loadSource(slot, id, revision) {
-  const status = slot.querySelector('.src-status');
-  const body = slot.querySelector('.src-body');
-  status.textContent = '';
-  slot.setAttribute('aria-busy', 'true');
-  body.replaceChildren(h('p', { class: 'loading' }, copy.evidence.loading));
-  try {
-    const source = describeEvidence(await evidence(revision, id));
-    body.replaceChildren(
-      h('p', { class: 'src-title' }, source.title),
-      h('p', { class: 'src-where' }, source.where),
-      h('p', { class: 'src-summary' }, h('span', { class: 'src-label' }, copy.evidence.summaryLabel), ' ', source.summary),
-      source.url && h('a', { class: 'btn', href: source.url, target: '_blank', rel: 'noopener noreferrer' },
-        copy.evidence.open, h('span', { 'aria-hidden': 'true' }, ' ↗')),
-    );
-  } catch {
-    status.textContent = copy.evidence.failed;
-    body.replaceChildren(
-      h('p', {}, copy.evidence.failed),
-      h('div', { class: 'actions' },
-        h('button', { type: 'button', class: 'btn small', onclick: () => loadSource(slot, id, revision) }, copy.ui.retry),
-        h('a', { class: 'btn small ghost', href: school.site, target: '_blank', rel: 'noopener noreferrer' }, copy.ui.official),
-      ),
-    );
-  } finally {
-    slot.removeAttribute('aria-busy');
-  }
-}
-
 for (const button of document.querySelectorAll('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
-for (const dialog of [sheet, inbox]) dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+for (const dialog of [$('why'), inbox]) dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
 window.addEventListener('hashchange', () => { resetCalendar(); if (shown) render({ focus: true }); });
 // A child's page seen in another tab clears that child's mark on a widget left open here.
 window.addEventListener('storage', event => { if (event.key === shownKey && shown && (widgetOnly || route().page === 'family')) render(); });

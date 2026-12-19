@@ -218,6 +218,11 @@ export function describeEvidence(record) {
     where: fill(copy.evidence.where, { page: record.page, anchor: record.anchor }),
     summary: record.summary,
     url: isSafeUrl(record.url) ? record.url : null,
+    // The compact line under a fact (#60). Every registered source is the school's own notice
+    // (contracts/v1.md), so no other kind is ever shown.
+    kind: copy.sources.school,
+    date: formatDate(record.issued, 'short'),
+    line: fill(copy.sources.line, { date: formatDate(record.issued, 'short'), page: record.page, anchor: record.anchor }),
   };
 }
 

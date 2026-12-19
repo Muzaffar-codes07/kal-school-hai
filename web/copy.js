@@ -238,6 +238,7 @@ export const bell = {
 export const alerts = {
   title: 'Kal School Hai? · replay',
   body: 'The replay plan for {day} changed for {names}. Open to see what changed.',
+  bodyPrivate: 'The replay plan for {day} changed. Open to see what changed.',
   heading: 'Alerts on this device',
   explain: 'Get an alert when a check finds a newer plan. This is a replay of January 2026, so alerts are about the replay.',
   turnOn: 'Turn on alerts',
@@ -251,7 +252,7 @@ export const alerts = {
 // What the widget page shows, and clearing this device (#76, #61).
 export const privacy = {
   heading: 'What the widget shows',
-  explain: 'The widget page is for a home screen that others may see. It can show each child’s name and answer, or only that there is an update. The rest of this app always shows the details.',
+  explain: 'The widget page and alerts can show on a screen others may see. They can show each child’s name and answer, or only that there is an update. The rest of this app always shows the details.',
   on: 'The widget shows names and answers.',
   off: 'The widget shows no names or answers.',
   show: 'Show names and answers',
@@ -264,6 +265,7 @@ export const privacy = {
   confirm: 'Yes, clear everything',
   cancel: 'Keep it',
   cleared: 'Cleared. Nothing from this app is left in this browser.',
+  blocked: 'This browser blocks storage, so nothing from this app was kept.',
 };
 
 // The calendar shows only dates the plan and the notices give. The replay plans one day.

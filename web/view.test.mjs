@@ -315,6 +315,10 @@ test('a device alert names the replay and only fires for a change', () => {
   const alert = deviceAlert(diffPlans(before, after, pupils), after.day);
   assert.match(alert.title, /replay/);
   assert.match(alert.body, /^The replay plan for Wed,\s21\sJan changed for /);
+  // With names hidden (#76) no child is named.
+  const quiet = deviceAlert(diffPlans(before, after, pupils), after.day, false);
+  assert.match(quiet.body, /^The replay plan for Wed,\s21\sJan changed\./);
+  for (const p of pupils) assert.ok(!quiet.body.includes(p.name));
   assert.match(alert.body, /Kabir and Mira|Kabir|Mira/);
   assert.equal(deviceAlert(null), null);
   assert.equal(deviceAlert({ children: [] }), null);

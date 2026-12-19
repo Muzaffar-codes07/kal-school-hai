@@ -160,9 +160,6 @@ export const evidence = {
 
 export const ui = {
   why: 'Why?',
-  // Each child's answer above the cards, so a reader sees every child before scrolling.
-  glance: 'Each child at a glance',
-  whyHint: 'Tap {why} beside a line to see its notice.',
   retry: 'Try again',
   reload: 'Reload',
   official: 'School website',
@@ -170,4 +167,73 @@ export const ui = {
   requestId: 'Request ID {id}',
   refreshFailed: 'Could not check for updates. Showing the plan checked at {time}.',
   olderPlan: 'The latest check returned an older plan. Still showing the plan already on this page. Reload to check again.',
+};
+
+// v2: family page, child pages, your details. B reviews these too.
+export const nav = {
+  label: 'Family',
+  family: 'Family',
+  you: 'You',
+  familyTitle: 'Your family',
+};
+
+export const widget = {
+  label: 'School day',
+  open: 'Open {name}’s plan',
+  basis: 'From notices up to {asOf}',
+};
+
+export const tasks = {
+  heading: 'To do and alerts',
+  alert: 'Alert',
+  todo: 'To do',
+  check: 'Next step',
+  none: 'Nothing to do or check for this day.',
+};
+
+export const bell = {
+  label: 'Notifications',
+  unread: 'Notifications, {count} new',
+  heading: 'Notifications',
+  none: 'Nothing new since you last looked.',
+  change: 'Changed',
+  alert: 'Alert',
+};
+
+// Device alerts are opt-in and only fire when a check finds a newer plan.
+export const alerts = {
+  title: 'Kal School Hai? · replay',
+  body: 'The replay plan changed for {names}. Open to see what changed.',
+  heading: 'Alerts on this device',
+  explain: 'Get an alert when a check finds a newer plan. This is a replay of January 2026, so alerts are about the replay.',
+  turnOn: 'Turn on alerts',
+  turnOff: 'Turn off alerts',
+  on: 'Alerts are on.',
+  off: 'Alerts are off.',
+  blocked: 'Alerts are blocked in this browser’s settings.',
+  unsupported: 'This browser can’t show alerts.',
+};
+
+// The calendar shows only dates the plan and the notices give. The replay plans one day.
+export const calendar = {
+  heading: 'Calendar',
+  earlier: 'Earlier week',
+  later: 'Later week',
+  back: 'Back to the plan day',
+  range: '{from} to {to}',
+  notice: 'Latest notice used for this plan',
+  wasDue: 'Was due this day. Moved to {to}.',
+  when: { past: 'Earlier', plan: 'Plan day', later: 'Coming up' },
+  // Says "this plan": an older notice may exist that this plan doesn't use (S18 after S20).
+  empty: 'This plan has nothing dated in this week.',
+  covers: 'This replay plans {day} only. Other days show only dates the notices give.',
+};
+
+export const profile = {
+  heading: 'Your details',
+  intro: 'The plan is worked out from these details. The family is fictional, for the replay.',
+  school: 'School',
+  lessons: 'Lessons that day',
+  test: '{kind} on {date}',
+  answers: { YES: 'Yes', NO: 'No', UNKNOWN: 'Not sure' },
 };

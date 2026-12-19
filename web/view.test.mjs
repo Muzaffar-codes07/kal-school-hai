@@ -5,7 +5,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import * as copy from './copy.js';
 import { pupils, request, school } from './family.js';
 import {
-  ApiError, describeChild, describeError, describeHeader, diffPlans, formatDate,
+  ApiError, describeCalendar, describeChild, describeError, describeHeader, describeNotifications, describeProfile,
+  describeTasks, describeWidget, deviceAlert, diffPlans, formatDate, hueOf,
   isSafeUrl, validateEvidence, validatePlan,
 } from './view.js';
 
@@ -258,4 +259,111 @@ test('the upload script fills in the real DEPLOYED line, not a comment (#8)', ()
   assert(declaration, 'config.js keeps an empty DEPLOYED declaration on its own line');
   assert.equal(/const DEPLOYED = '[^']*';/.exec(config).index, declaration.index,
     'the first match is the declaration itself, not a comment above it');
+});
+
+// ---- v2: family page, child pages, your details ----
+const viewsOf = plan => pupils.map(p => describeChild(plan.children.find(c => c.ref === p.ref), p));
+const nb = text => text.replace(/ /g, '\u00a0');
+
+test('the widget gives each child an answer in words, with the date and the notices it rests on', () => {
+  const widget = describeWidget(after, viewsOf(after));
+  assert.equal(widget.date, nb('Wed, 21 Jan'));
+  assert.equal(widget.basis, `From notices up to ${nb('Tue, 20 Jan')}`);
+  assert.deepEqual(widget.children.map(c => [c.name, c.stamp, c.settled]), [['Kabir', 'Goes in', true], ['Mira', 'Hybrid day', true]]);
+  for (const kid of widget.children) assert.doesNotMatch(`${kid.stamp} ${kid.line} ${kid.open}`, RAW);
+});
+
+test('a child the notices leave open is never shown as settled on the widget', () => {
+  const views = viewsOf(after).map(v => ({ ...v, tone: 'check', stamp: copy.actions.CHECK_SCHOOL.stamp }));
+  assert.ok(describeWidget(after, views).children.every(c => !c.settled));
+});
+
+test('colour follows the child, not the answer (#76)', () => {
+  const widget = describeWidget(after, viewsOf(after));
+  assert.deepEqual(widget.children.map(c => c.hue), [hueOf(0), hueOf(1)]);
+  assert.notEqual(hueOf(0), hueOf(1));
+});
+
+test('to do and alerts: the moved test is an alert and every caution stays with its line', () => {
+  const tasks = describeTasks(viewsOf(after));
+  assert.deepEqual(tasks.map(t => [t.kind, t.name, t.label]), [['alert', 'Kabir', 'Test'], ['todo', 'Mira', 'School asks']]);
+  assert.match(tasks[0].text, /moved to Thu,\u00a022\u00a0Jan/);
+  assert.match(tasks[0].text, /Check that this includes Kabir’s class/);
+  assert.match(tasks[1].text, /This is a request, not a rule\./);
+  assert.match(tasks[1].text, /Check that this includes Mira’s class/);
+  for (const task of tasks) assert.doesNotMatch(task.text, RAW);
+});
+
+test('to do and alerts: a check-with-school day and disagreeing notices are listed', () => {
+  const views = viewsOf(after);
+  const open = { ...views[0], next: 'Check with the school.', facts: [{ key: 'lessons', label: 'Lessons', text: copy.conflict, conflict: true, evidence: ['S20-senior'] }] };
+  const tasks = describeTasks([open, views[1]]);
+  assert.deepEqual(tasks.map(t => [t.kind, t.label]), [['alert', 'Lessons'], ['todo', copy.tasks.check], ['todo', 'School asks']]);
+});
+
+test('the bell lists what changed since the last plan, then the alerts', () => {
+  const diff = diffPlans(before, after, pupils);
+  const notes = describeNotifications(diff, describeTasks(viewsOf(after)));
+  assert.ok(notes.items.some(n => n.kind === 'change' && n.name === 'Kabir'));
+  assert.equal(notes.items.filter(n => n.kind === 'alert').length, 1);
+  assert.equal(notes.summary, diff.summary);
+  for (const note of notes.items) assert.doesNotMatch(`${note.text} ${note.was ?? ''}`, RAW);
+  assert.deepEqual(describeNotifications(null, []).items, []);
+});
+
+test('a device alert names the replay and only fires for a change', () => {
+  const alert = deviceAlert(diffPlans(before, after, pupils));
+  assert.match(alert.title, /replay/);
+  assert.match(alert.body, /Kabir and Mira|Kabir|Mira/);
+  assert.equal(deviceAlert(null), null);
+  assert.equal(deviceAlert({ children: [] }), null);
+});
+
+test('your details show what the plan is worked out from, in words', () => {
+  const profile = describeProfile(pupils, school);
+  assert.equal(profile.school, school.name);
+  assert.deepEqual(profile.children.map(c => [c.name, c.grade]), [['Kabir', 'Class VIII'], ['Mira', 'Class IV']]);
+  assert.deepEqual(profile.children[1].rows.map(r => r.value), ['Yes', 'No']);
+  for (const child of profile.children) for (const row of child.rows) assert.doesNotMatch(`${row.label} ${row.value}`, RAW);
+});
+
+test('calendar: the plan week shows the latest notice, the plan day and the moved test, in order', () => {
+  const cal = describeCalendar(after, viewsOf(after));
+  assert.equal(cal.label, 'January 2026');
+  assert.deepEqual(cal.days.map(d => d.iso), ['2026-01-19', '2026-01-20', '2026-01-21', '2026-01-22', '2026-01-23', '2026-01-24', '2026-01-25']);
+  assert.deepEqual(cal.agenda.map(d => [d.iso, d.tag, d.items.map(e => e.kind).join(',')]), [
+    ['2026-01-20', 'Earlier', 'notice'],
+    ['2026-01-21', 'Plan day', 'plan,plan,was'],
+    ['2026-01-22', 'Coming up', 'moved'],
+  ]);
+  const moved = cal.agenda[2].items[0];
+  assert.match(moved.text, /moved to Thu,\u00a022\u00a0Jan/);
+  assert.match(moved.text, /Check that this includes Kabir’s class/);
+  assert.deepEqual(moved.fact.evidence, ['S20-exam']);
+  assert.match(cal.agenda[1].items[2].text, /Was due this day\. Moved to Thu,\u00a022\u00a0Jan\./);
+  for (const day of cal.agenda) for (const item of day.items) assert.doesNotMatch(`${item.title} ${item.text ?? ''}`, RAW);
+});
+
+test('calendar: other weeks are empty rather than guessed, and say so', () => {
+  for (const offset of [-2, -1, 1, 3]) {
+    const cal = describeCalendar(after, viewsOf(after), { offset });
+    assert.equal(cal.agenda.length, 0, `offset ${offset}`);
+    assert.equal(cal.empty, copy.calendar.empty);
+  }
+  assert.equal(describeCalendar(after, viewsOf(after), { offset: 2 }).label, 'February 2026');
+  assert.match(describeCalendar(after, viewsOf(after), { offset: 1 }).label, /Jan – Feb 2026/);
+});
+
+test('calendar: a child page shows only that child and the notice', () => {
+  const mira = describeCalendar(after, viewsOf(after), { ref: 'M' });
+  assert.deepEqual(mira.agenda.map(d => d.items.map(e => e.ref ?? '-').join('')), ['-', 'M']);
+  const kabir = describeCalendar(after, viewsOf(after), { ref: 'K' });
+  assert.deepEqual(kabir.agenda.map(d => d.iso), ['2026-01-20', '2026-01-21', '2026-01-22']);
+});
+
+test('calendar: before S20 the test has no new date, so nothing is placed after the plan day', () => {
+  const cal = describeCalendar(before, viewsOf(before));
+  assert.ok(cal.days.filter(d => d.when === 'later').every(d => d.items.length === 0));
+  assert.deepEqual(cal.agenda.map(d => d.iso), ['2026-01-21']); // S18 was a Sunday, the week before
+  assert.equal(describeCalendar(before, viewsOf(before), { offset: -1 }).agenda[0].iso, '2026-01-18');
 });

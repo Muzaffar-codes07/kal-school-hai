@@ -231,3 +231,160 @@ export function describeError(error) {
   if (status === 503) return pick(copy.errors.unavailable, true);
   return { title: copy.errors.other.title, detail: fill(copy.errors.other.detail, { status }), retry: true };
 }
+
+// ---- v2: family page, child pages, your details. Still no DOM here. ----
+
+// A child's colour says whose line it is, never what it says (#76).
+export const HUES = ['lilac', 'butter', 'mint', 'sky', 'rose'];
+export const hueOf = index => HUES[index % HUES.length];
+
+// Tones that settle the day. "check" means the notices leave it open.
+const SETTLED = new Set(['go', 'test', 'hybrid']);
+export const isSettled = view => SETTLED.has(view.tone);
+
+const names = views => new Intl.ListFormat('en-IN', { type: 'conjunction' }).format(views.map(v => v.name));
+
+// The widget: each child's answer and the reason, nothing that needs a caution (#59).
+export function describeWidget(plan, views) {
+  return {
+    date: formatDate(plan.day, 'short'),
+    basis: ISO_DATE.test(plan.asOf ?? '')
+      ? fill(copy.widget.basis, { asOf: formatDate(plan.asOf, 'short') })
+      : describeHeader(plan).basis,
+    children: views.map((view, i) => ({
+      ref: view.ref,
+      name: view.name,
+      initial: view.name.slice(0, 1).toUpperCase(),
+      grade: view.grade,
+      stamp: view.stamp,
+      settled: isSettled(view),
+      line: view.reason,
+      hue: hueOf(i),
+      open: fill(copy.widget.open, { name: view.name }),
+    })),
+  };
+}
+
+// Everything a parent has to act on or check, for every child, in one list.
+// Alerts first (a change, or notices that disagree), then things to do. A line that
+// carries a caution keeps it (mainLine), so the list never reads more definite than the card.
+export function describeTasks(views) {
+  const alerts = [];
+  const todos = [];
+  views.forEach((view, i) => {
+    const who = { ref: view.ref, name: view.name, hue: hueOf(i) };
+    if (view.next) todos.push({ ...who, kind: 'todo', label: copy.tasks.check, text: view.next, fact: null });
+    for (const fact of view.facts) {
+      if (fact.changed) alerts.push({ ...who, kind: 'alert', label: fact.label, text: mainLine(fact), fact });
+      else if (fact.conflict) alerts.push({ ...who, kind: 'alert', label: fact.label, text: fact.text, fact });
+      else if (fact.caution) todos.push({ ...who, kind: 'todo', label: fact.label, text: mainLine(fact), fact });
+    }
+  });
+  return [...alerts, ...todos];
+}
+
+// The bell: what changed since the plan this browser last showed, then the alerts.
+export function describeNotifications(diff, tasks) {
+  const items = [];
+  for (const child of diff?.children ?? []) {
+    for (const item of child.items) {
+      items.push({ kind: 'change', ref: child.ref, name: child.name, label: item.label, text: item.to, was: fill(copy.changes.was, { from: item.from }), added: Boolean(item.added) });
+    }
+  }
+  for (const task of tasks.filter(t => t.kind === 'alert')) {
+    items.push({ kind: 'alert', ref: task.ref, name: task.name, label: task.label, text: task.text });
+  }
+  return { items, summary: diff?.summary ?? diff?.nothing ?? null };
+}
+
+// The device alert for a newer plan. It names the replay, so it never reads as today's news.
+export const deviceAlert = diff => (diff?.children.length
+  ? { title: copy.alerts.title, body: fill(copy.alerts.body, { names: new Intl.ListFormat('en-IN', { type: 'conjunction' }).format(diff.children.map(c => c.name)) }) }
+  : null);
+
+// Your details: what the plan is worked out from. Read only until setup exists (#61).
+export function describeProfile(pupils, school) {
+  const answer = value => copy.profile.answers[value] ?? copy.profile.answers.UNKNOWN;
+  return {
+    school: school.name,
+    children: pupils.map((pupil, i) => ({
+      ref: pupil.ref,
+      name: pupil.name,
+      initial: pupil.name.slice(0, 1).toUpperCase(),
+      grade: classLabel(pupil.grade),
+      hue: hueOf(i),
+      rows: [
+        { label: copy.profile.lessons, value: answer(pupil.lessonScheduled) },
+        pupil.exam && {
+          label: fill(copy.profile.test, { kind: copy.examKinds[pupil.exam.kind] ?? copy.examKinds.fallback, date: formatDate(pupil.exam.originalDate, 'short') }),
+          value: answer(pupil.exam.scheduled),
+        },
+      ].filter(Boolean),
+    })),
+  };
+}
+
+// ---- Calendar: only dates the plan and the notices give. ----
+const utc = iso => { const m = ISO_DATE.exec(iso ?? ''); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null; };
+const isoOf = date => date.toISOString().slice(0, 10);
+const part = (date, options) => new Intl.DateTimeFormat('en-IN', { ...options, timeZone: 'UTC' }).format(date);
+
+// Every dated item: the latest notice, each child's plan day, and a moved test's old and new dates.
+// A line with a caution keeps it (mainLine). Undated things (a test with no new date) stay on the card.
+export function calendarEvents(plan, views) {
+  const events = [];
+  if (utc(plan.asOf)) events.push({ iso: plan.asOf, kind: 'notice', ref: null, title: copy.calendar.notice, text: null });
+  views.forEach((view, i) => {
+    const who = { ref: view.ref, name: view.name, hue: hueOf(i) };
+    events.push({ ...who, iso: plan.day, kind: 'plan', title: `${view.name} · ${view.stamp}`, text: view.reason, settled: isSettled(view) });
+    const raw = plan.children.find(c => c.ref === view.ref)?.exam;
+    const fact = view.facts.find(f => f.key === 'exam');
+    if (raw?.state !== 'KNOWN' || raw.value !== 'MOVED' || !utc(raw.newDate) || !fact) return;
+    events.push({ ...who, iso: raw.newDate, kind: 'moved', title: `${view.name} · ${fact.label}`, text: mainLine(fact), fact });
+    if (utc(raw.originalDate) && raw.originalDate !== raw.newDate) {
+      events.push({ ...who, iso: raw.originalDate, kind: 'was', title: `${view.name} · ${fact.label}`, text: fill(copy.calendar.wasDue, { to: formatDate(raw.newDate, 'short') }) });
+    }
+  });
+  const order = { notice: 0, plan: 1, was: 2, moved: 3 };
+  return events.sort((a, b) => a.iso.localeCompare(b.iso) || order[a.kind] - order[b.kind]);
+}
+
+// One week, Monday first. offset 0 is the plan day's week; -1 the week before, and so on.
+// ref shows one child's dates (and the notice); null shows everyone's.
+export function describeCalendar(plan, views, { offset = 0, ref = null } = {}) {
+  const day = utc(plan.day);
+  if (!day) return null;
+  const events = calendarEvents(plan, views).filter(e => !ref || !e.ref || e.ref === ref);
+  const monday = new Date(day);
+  monday.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7) + offset * 7);
+  const days = Array.from({ length: 7 }, (_, n) => {
+    const date = new Date(monday);
+    date.setUTCDate(monday.getUTCDate() + n);
+    const iso = isoOf(date);
+    const items = events.filter(e => e.iso === iso);
+    const when = iso < plan.day ? 'past' : iso === plan.day ? 'plan' : 'later';
+    return {
+      iso, when, items,
+      weekday: part(date, { weekday: 'short' }),
+      date: part(date, { day: 'numeric' }),
+      heading: formatDate(iso, 'short'),
+      long: formatDate(iso),
+      tag: copy.calendar.when[when],
+      marks: items.map(e => e.hue ?? 'ink'),
+    };
+  });
+  const first = utc(days[0].iso);
+  const last = utc(days[6].iso);
+  const month = d => part(d, { month: 'long', year: 'numeric' });
+  return {
+    offset,
+    label: month(first) === month(last) ? month(first) : `${part(first, { month: 'short' })} – ${part(last, { month: 'short', year: 'numeric' })}`,
+    range: fill(copy.calendar.range, { from: formatDate(days[0].iso, 'short'), to: formatDate(days[6].iso, 'short') }),
+    days,
+    agenda: days.filter(d => d.items.length),
+    empty: days.some(d => d.items.length) ? null : copy.calendar.empty,
+    covers: fill(copy.calendar.covers, { day: formatDate(plan.day, 'short') }),
+  };
+}
+
+export const familyNames = names;

@@ -1,57 +1,49 @@
-// Parent screen: fetch the plan, render each child, open the notice behind each fact.
+// Parent screen, v2: a family page, one page per child, and your details.
+// Fetch the plan, render the page the address asks for, open the notice behind each line.
 // All API text goes through textContent, never innerHTML.
 import { API_BASE } from './config.js';
 import { pupils, request, school } from './family.js';
 import * as copy from './copy.js';
 import {
-  ApiError, describeChild, describeError, describeEvidence, describeHeader,
-  diffPlans, fill, formatDate, mainLine, validateEvidence, validatePlan,
+  ApiError, describeCalendar, describeChild, describeError, describeEvidence, describeHeader, describeNotifications,
+  describeProfile, describeTasks, describeWidget, deviceAlert, diffPlans, fill, formatDate, hueOf,
+  isSettled, mainLine, validateEvidence, validatePlan,
 } from './view.js';
+import { h, icon } from './dom.js';
 
 const root = `${API_BASE}/v1/schools/${school.id}`;
 const $ = id => document.getElementById(id);
-const main = $('plan');
+const view = $('view');
+const content = $('content');
 const meta = $('meta');
-const dayEl = $('day');
 const refresh = $('refresh');
+const title = $('view-title');
 const sheet = $('why');
+const inbox = $('inbox');
+const bell = $('bell');
+const bellCount = $('bell-count');
+// ?view=widget shows the widget alone, for a home screen or a phone widget later (#59).
+const widgetOnly = new URLSearchParams(location.search).get('view') === 'widget';
+document.documentElement.classList.toggle('widget-only', widgetOnly);
 
 let latest = 0; // sequence number of the newest plan request
 let shown = null; // the plan on screen
 let checkedAt = null;
 let shownRequestId = null; // x-request-id of the reply on screen, when the API exposes it
 let changes = null; // what changed at the newest revision, kept while that revision is on screen
+let calOffset = 0; // calendar week shown: 0 is the plan day's week
 const sources = new Map(); // `${revision}/${clauseId}` -> Promise<evidence record>
 
-// The last plan this browser showed, so a later visit can say what changed since then.
-// Holds only the fictional replay plan. Storage can be blocked, so every access is guarded.
-const seenKey = `ksh:seen:${API_BASE}:${school.id}:${request.day}`;
-function readSeen() {
-  try {
-    return JSON.parse(localStorage.getItem(seenKey));
-  } catch {
-    return null;
-  }
-}
-function writeSeen(plan) {
-  try {
-    localStorage.setItem(seenKey, JSON.stringify({ revision: plan.revision, children: plan.children }));
-  } catch {
-    // Not remembering is fine: the page just won't compare across visits.
-  }
-}
-
-function h(tag, attrs = {}, ...children) {
-  const el = document.createElement(tag);
-  for (const [key, value] of Object.entries(attrs)) {
-    if (value == null || value === false) continue;
-    if (key === 'class') el.className = value;
-    else if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
-    else el.setAttribute(key, value === true ? '' : value);
-  }
-  el.append(...children.flat().filter(child => child != null && child !== false));
-  return el;
-}
+// Browser storage holds only the fictional replay plan and two settings. It can be blocked,
+// so every access is guarded: the page still works, it just won't remember.
+const store = {
+  get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* not remembered */ } },
+};
+const scope = `${API_BASE}:${school.id}:${request.day}`;
+const seenKey = `ksh:seen:${scope}`; // the last plan shown, so a later visit can say what changed
+const readKey = `ksh:read:${scope}`; // the revision whose notifications were opened
+const alertsKey = 'ksh:alerts'; // device alerts turned on
 
 // The API's request ID ties what the parent sees to the Lambda log. A browser can read it
 // only if the API lists x-request-id in Access-Control-Expose-Headers.
@@ -71,15 +63,13 @@ async function fetchJson(path, init = {}) {
   return { body, requestId: id && REQUEST_ID.test(id) ? id : null };
 }
 
-const getJson = async (path, init) => (await fetchJson(path, init)).body;
-
 // No-break space, so "3:00 pm" never splits across lines.
 const clock = date => date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '\u00a0');
 
 function setBusy(busy) {
   refresh.disabled = busy;
   refresh.classList.toggle('is-busy', busy);
-  main.setAttribute('aria-busy', String(busy));
+  view.setAttribute('aria-busy', String(busy));
 }
 
 async function load() {
@@ -100,14 +90,16 @@ async function load() {
       return;
     }
     const fresh = !shown || plan.revision !== shown.revision;
-    const diff = diffPlans(shown ?? readSeen(), plan, pupils);
+    if (fresh) calOffset = 0;
+    const diff = diffPlans(shown ?? store.get(seenKey), plan, pupils);
     if (diff) changes = diff;
     else if (changes?.toRevision !== plan.revision) changes = null;
     shown = plan;
     shownRequestId = requestId;
     checkedAt = new Date();
-    writeSeen(plan);
-    renderPlan(plan, fresh);
+    store.set(seenKey, { revision: plan.revision, children: plan.children });
+    if (diff) alertDevice(diff);
+    render({ fresh });
   } catch (error) {
     if (seq !== latest) return;
     if (shown) renderBanner(fill(copy.ui.refreshFailed, { time: clock(checkedAt) }));
@@ -117,21 +109,38 @@ async function load() {
   }
 }
 
-function renderPending() {
-  meta.textContent = copy.header.checking;
-  main.replaceChildren(...pupils.map(() => h('article', { class: 'card skeleton', 'aria-hidden': 'true' },
-    h('span', { class: 'bar w35' }),
-    h('span', { class: 'bar w60 tall' }),
-    h('span', { class: 'bar w90' }),
-    h('span', { class: 'bar w75' }),
-    h('span', { class: 'bar w80' }),
-  )));
+// #family (the default), #child-K, or #you.
+function route() {
+  const hash = decodeURIComponent(location.hash.slice(1));
+  if (hash === 'you') return { page: 'you' };
+  const ref = hash.startsWith('child-') ? hash.slice(6) : null;
+  return pupils.some(p => p.ref === ref) ? { page: 'child', ref } : { page: 'family' };
 }
 
-function renderPlan(plan, fresh) {
+// From the widget alone, a child's row opens the whole page at that child.
+function childHref(ref) {
+  if (!widgetOnly) return `#child-${ref}`;
+  const url = new URL(location.href);
+  url.searchParams.delete('view');
+  url.hash = `child-${ref}`;
+  return url.href;
+}
+
+function renderPending() {
+  meta.textContent = copy.header.checking;
+  content.replaceChildren(h('div', { class: 'skeleton', 'aria-hidden': 'true' },
+    h('span', { class: 'bar-s w35' }), h('span', { class: 'bar-s w60 tall' }), h('span', { class: 'bar-s w90' }), h('span', { class: 'bar-s w80' })));
+}
+
+function render({ fresh = false, focus = false } = {}) {
+  const plan = shown;
+  const at = route();
   const header = describeHeader(plan);
+  const views = pupils.map(pupil => describeChild(plan.children.find(c => c.ref === pupil.ref), pupil));
+  const tasks = describeTasks(views);
   renderService();
-  dayEl.textContent = header.day;
+  renderPeople(at);
+  renderBell(describeNotifications(changes, tasks), plan.revision);
   refresh.hidden = false;
   meta.replaceChildren(
     h('span', {}, header.basis),
@@ -139,28 +148,156 @@ function renderPlan(plan, fresh) {
     h('span', { class: `checked${fresh ? '' : ' is-same'}` },
       fill(fresh ? copy.header.checked : copy.header.checkedSame, { time: clock(checkedAt) })),
   );
-  const views = pupils.map(pupil => describeChild(plan.children.find(c => c.ref === pupil.ref), pupil));
-  const cards = views.map((view, i) => {
-    const updated = new Set(changes?.children.find(c => c.ref === view.ref)?.items.map(item => item.key));
-    return renderChild(view, plan.revision, i, fresh, updated);
-  });
-  // Checking again on the same revision keeps an open What changed panel open.
-  const keepOpen = !fresh && Boolean(main.querySelector('details.changes')?.open);
-  main.replaceChildren(renderGlance(views), ...(changes ? [renderChanges(changes, keepOpen)] : []), ...cards);
+  document.body.dataset.page = at.page;
+  if (widgetOnly) {
+    content.replaceChildren(renderWidget(describeWidget(plan, views)));
+  } else if (at.page === 'child') {
+    const index = pupils.findIndex(p => p.ref === at.ref);
+    const child = views[index];
+    setTitle(child.name, `${child.grade} · ${header.day}`);
+    const updated = new Set(changes?.children.find(c => c.ref === child.ref)?.items.map(item => item.key));
+    content.replaceChildren(renderChild(child, plan.revision, index, fresh, updated), renderCalendar(plan, views, child.ref));
+  } else if (at.page === 'you') {
+    setTitle(copy.profile.heading, copy.profile.intro);
+    content.replaceChildren(renderProfile(describeProfile(pupils, school)));
+  } else {
+    setTitle(header.day, school.name);
+    content.replaceChildren(renderWidget(describeWidget(plan, views)), renderCalendar(plan, views, null), renderTasks(tasks, plan.revision));
+  }
+  if (focus) title.focus();
 }
 
-// Every child's answer before the details: on a phone the second card starts below the fold.
-function renderGlance(views) {
-  const [before, after] = copy.ui.whyHint.split('{why}');
-  return h('nav', { class: 'glance', 'aria-label': copy.ui.glance },
-    h('ul', {}, views.map(view => h('li', {},
-      h('a', { class: `glance-item tone-${view.tone}`, href: `#card-${view.ref}`, onclick: () => arrive(view.ref) },
-        h('span', { class: 'glance-name' }, view.name),
-        h('span', { class: 'glance-stamp' }, view.stamp),
-      ),
-    ))),
-    h('p', { class: 'glance-hint' }, before, h('strong', {}, copy.ui.why), after),
+function setTitle(text, sub) {
+  title.textContent = text;
+  $('view-sub').textContent = sub;
+  document.title = `${text} · Kal School Hai?`;
+}
+
+// The rail (laptop) or the bottom bar (phone): the family, each child, then you.
+function renderPeople(at) {
+  const item = (href, current, badge, label, hue = '') => h('li', {},
+    h('a', { href, class: `person${hue ? ` hue-${hue}` : ''}`, 'aria-current': current ? 'page' : null },
+      h('span', { class: 'person-badge', 'aria-hidden': 'true' }, badge), h('span', { class: 'person-name' }, label)));
+  $('people').replaceChildren(
+    item('#family', at.page === 'family', icon('family', 20), copy.nav.family),
+    ...pupils.map((p, i) => item(`#child-${p.ref}`, at.page === 'child' && at.ref === p.ref, p.name.slice(0, 1), p.name, hueOf(i))),
+    h('li', { class: 'rail-end', 'aria-hidden': 'true' }),
+    item('#you', at.page === 'you', icon('you', 20), copy.nav.you),
   );
+}
+
+// The first thing on a phone. Each child's row opens that child's page.
+function renderWidget(widget) {
+  // No entrance animation here: it would lift the tilted card behind the widget above it.
+  return h('article', { class: 'widget', 'aria-labelledby': 'widget-label' },
+    h('div', { class: 'widget-head' },
+      h('span', { class: 'icon-dot', 'aria-hidden': 'true' }, icon('day')),
+      h('h2', { class: 'widget-label', id: 'widget-label' }, copy.widget.label),
+      h('span', { class: 'widget-date' }, widget.date),
+    ),
+    h('ul', { class: 'widget-kids' }, widget.children.map(kid => h('li', {},
+      h('a', { class: `kid hue-${kid.hue}`, href: childHref(kid.ref) },
+        h('span', { class: 'avatar', 'aria-hidden': 'true' }, kid.initial),
+        h('span', { class: 'kid-top' },
+          h('span', { class: 'kid-name' }, kid.name, h('span', { class: 'visually-hidden' }, `, ${kid.grade}:`)),
+          h('span', { class: `stamp${kid.settled ? '' : ' is-open'}` }, kid.stamp),
+        ),
+        h('span', { class: 'kid-line' }, kid.line),
+        h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'),
+      )))),
+    h('p', { class: 'widget-basis' }, widget.basis),
+  );
+}
+
+// Everything to act on or check, for everyone, in one list. Alerts first.
+function renderTasks(tasks, revision) {
+  return h('section', { class: 'tasks', 'aria-labelledby': 'tasks-title' },
+    h('h2', { id: 'tasks-title' }, copy.tasks.heading),
+    tasks.length === 0
+      ? h('p', { class: 'muted' }, copy.tasks.none)
+      : h('ul', {}, tasks.map(task => h('li', { class: `task hue-${task.hue}` },
+        h('div', { class: 'task-head' },
+          h('span', { class: `chip${task.kind === 'alert' ? ' is-alert' : ''}` }, task.kind === 'alert' ? copy.tasks.alert : copy.tasks.todo),
+          h('a', { class: 'task-who', href: childHref(task.ref) }, `${task.name} · ${task.label}`),
+        ),
+        h('p', {}, task.text),
+        task.fact?.evidence.length > 0 && whyButton(task.name, task.fact, revision),
+      ))),
+  );
+}
+
+// Calendar: a week strip and, below it, the week's dated items on a timeline.
+// The strip is a picture of the list, so only the list is read out.
+function renderCalendar(plan, views, ref) {
+  const month = h('span', { class: 'cal-month' });
+  const range = h('p', { class: 'visually-hidden', 'aria-live': 'polite' });
+  const body = h('div', { class: 'cal-body' });
+  const go = step => { calOffset = step === 0 ? 0 : calOffset + step; draw(); };
+  const draw = () => {
+    const cal = describeCalendar(plan, views, { offset: calOffset, ref });
+    month.textContent = cal.label;
+    range.textContent = cal.range;
+    body.replaceChildren(...[
+      h('ol', { class: 'strip', 'aria-hidden': 'true' }, cal.days.map(day => h('li', {
+        class: [`is-${day.when}`, day.items.length ? 'has-items' : 'is-quiet'].join(' '),
+      },
+      h('span', { class: 'wd' }, day.weekday),
+      h('span', { class: 'dn' }, day.date),
+      h('span', { class: 'marks' }, day.marks.slice(0, 3).map(hue => h('i', { class: `hue-${hue}` })))))),
+      cal.offset !== 0 && h('button', { type: 'button', class: 'btn small', onclick: () => go(0) }, copy.calendar.back),
+      cal.empty
+        ? h('p', { class: 'muted cal-empty' }, cal.empty)
+        : h('ol', { class: 'agenda' }, cal.agenda.map(day => h('li', { class: `agenda-day is-${day.when}` },
+          h('h3', { class: 'agenda-date' }, h('span', {}, day.heading), h('span', { class: 'chip' }, day.tag)),
+          h('ul', { class: 'events' }, day.items.map(item => h('li', { class: `event is-${item.kind}${item.hue ? ` hue-${item.hue}` : ''}` },
+            h('p', { class: 'event-title' }, item.title),
+            item.text && h('p', { class: 'event-text' }, item.text),
+            item.fact?.evidence.length > 0 && whyButton(item.name, item.fact, plan.revision),
+          ))),
+        ))),
+      h('p', { class: 'cal-note' }, cal.covers),
+    ].filter(Boolean));
+  };
+  draw();
+  return h('section', { class: 'calendar', 'aria-labelledby': 'cal-title' },
+    h('div', { class: 'cal-head' },
+      h('h2', { id: 'cal-title' }, copy.calendar.heading),
+      month,
+      h('div', { class: 'cal-nav' },
+        h('button', { type: 'button', class: 'round', 'aria-label': copy.calendar.earlier, onclick: () => go(-1) }, '‹'),
+        h('button', { type: 'button', class: 'round', 'aria-label': copy.calendar.later, onclick: () => go(1) }, '›'),
+      ),
+    ),
+    range,
+    body,
+  );
+}
+
+// The bell counts what is new for this plan until it is opened.
+function renderBell(notes, revision) {
+  const unread = store.get(readKey) === revision ? 0 : notes.items.length;
+  bell.hidden = widgetOnly;
+  bellCount.hidden = unread === 0;
+  bellCount.textContent = String(unread);
+  bell.setAttribute('aria-label', unread ? fill(copy.bell.unread, { count: unread }) : copy.bell.label);
+  bell.onclick = () => {
+    store.set(readKey, revision);
+    renderBell(notes, revision);
+    $('inbox-body').replaceChildren(...[
+      notes.summary && h('p', { class: 'muted' }, notes.summary),
+      notes.items.length === 0
+        ? h('p', {}, copy.bell.none)
+        : h('ul', { class: 'inbox' }, notes.items.map(note => h('li', { class: 'note-item' },
+          h('div', { class: 'task-head' },
+            h('span', { class: `chip${note.kind === 'alert' ? ' is-alert' : ''}` }, note.kind === 'alert' ? copy.bell.alert : copy.bell.change),
+            h('a', { href: `#child-${note.ref}`, class: 'task-who', onclick: () => inbox.close() }, `${note.name} · ${note.label}`)),
+          h('p', {}, note.text),
+          note.was && h('p', { class: `muted${note.added ? ' is-new' : ''}` }, note.was),
+        ))),
+      h('a', { href: '#you', class: 'link-small', onclick: () => inbox.close() }, copy.alerts.heading),
+    ].filter(Boolean));
+    inbox.showModal();
+  };
 }
 
 // The closing sentence a parent must not miss gets its own line. The words are unchanged.
@@ -170,77 +307,84 @@ function valueText(fact) {
   return h('span', {}, lead, ' ', h('strong', { class: 'stress' }, fact.stress));
 }
 
-// After a jump from the glance strip, mark the card briefly so the eye lands on it.
-function arrive(ref) {
-  const card = $(`card-${ref}`);
-  if (!card) return;
-  card.classList.remove('arrived');
-  void card.offsetWidth; // restart the ring on a second tap
-  card.classList.add('arrived');
+const whyButton = (name, fact, revision) => h('button', {
+  type: 'button', class: 'why', 'aria-label': `${copy.ui.why} ${name}, ${fact.label}`, onclick: () => openWhy(name, fact, revision),
+}, copy.ui.why);
+
+// One child's page: the answer, then every line with its Why?.
+function renderChild(child, revision, index, fresh, updated = new Set()) {
+  const tag = key => updated.has(key) && h('span', { class: 'updated' }, copy.changes.updated);
+  return h('article', { id: `card-${child.ref}`, class: `card hue-${hueOf(index)}${fresh ? ' fresh' : ''}`, 'aria-labelledby': 'view-title' },
+    h('span', { class: 'card-badge', 'aria-hidden': 'true' }, icon(child.tone, 20)),
+    h('p', { class: 'stamp-row' }, h('span', { class: `stamp big${isSettled(child) ? '' : ' is-open'}` }, child.stamp), tag('action')),
+    h('p', { class: 'reason' }, child.reason),
+    child.next && h('p', { class: 'next' }, child.next),
+    h('dl', { class: 'facts' }, child.facts.map(fact => h('div', {
+      class: ['fact', fact.unknown && 'is-unknown', fact.muted && 'is-muted', fact.changed && 'is-changed', fact.conflict && 'is-conflict'].filter(Boolean).join(' '),
+    },
+    h('dt', {}, fact.label, tag(fact.key)),
+    h('dd', {},
+      // Changed text sits in an inline <mark> so the highlighter follows each wrapped line.
+      h('span', { class: 'value' }, fact.changed ? h('mark', {}, fact.text) : valueText(fact)),
+      fact.note && h('span', { class: `note${fact.strike ? ' strike' : ''}` }, fact.note),
+      fact.caution && h('span', { class: 'note caution' }, fact.caution),
+      fact.evidence.length > 0 && whyButton(child.name, fact, revision),
+    )))));
 }
 
-// Folded by default so each child's answer stays near the top; the cards tag what changed.
-function renderChanges(diff, open = false) {
-  if (diff.nothing) {
-    return h('section', { class: 'changes', 'aria-labelledby': 'changes-title' },
-      h('h2', { id: 'changes-title' }, copy.changes.heading),
-      h('p', { class: 'changes-since' }, diff.since),
-      h('p', { class: 'changes-none' }, diff.nothing),
-    );
-  }
-  return h('details', { class: 'changes', open },
-    h('summary', {},
-      h('h2', {}, copy.changes.heading),
-      h('span', { class: 'changes-since' }, diff.summary),
-    ),
-    diff.children.map(child => h('div', { class: 'changes-child' },
-      h('h3', {}, child.name),
-      h('ul', {}, child.items.map(item => h('li', {},
-        h('span', { class: 'changes-label' }, item.label),
-        h('span', { class: 'changes-to' }, item.to),
-        h('span', { class: `changes-from${item.added ? ' is-new' : ''}` }, fill(copy.changes.was, { from: item.from })),
-      ))),
+function renderProfile(profile) {
+  return h('div', { class: 'profile' },
+    h('section', { class: 'panel', 'aria-labelledby': 'p-school' },
+      h('h2', { id: 'p-school' }, copy.profile.school), h('p', {}, profile.school)),
+    ...profile.children.map(child => h('section', { class: `panel is-child hue-${child.hue}`, 'aria-labelledby': `p-${child.ref}` },
+      h('div', { class: 'card-head' }, h('span', { class: 'avatar', 'aria-hidden': 'true' }, child.initial),
+        h('h2', { id: `p-${child.ref}` }, child.name, h('span', { class: 'grade' }, child.grade))),
+      h('dl', { class: 'rows' }, child.rows.map(row => h('div', {}, h('dt', {}, row.label), h('dd', {}, row.value)))),
     )),
-    // The slip has no Why? buttons of its own, so point to the cards (B, #7).
-    h('p', { class: 'changes-hint' }, copy.changes.hint),
+    renderAlertSetting(),
   );
 }
 
-function renderChild(view, revision, index, fresh, updated = new Set()) {
-  const tag = key => updated.has(key) && h('span', { class: 'updated' }, copy.changes.updated);
-  return h('article', {
-    id: `card-${view.ref}`,
-    class: `card tone-${view.tone}${fresh ? ' fresh' : ''}`,
-    style: `--i:${index}`,
-    'aria-labelledby': `name-${view.ref}`,
-  },
-  h('h2', { id: `name-${view.ref}` }, view.name, h('span', { class: 'grade' }, view.grade)),
-  h('p', { class: 'stamp-row' }, h('span', { class: 'stamp' }, view.stamp), tag('action')),
-  h('p', { class: 'reason' }, view.reason),
-  view.next && h('p', { class: 'next' }, view.next),
-  h('dl', { class: 'facts' }, view.facts.map(fact => h('div', {
-    class: ['fact', fact.unknown && 'is-unknown', fact.muted && 'is-muted', fact.changed && 'is-changed', fact.conflict && 'is-conflict'].filter(Boolean).join(' '),
-  },
-  h('dt', {}, fact.label, tag(fact.key)),
-  h('dd', {},
-    // Changed text sits in an inline <mark> so the highlighter follows each wrapped line.
-    h('span', { class: 'value' }, fact.changed ? h('mark', {}, fact.text) : valueText(fact)),
-    fact.note && h('span', { class: `note${fact.strike ? ' strike' : ''}` }, fact.note),
-    fact.caution && h('span', { class: 'note caution' }, fact.caution),
-    fact.evidence.length > 0 && h('button', {
-      type: 'button',
-      class: 'why',
-      'aria-label': `${copy.ui.why} ${view.name}, ${fact.label}`,
-      onclick: () => openWhy(view.name, fact, revision),
-    }, copy.ui.why),
-  )))));
+// Device alerts: off until the parent turns them on, and only for a newer plan.
+let poll = null;
+const alertsOn = () => store.get(alertsKey) === true && 'Notification' in window && Notification.permission === 'granted';
+function renderAlertSetting() {
+  const box = h('section', { class: 'panel', 'aria-labelledby': 'p-alerts' },
+    h('h2', { id: 'p-alerts' }, copy.alerts.heading), h('p', { class: 'muted' }, copy.alerts.explain));
+  const status = h('p', { role: 'status' });
+  box.append(status);
+  if (!('Notification' in window)) { status.textContent = copy.alerts.unsupported; return box; }
+  if (Notification.permission === 'denied') { status.textContent = copy.alerts.blocked; return box; }
+  const on = alertsOn();
+  status.textContent = on ? copy.alerts.on : copy.alerts.off;
+  box.append(h('button', {
+    type: 'button', class: 'btn', 'aria-pressed': String(on),
+    onclick: async () => {
+      if (on) store.set(alertsKey, false);
+      else store.set(alertsKey, (await Notification.requestPermission()) === 'granted');
+      schedule();
+      box.replaceWith(renderAlertSetting());
+    },
+  }, on ? copy.alerts.turnOff : copy.alerts.turnOn));
+  return box;
+}
+// While alerts are on and the page is open, check again every ten minutes.
+function schedule() {
+  clearInterval(poll);
+  poll = alertsOn() ? setInterval(load, 10 * 60_000) : null;
+}
+// Only when the page is in the background: on screen, the bell already shows it.
+function alertDevice(diff) {
+  const note = deviceAlert(diff);
+  if (!note || !alertsOn() || document.visibilityState === 'visible') return;
+  try { new Notification(note.title, { body: note.body, tag: 'ksh-plan' }); } catch { /* the bell still shows it */ }
 }
 
 function renderError(error) {
   const message = describeError(error);
   meta.textContent = '';
   refresh.hidden = true; // the card's own Try again is the one retry while no plan is shown
-  main.replaceChildren(h('article', { class: 'card tone-check problem', role: 'alert' },
+  content.replaceChildren(h('article', { class: 'card problem', role: 'alert' },
     h('h2', {}, message.title),
     h('p', {}, message.detail),
     h('div', { class: 'actions' },
@@ -258,15 +402,26 @@ function renderService() {
   );
 }
 
-// A note above the plan on screen. `reload` swaps Try again for a full page reload.
+// A note above the page. `reload` swaps Try again for a full page reload.
 function renderBanner(text, { reload = false } = {}) {
-  main.querySelector('.banner')?.remove();
-  main.prepend(h('div', { class: 'banner', role: 'status' },
+  document.querySelector('.banner')?.remove();
+  content.before(h('div', { class: 'banner', role: 'status' },
     h('p', {}, text),
     reload
       ? h('button', { type: 'button', class: 'btn small', onclick: () => location.reload() }, copy.ui.reload)
       : h('button', { type: 'button', class: 'btn small', onclick: load }, copy.ui.retry),
   ));
+}
+
+// One request per notice line and revision, shared by every Why?.
+function evidence(revision, id) {
+  const key = `${revision}/${id}`;
+  if (!sources.has(key)) {
+    const pending = fetchJson(`/revisions/${revision}/evidence/${encodeURIComponent(id)}`).then(r => validateEvidence(r.body, id));
+    pending.catch(() => sources.delete(key));
+    sources.set(key, pending);
+  }
+  return sources.get(key);
 }
 
 // Evidence always comes from the revision the parent is looking at.
@@ -285,18 +440,13 @@ function openWhy(name, fact, revision) {
 }
 
 async function loadSource(slot, id, revision) {
-  const key = `${revision}/${id}`;
   const status = slot.querySelector('.src-status');
   const body = slot.querySelector('.src-body');
   status.textContent = '';
   slot.setAttribute('aria-busy', 'true');
   body.replaceChildren(h('p', { class: 'loading' }, copy.evidence.loading));
   try {
-    if (!sources.has(key)) {
-      sources.set(key, getJson(`/revisions/${revision}/evidence/${encodeURIComponent(id)}`)
-        .then(record => validateEvidence(record, id)));
-    }
-    const source = describeEvidence(await sources.get(key));
+    const source = describeEvidence(await evidence(revision, id));
     body.replaceChildren(
       h('p', { class: 'src-title' }, source.title),
       h('p', { class: 'src-where' }, source.where),
@@ -305,7 +455,6 @@ async function loadSource(slot, id, revision) {
         copy.evidence.open, h('span', { 'aria-hidden': 'true' }, ' ↗')),
     );
   } catch {
-    sources.delete(key);
     status.textContent = copy.evidence.failed;
     body.replaceChildren(
       h('p', {}, copy.evidence.failed),
@@ -319,10 +468,12 @@ async function loadSource(slot, id, revision) {
   }
 }
 
-$('why-close').addEventListener('click', () => sheet.close());
-sheet.addEventListener('click', event => { if (event.target === sheet) sheet.close(); });
+for (const button of document.querySelectorAll('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
+for (const dialog of [sheet, inbox]) dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+window.addEventListener('hashchange', () => { calOffset = 0; if (shown) render({ focus: true }); });
 refresh.addEventListener('click', load);
-dayEl.textContent = formatDate(request.day);
+$('day').textContent = formatDate(request.day);
 $('school').textContent = school.name;
 renderService();
+schedule();
 load();

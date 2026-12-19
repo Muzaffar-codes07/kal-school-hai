@@ -1,9 +1,13 @@
 <!doctype html>
 <!--
-  Title and end cards for the demo video (demo/script.md, shots 1 and 8). Each card is a 1920 × 1080 frame
-  in the parent screen's style. Open demo/cards.html#title or demo/cards.html#end in a browser and go full
-  screen to record it, or screenshot it at 1920 × 1080. The card scales to fit smaller windows.
-  Everything on the cards comes from demo/script.md and the parent screen. Check the repository link before export.
+  Cards for the demo video (demo/script.md). Each card is a 1920 × 1080 frame in the parent screen's style:
+  #title and #end for shots 1 and 8, and the evidence stills #s2, #s3 and #s6 for shots 2, 3 and 6.
+  Open demo/cards.html#<name> in a browser and go full screen to record it, or screenshot it at 1920 × 1080.
+  The card scales to fit smaller windows. Check the repository link before export.
+  The title and end cards come from demo/script.md and the parent screen. The evidence stills quote the recorded
+  AWS runs certified in #14 (build cefb7f7): the plan wording from contracts/responses/before.json and after.json,
+  and the request IDs and plan hashes from the proof summaries. They show runs that happened on 18 Dec 2026, not
+  a publication happening on screen. Keep the "Recorded" label visible.
 -->
 <html lang="en-IN">
 <head>
@@ -53,7 +57,8 @@
         repeating-linear-gradient(180deg, transparent 0 calc(var(--ruled) - 2px), var(--line) calc(var(--ruled) - 2px) var(--ruled));
       -webkit-font-smoothing: antialiased;
     }
-    body[data-card='title'] #title, body[data-card='end'] #end { display: block; }
+    body[data-card='title'] #title, body[data-card='end'] #end,
+    body[data-card='s2'] #s2, body[data-card='s3'] #s3, body[data-card='s6'] #s6 { display: block; }
 
     /* The red margin line of an exercise book, as on the parent screen. */
     .card::before {
@@ -143,6 +148,54 @@
     .repo .label { display: block; margin-bottom: 14px; font: 700 22px/1 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
     .repo .url { font: 700 36px/1.2 var(--body); white-space: nowrap; }
     .repo .url + .label { margin-top: 30px; }
+
+    /* Evidence stills (shots 2, 3 and 6) */
+    .ev .inner { display: flex; flex-direction: column; }
+    .ev .tape { align-self: flex-start; }
+    .ev h2 { margin: 40px 0 0; font: 400 76px/1.08 var(--display); letter-spacing: -0.01em; }
+    .ev .sub { margin: 16px 0 0; font: 700 30px/1.3 var(--body); color: var(--ink-soft); }
+    .ev .recap { margin-top: 48px; }
+    .ev .recap { gap: 90px; }
+    .ev .recap > div:first-child { width: 800px; }
+    .ev .recap > div:last-child { width: 640px; }
+    .ev .testtext { margin: 30px 0 6px; font: 700 34px/1.3 var(--body); color: var(--test); }
+    .ev .plain { margin: 30px 0 0; font-size: 32px; color: var(--ink-soft); }
+    .label-sm { display: block; font: 700 22px/1 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
+    .proof {
+      margin-top: auto;
+      padding: 26px 34px 28px;
+      background: var(--card);
+      border: 2px solid var(--edge);
+      border-left: 8px solid var(--margin);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      font-size: 27px;
+      line-height: 1.45;
+    }
+    .proof p { margin: 10px 0 0; }
+    .hash { font: 700 25px/1.3 'Courier New', monospace; letter-spacing: 0.01em; white-space: nowrap; }
+
+    .change { display: grid; grid-template-columns: 330px auto 120px auto; justify-content: start; align-items: center; row-gap: 18px; margin-top: 26px; }
+    .change .who { margin: 0; font: 400 44px/1 var(--display); }
+    .change .who small { display: block; margin-top: 10px; font: 700 20px/1 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
+    .change .arrow { font: 700 46px/1 var(--body); color: var(--ink-soft); text-align: center; }
+    .change .stamp { justify-self: start; font-size: 42px; }
+    .change .old { font-size: 32px; color: var(--ink-soft); }
+    .change .new { font: 700 36px/1.2 var(--body); color: var(--test); }
+    .change .new small { display: block; margin-top: 8px; font: 400 24px/1.35 var(--body); color: var(--ink-soft); }
+    .change .same { font-size: 26px; color: var(--ink-soft); margin-left: 18px; }
+
+    .orders { margin-top: 50px; display: grid; gap: 30px; }
+    .order { padding: 26px 36px 30px; background: var(--card); border: 2px solid var(--edge); border-radius: 8px; box-shadow: var(--shadow); }
+    .order:first-child { transform: rotate(-0.6deg); }
+    .order:last-child { transform: rotate(0.5deg); }
+    .order .row { display: flex; align-items: baseline; gap: 44px; }
+    .order .where { width: 330px; font: 700 24px/1 var(--body); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
+    .order .seq { font: 400 52px/1 var(--display); white-space: nowrap; }
+    .order .rev { margin-left: auto; font: 700 32px/1 var(--body); white-space: nowrap; }
+    .order .hashline { margin: 18px 0 0 374px; font-size: 22px; color: var(--ink-soft); }
+    .order .hashline .hash { color: var(--ink); background: linear-gradient(transparent 52%, var(--tape) 52%); padding: 0 4px; }
+    .ev .foot { margin: 64px 0 0; font-size: 30px; line-height: 1.45; color: var(--ink-soft); }
   </style>
 </head>
 <body data-card="title">
@@ -204,9 +257,87 @@
     </div>
   </section>
 
+  <section id="s2" class="card ev" aria-label="Shot 2: recorded S18 checkpoint">
+    <div class="inner">
+      <p class="tape">Recorded AWS checkpoint · 18 Dec 2026 · #14</p>
+      <h2>After the 18 January notice</h2>
+      <p class="sub">Historical replay for Wednesday, 21 January 2026 · plan revision 1 · fictional children</p>
+      <div class="recap">
+        <div>
+          <p class="who">Kabir <small>Class VIII</small></p>
+          <span class="stamp hybrid">Hybrid day</span>
+          <p class="testtext">Unit test will be held right after in-person classes resume. No date given yet.</p>
+        </div>
+        <div>
+          <p class="who">Mira <small>Class IV</small></p>
+          <span class="stamp hybrid">Hybrid day</span>
+          <p class="plain">Lessons are in hybrid mode. No test for Mira that day.</p>
+        </div>
+      </div>
+      <div class="proof">
+        <span class="label-sm">Recorded on the AWS stack · build cefb7f7</span>
+        <p>S18 published through the team's review path. Checked by Vedanshu.</p>
+        <p>Page request <span class="hash">e47a15a5-7450-4923-be77-5af80ed5947f</span><br>
+          Plan SHA-256 <span class="hash">bf1145b044740a9e3ccd2e7db87492fb0e2e8e17ebba605c23e09ab829e04577</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="s3" class="card ev" aria-label="Shot 3: recorded S20 publication">
+    <div class="inner">
+      <p class="tape">Recorded AWS checkpoint · 18 Dec 2026 · #14</p>
+      <h2>The reviewed 20 January notice was published</h2>
+      <p class="sub">Historical replay for Wednesday, 21 January 2026 · plan revision 1 → 2 · fictional children</p>
+      <div class="change">
+        <p class="who">Kabir <small>Class VIII · lessons</small></p>
+        <span class="stamp hybrid">Hybrid day</span>
+        <span class="arrow">→</span>
+        <span class="stamp go">Goes in</span>
+
+        <p class="who">Kabir <small>Class VIII · unit test</small></p>
+        <span class="old">No date given yet</span>
+        <span class="arrow">→</span>
+        <span class="new">Moved to Thu, 22 Jan<small>The notice says Middle and Senior classes. Check that this includes Kabir’s class.</small></span>
+
+        <p class="who">Mira <small>Class IV · lessons</small></p>
+        <span class="stamp hybrid">Hybrid day</span>
+        <span class="arrow">→</span>
+        <span><span class="stamp hybrid">Hybrid day</span><span class="same">unchanged</span></span>
+      </div>
+      <div class="proof">
+        <span class="label-sm">Recorded on the AWS stack · build cefb7f7</span>
+        <p>The reviewer's sign-off is saved with each revision: 2 clauses for S18, 5 for S20.</p>
+        <p>Page request <span class="hash">0742b1bc-ab46-4172-840f-311af89b96ed</span><br>
+          Plan SHA-256 <span class="hash">4ce1a351a14d8fbfcbb873c006ee58713d4b6ee58128e8acc07f5a3968f3fd10</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="s6" class="card ev" aria-label="Shot 6: recorded results in both notice orders">
+    <div class="inner">
+      <p class="tape">Recorded AWS replay results · 18 Dec 2026 · #14</p>
+      <h2>The same plan, whichever notice came first</h2>
+      <p class="sub">Historical replay for Wednesday, 21 January 2026 · fictional children</p>
+      <div class="orders">
+        <div class="order">
+          <div class="row"><span class="where">Main stack</span><span class="seq">S18 → S20</span><span class="rev">Plan revision 2</span></div>
+          <p class="hashline">Plan SHA-256 <span class="hash">4ce1a351a14d8fbfcbb873c006ee58713d4b6ee58128e8acc07f5a3968f3fd10</span></p>
+        </div>
+        <div class="order">
+          <div class="row"><span class="where">Separate stack</span><span class="seq">S20 → S18</span><span class="rev">Plan revision 2</span></div>
+          <p class="hashline">Plan SHA-256 <span class="hash">4ce1a351a14d8fbfcbb873c006ee58713d4b6ee58128e8acc07f5a3968f3fd10</span></p>
+        </div>
+      </div>
+      <p class="foot">Both runs on build cefb7f7, certified by Vedanshu on #14. Kabir goes in, his unit test stays on<br>
+        Thu, 22 Jan, and Mira stays hybrid. The older notice did not undo the correction.</p>
+    </div>
+  </section>
+
   <script>
+    const cards = ['title', 'end', 's2', 's3', 's6'];
     const show = () => {
-      document.body.dataset.card = location.hash === '#end' ? 'end' : 'title';
+      const name = location.hash.slice(1);
+      document.body.dataset.card = cards.includes(name) ? name : 'title';
       const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
       for (const card of document.querySelectorAll('.card')) {
         card.style.transform = `translate(${(innerWidth - 1920 * scale) / 2}px, ${(innerHeight - 1080 * scale) / 2}px) scale(${scale})`;

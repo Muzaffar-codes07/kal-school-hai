@@ -153,6 +153,9 @@ export const evidence = {
 
 export const ui = {
   why: 'Why?',
+  // Each child's answer above the cards, so a reader sees every child before scrolling.
+  glance: 'Each child at a glance',
+  whyHint: 'Tap {why} beside a line to see its notice.',
   retry: 'Try again',
   reload: 'Reload',
   official: 'School website',

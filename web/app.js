@@ -5,7 +5,7 @@ import { pupils, request, school } from './family.js';
 import * as copy from './copy.js';
 import {
   ApiError, describeChild, describeError, describeEvidence, describeHeader,
-  diffPlans, fill, formatDate, validateEvidence, validatePlan,
+  diffPlans, fill, formatDate, mainLine, validateEvidence, validatePlan,
 } from './view.js';
 
 const root = `${API_BASE}/v1/schools/${school.id}`;
@@ -135,12 +135,26 @@ function renderPlan(plan, fresh) {
     h('span', {}, header.basis),
     h('span', { class: 'checked' }, fill(copy.header.checked, { time: clock(checkedAt) })),
   );
-  const cards = pupils.map((pupil, i) => {
-    const child = plan.children.find(c => c.ref === pupil.ref);
-    const updated = new Set(changes?.children.find(c => c.ref === pupil.ref)?.items.map(item => item.key));
-    return renderChild(describeChild(child, pupil), plan.revision, i, fresh, updated);
+  const views = pupils.map(pupil => describeChild(plan.children.find(c => c.ref === pupil.ref), pupil));
+  const cards = views.map((view, i) => {
+    const updated = new Set(changes?.children.find(c => c.ref === view.ref)?.items.map(item => item.key));
+    return renderChild(view, plan.revision, i, fresh, updated);
   });
-  main.replaceChildren(...(changes ? [renderChanges(changes)] : []), ...cards);
+  main.replaceChildren(renderGlance(views), ...(changes ? [renderChanges(changes)] : []), ...cards);
+}
+
+// Every child's answer before the details: on a phone the second card starts below the fold.
+function renderGlance(views) {
+  const [before, after] = copy.ui.whyHint.split('{why}');
+  return h('nav', { class: 'glance', 'aria-label': copy.ui.glance },
+    h('ul', {}, views.map(view => h('li', {},
+      h('a', { class: `glance-item tone-${view.tone}`, href: `#card-${view.ref}` },
+        h('span', { class: 'glance-name' }, view.name),
+        h('span', { class: 'glance-stamp' }, view.stamp),
+      ),
+    ))),
+    h('p', { class: 'glance-hint' }, before, h('strong', {}, copy.ui.why), after),
+  );
 }
 
 // Folded by default so each child's answer stays near the top; the cards tag what changed.
@@ -173,6 +187,7 @@ function renderChanges(diff) {
 function renderChild(view, revision, index, fresh, updated = new Set()) {
   const tag = key => updated.has(key) && h('span', { class: 'updated' }, copy.changes.updated);
   return h('article', {
+    id: `card-${view.ref}`,
     class: `card tone-${view.tone}${fresh ? ' fresh' : ''}`,
     style: `--i:${index}`,
     'aria-labelledby': `name-${view.ref}`,
@@ -233,7 +248,8 @@ function renderBanner(text, { reload = false } = {}) {
 
 // Evidence always comes from the revision the parent is looking at.
 function openWhy(name, fact, revision) {
-  $('why-context').textContent = `${name} · ${fact.label}: ${fact.text}`;
+  // Keep the caution with the line, so the sheet never reads more definite than the card.
+  $('why-context').textContent = `${name} · ${fact.label}: ${mainLine(fact)}`;
   $('why-sources').replaceChildren(...fact.evidence.map(id => {
     const slot = h('section', { class: 'source' });
     loadSource(slot, id, revision);

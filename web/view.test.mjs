@@ -45,7 +45,10 @@ test('every sample reply reads as plain words', () => {
       }
       assert.notEqual(view.stamp, copy.actions.fallback.stamp, `${file} ${child.ref}: unknown action`);
       assert.notEqual(view.reason, copy.reasons.fallback, `${file} ${child.ref}: unknown reason`);
-      assert.deepEqual(view.facts.slice(0, 3).map(f => f.key), ['lessons', 'exam', 'transport']);
+      // Lessons lead; the school's request may follow it; the test and bus lines always show.
+      const keys = view.facts.map(f => f.key);
+      assert.equal(keys[0], 'lessons');
+      assert.deepEqual(keys.filter(k => ['lessons', 'exam', 'transport'].includes(k)), ['lessons', 'exam', 'transport']);
     }
   }
 });
@@ -54,11 +57,11 @@ test('after S20: Kabir goes in, the test moved to 22 January, no pickup time is 
   const kabir = viewOf(after, 'K');
   assert.equal(kabir.stamp, copy.actions.GO_FOR_CLASS.stamp);
   const exam = factOf(kabir, 'exam');
-  assert.match(exam.text, /22 Jan/);
+  assert.match(exam.text, /22\sJan/);
   // Date first; S20 names no class, so the caution sits in a note (B and D, #5).
-  assert.equal(exam.text, 'Unit test moved to Thu, 22 Jan');
+  assert.equal(exam.text, 'Unit test moved to Thu,\u00a022\u00a0Jan');
   assert.equal(exam.caution, 'The notice says Middle and Senior classes. Check that this includes Kabir’s class.');
-  assert.match(exam.note, /21 Jan/);
+  assert.match(exam.note, /21\sJan/);
   assert(exam.changed && exam.strike);
   assert.deepEqual(exam.evidence, ['S20-exam']);
   assert.equal(factOf(kabir, 'transport').note, copy.noPickupTime);
@@ -124,8 +127,9 @@ test('errors use the agreed messages', () => {
 
 test('dates read as school calendar dates', () => {
   assert.equal(formatDate('2026-01-21'), 'Wednesday, 21 January 2026');
-  assert.equal(formatDate('2026-01-22', 'short'), 'Thu, 22 Jan');
-  assert.equal(describeHeader(after).basis, 'Based on notices up to Tue, 20 Jan · plan revision 2');
+  // Short dates use no-break spaces, so "Thu, 22 Jan" never splits across two lines.
+  assert.equal(formatDate('2026-01-22', 'short'), 'Thu,\u00a022\u00a0Jan');
+  assert.equal(describeHeader(after).basis, 'Based on notices up to Tue,\u00a020\u00a0Jan · plan revision 2');
 });
 
 test('notices that disagree are never shown as "nothing said"', () => {
@@ -165,9 +169,9 @@ test('S18 to S20: what changed lists each child’s new lines in plain words', (
   const exam = kabir.items.find(i => i.key === 'exam');
   assert.match(exam.from, /No date given yet/);
   // The class caution stays in the summary; the old date is not repeated (B, #7).
-  assert.equal(exam.to, 'Unit test moved to Thu, 22 Jan. The notice says Middle and Senior classes. Check that this includes Kabir’s class.');
+  assert.equal(exam.to, 'Unit test moved to Thu,\u00a022\u00a0Jan. The notice says Middle and Senior classes. Check that this includes Kabir’s class.');
   const mira = diff.children.find(c => c.ref === 'M');
-  assert.deepEqual(mira.items.map(i => i.key), ['transport', 'request'], 'Mira’s lessons and test did not change');
+  assert.deepEqual(mira.items.map(i => i.key), ['request', 'transport'], 'Mira’s lessons and test did not change');
   const requestItem = mira.items.find(i => i.key === 'request');
   assert.equal(requestItem.from, 'Not in the earlier plan');
   assert(requestItem.added, 'a placeholder, so the page does not strike it through');

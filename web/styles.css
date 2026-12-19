@@ -14,7 +14,7 @@
   --hybrid: #2e3d9a;
   --test: #b0222b;
   --check: #8a5000;
-  --focus: #e89a00;
+  --focus: #a85a00; /* 3:1 or more against the paper, the cards and the ink */
   --shadow: 0 1px 0 rgb(27 32 64 / 0.06), 0 12px 26px -16px rgb(27 32 64 / 0.4);
   --display: 'Rozha One', Georgia, serif;
   --body: 'Atkinson Hyperlegible', 'Segoe UI', system-ui, sans-serif;
@@ -38,6 +38,7 @@
     --hybrid: #b3beff;
     --test: #ff9d92;
     --check: #ffc56e;
+    --focus: #e89a00;
     --shadow: 0 12px 26px -16px rgb(0 0 0 / 0.7);
   }
 }
@@ -142,6 +143,41 @@ h1 .hi {
 .refresh:disabled { opacity: 0.6; cursor: progress; }
 .refresh.is-busy svg { animation: spin 0.9s linear infinite; }
 
+/* Each child at a glance: the answers before the details. */
+
+.glance { margin: 0.35rem 0 1.25rem; }
+.glance ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.glance-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+  height: 100%;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.75rem 0.6rem 1rem;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: 4px 4px 12px 4px;
+  box-shadow: inset 4px 0 0 var(--tone, var(--ink)), var(--shadow);
+}
+.glance-name { font: 400 1.3rem/1 var(--display); }
+.glance-stamp {
+  font: 700 1rem/1.1 var(--stamp);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--tone, var(--ink));
+}
+.glance-hint { margin: 0.65rem 0 0; font-size: 0.9rem; color: var(--ink-soft); }
+
 /* Child cards */
 
 .card {
@@ -153,6 +189,7 @@ h1 .hi {
   border: 1px solid var(--edge);
   border-radius: 4px 4px 16px 4px;
   box-shadow: inset 5px 0 0 var(--tone), var(--shadow);
+  scroll-margin-top: 1rem;
 }
 .card.fresh { animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 130ms); }
 
@@ -235,7 +272,7 @@ h1 .hi {
 
 .value { grid-column: 1; font-weight: 700; }
 .note { grid-column: 1; font-size: 0.9rem; color: var(--ink-soft); }
-.note.strike { text-decoration: line-through 2px var(--test); }
+.note.strike { text-decoration: line-through 1.5px var(--test); }
 
 .is-unknown .value { font-weight: 400; font-style: italic; color: var(--ink-soft); }
 .is-muted .value { font-weight: 400; color: var(--ink-soft); }
@@ -370,6 +407,7 @@ h1 .hi {
   background: var(--ink);
   color: var(--card);
   font: 700 0.9rem var(--body);
+  gap: 0.3rem;
   text-decoration: none;
   cursor: pointer;
 }

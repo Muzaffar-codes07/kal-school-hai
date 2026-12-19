@@ -122,7 +122,11 @@ test('errors use the agreed messages', () => {
   assert.equal(describeError(new ApiError(422, { error: 'UNSUPPORTED_DAY' })).retry, false);
   assert(describeError(new ApiError(0)).retry);
   assert(describeError(new ApiError('BAD_RESPONSE')).retry);
-  assert.match(describeError(new ApiError(500)).detail, /500/);
+  // An unexpected error tells the parent what to do, without the HTTP status.
+  const other = describeError(new ApiError(500));
+  assert(other.retry);
+  assert.equal(other.detail, copy.errors.other.detail);
+  assert.doesNotMatch(other.detail, /500|error \d/);
 });
 
 test('dates read as school calendar dates', () => {

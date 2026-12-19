@@ -139,6 +139,7 @@ h1 .hi {
   font: 700 0.85rem var(--body);
   cursor: pointer;
 }
+.refresh[hidden] { display: none; }
 .refresh:hover { background: var(--ink); color: var(--card); }
 .refresh:disabled { opacity: 0.6; cursor: progress; }
 .refresh.is-busy svg { animation: spin 0.9s linear infinite; }
@@ -359,7 +360,6 @@ h1 .hi {
 .changes-from {
   font-size: 0.88rem;
   color: var(--ink-soft);
-  text-decoration: line-through 1.5px var(--test);
 }
 
 .updated {
@@ -369,8 +369,8 @@ h1 .hi {
   font: 700 0.66rem/1.4 var(--body);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--card);
-  background: var(--test);
+  color: var(--ink);
+  background: var(--tape); /* the highlighter that marks the changed test line, not the alarm red */
   border-radius: 999px;
   vertical-align: 0.1em;
 }

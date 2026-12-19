@@ -131,6 +131,7 @@ function renderPlan(plan, fresh) {
   const header = describeHeader(plan);
   renderService();
   dayEl.textContent = header.day;
+  refresh.hidden = false;
   meta.replaceChildren(
     h('span', {}, header.basis),
     h('span', { class: 'checked' }, fill(copy.header.checked, { time: clock(checkedAt) })),
@@ -217,6 +218,7 @@ function renderChild(view, revision, index, fresh, updated = new Set()) {
 function renderError(error) {
   const message = describeError(error);
   meta.textContent = '';
+  refresh.hidden = true; // the card's own Try again is the one retry while no plan is shown
   main.replaceChildren(h('article', { class: 'card tone-check problem', role: 'alert' },
     h('h2', {}, message.title),
     h('p', {}, message.detail),
@@ -279,7 +281,10 @@ async function loadSource(slot, id, revision) {
     sources.delete(key);
     slot.replaceChildren(
       h('p', {}, copy.evidence.failed),
-      h('button', { type: 'button', class: 'btn small', onclick: () => loadSource(slot, id, revision) }, copy.ui.retry),
+      h('div', { class: 'actions' },
+        h('button', { type: 'button', class: 'btn small', onclick: () => loadSource(slot, id, revision) }, copy.ui.retry),
+        h('a', { class: 'btn small ghost', href: school.site, target: '_blank', rel: 'noopener noreferrer' }, copy.ui.official),
+      ),
     );
   } finally {
     slot.removeAttribute('aria-busy');

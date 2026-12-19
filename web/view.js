@@ -324,4 +324,67 @@ export function describeProfile(pupils, school) {
   };
 }
 
+// ---- Calendar: only dates the plan and the notices give. ----
+const utc = iso => { const m = ISO_DATE.exec(iso ?? ''); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null; };
+const isoOf = date => date.toISOString().slice(0, 10);
+const part = (date, options) => new Intl.DateTimeFormat('en-IN', { ...options, timeZone: 'UTC' }).format(date);
+
+// Every dated item: the latest notice, each child's plan day, and a moved test's old and new dates.
+// A line with a caution keeps it (mainLine). Undated things (a test with no new date) stay on the card.
+export function calendarEvents(plan, views) {
+  const events = [];
+  if (utc(plan.asOf)) events.push({ iso: plan.asOf, kind: 'notice', ref: null, title: copy.calendar.notice, text: null });
+  views.forEach((view, i) => {
+    const who = { ref: view.ref, name: view.name, hue: hueOf(i) };
+    events.push({ ...who, iso: plan.day, kind: 'plan', title: `${view.name} · ${view.stamp}`, text: view.reason, settled: isSettled(view) });
+    const raw = plan.children.find(c => c.ref === view.ref)?.exam;
+    const fact = view.facts.find(f => f.key === 'exam');
+    if (raw?.state !== 'KNOWN' || raw.value !== 'MOVED' || !utc(raw.newDate) || !fact) return;
+    events.push({ ...who, iso: raw.newDate, kind: 'moved', title: `${view.name} · ${fact.label}`, text: mainLine(fact), fact });
+    if (utc(raw.originalDate) && raw.originalDate !== raw.newDate) {
+      events.push({ ...who, iso: raw.originalDate, kind: 'was', title: `${view.name} · ${fact.label}`, text: fill(copy.calendar.wasDue, { to: formatDate(raw.newDate, 'short') }) });
+    }
+  });
+  const order = { notice: 0, plan: 1, was: 2, moved: 3 };
+  return events.sort((a, b) => a.iso.localeCompare(b.iso) || order[a.kind] - order[b.kind]);
+}
+
+// One week, Monday first. offset 0 is the plan day's week; -1 the week before, and so on.
+// ref shows one child's dates (and the notice); null shows everyone's.
+export function describeCalendar(plan, views, { offset = 0, ref = null } = {}) {
+  const day = utc(plan.day);
+  if (!day) return null;
+  const events = calendarEvents(plan, views).filter(e => !ref || !e.ref || e.ref === ref);
+  const monday = new Date(day);
+  monday.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7) + offset * 7);
+  const days = Array.from({ length: 7 }, (_, n) => {
+    const date = new Date(monday);
+    date.setUTCDate(monday.getUTCDate() + n);
+    const iso = isoOf(date);
+    const items = events.filter(e => e.iso === iso);
+    const when = iso < plan.day ? 'past' : iso === plan.day ? 'plan' : 'later';
+    return {
+      iso, when, items,
+      weekday: part(date, { weekday: 'short' }),
+      date: part(date, { day: 'numeric' }),
+      heading: formatDate(iso, 'short'),
+      long: formatDate(iso),
+      tag: copy.calendar.when[when],
+      marks: items.map(e => e.hue ?? 'ink'),
+    };
+  });
+  const first = utc(days[0].iso);
+  const last = utc(days[6].iso);
+  const month = d => part(d, { month: 'long', year: 'numeric' });
+  return {
+    offset,
+    label: month(first) === month(last) ? month(first) : `${part(first, { month: 'short' })} – ${part(last, { month: 'short', year: 'numeric' })}`,
+    range: fill(copy.calendar.range, { from: formatDate(days[0].iso, 'short'), to: formatDate(days[6].iso, 'short') }),
+    days,
+    agenda: days.filter(d => d.items.length),
+    empty: days.some(d => d.items.length) ? null : copy.calendar.empty,
+    covers: fill(copy.calendar.covers, { day: formatDate(plan.day, 'short') }),
+  };
+}
+
 export const familyNames = names;

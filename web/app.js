@@ -5,7 +5,7 @@ import { API_BASE } from './config.js';
 import { pupils, request, school } from './family.js';
 import * as copy from './copy.js';
 import {
-  ApiError, describeChild, describeError, describeEvidence, describeHeader, describeNotifications,
+  ApiError, describeCalendar, describeChild, describeError, describeEvidence, describeHeader, describeNotifications,
   describeProfile, describeTasks, describeWidget, deviceAlert, diffPlans, fill, formatDate, hueOf,
   isSettled, mainLine, validateEvidence, validatePlan,
 } from './view.js';
@@ -31,6 +31,7 @@ let shown = null; // the plan on screen
 let checkedAt = null;
 let shownRequestId = null; // x-request-id of the reply on screen, when the API exposes it
 let changes = null; // what changed at the newest revision, kept while that revision is on screen
+let calOffset = 0; // calendar week shown: 0 is the plan day's week
 const sources = new Map(); // `${revision}/${clauseId}` -> Promise<evidence record>
 
 // Browser storage holds only the fictional replay plan and two settings. It can be blocked,
@@ -89,6 +90,7 @@ async function load() {
       return;
     }
     const fresh = !shown || plan.revision !== shown.revision;
+    if (fresh) calOffset = 0;
     const diff = diffPlans(shown ?? store.get(seenKey), plan, pupils);
     if (diff) changes = diff;
     else if (changes?.toRevision !== plan.revision) changes = null;
@@ -154,13 +156,13 @@ function render({ fresh = false, focus = false } = {}) {
     const child = views[index];
     setTitle(child.name, `${child.grade} · ${header.day}`);
     const updated = new Set(changes?.children.find(c => c.ref === child.ref)?.items.map(item => item.key));
-    content.replaceChildren(renderChild(child, plan.revision, index, fresh, updated));
+    content.replaceChildren(renderChild(child, plan.revision, index, fresh, updated), renderCalendar(plan, views, child.ref));
   } else if (at.page === 'you') {
     setTitle(copy.profile.heading, copy.profile.intro);
     content.replaceChildren(renderProfile(describeProfile(pupils, school)));
   } else {
     setTitle(header.day, school.name);
-    content.replaceChildren(renderWidget(describeWidget(plan, views)), renderTasks(tasks, plan.revision));
+    content.replaceChildren(renderWidget(describeWidget(plan, views)), renderCalendar(plan, views, null), renderTasks(tasks, plan.revision));
   }
   if (focus) title.focus();
 }
@@ -221,6 +223,53 @@ function renderTasks(tasks, revision) {
         h('p', {}, task.text),
         task.fact?.evidence.length > 0 && whyButton(task.name, task.fact, revision),
       ))),
+  );
+}
+
+// Calendar: a week strip and, below it, the week's dated items on a timeline.
+// The strip is a picture of the list, so only the list is read out.
+function renderCalendar(plan, views, ref) {
+  const month = h('span', { class: 'cal-month' });
+  const range = h('p', { class: 'visually-hidden', 'aria-live': 'polite' });
+  const body = h('div', { class: 'cal-body' });
+  const go = step => { calOffset = step === 0 ? 0 : calOffset + step; draw(); };
+  const draw = () => {
+    const cal = describeCalendar(plan, views, { offset: calOffset, ref });
+    month.textContent = cal.label;
+    range.textContent = cal.range;
+    body.replaceChildren(...[
+      h('ol', { class: 'strip', 'aria-hidden': 'true' }, cal.days.map(day => h('li', {
+        class: [`is-${day.when}`, day.items.length ? 'has-items' : 'is-quiet'].join(' '),
+      },
+      h('span', { class: 'wd' }, day.weekday),
+      h('span', { class: 'dn' }, day.date),
+      h('span', { class: 'marks' }, day.marks.slice(0, 3).map(hue => h('i', { class: `hue-${hue}` })))))),
+      cal.offset !== 0 && h('button', { type: 'button', class: 'btn small', onclick: () => go(0) }, copy.calendar.back),
+      cal.empty
+        ? h('p', { class: 'muted cal-empty' }, cal.empty)
+        : h('ol', { class: 'agenda' }, cal.agenda.map(day => h('li', { class: `agenda-day is-${day.when}` },
+          h('h3', { class: 'agenda-date' }, h('span', {}, day.heading), h('span', { class: 'chip' }, day.tag)),
+          h('ul', { class: 'events' }, day.items.map(item => h('li', { class: `event is-${item.kind}${item.hue ? ` hue-${item.hue}` : ''}` },
+            h('p', { class: 'event-title' }, item.title),
+            item.text && h('p', { class: 'event-text' }, item.text),
+            item.fact?.evidence.length > 0 && whyButton(item.name, item.fact, plan.revision),
+          ))),
+        ))),
+      h('p', { class: 'cal-note' }, cal.covers),
+    ].filter(Boolean));
+  };
+  draw();
+  return h('section', { class: 'calendar', 'aria-labelledby': 'cal-title' },
+    h('div', { class: 'cal-head' },
+      h('h2', { id: 'cal-title' }, copy.calendar.heading),
+      month,
+      h('div', { class: 'cal-nav' },
+        h('button', { type: 'button', class: 'round', 'aria-label': copy.calendar.earlier, onclick: () => go(-1) }, '‹'),
+        h('button', { type: 'button', class: 'round', 'aria-label': copy.calendar.later, onclick: () => go(1) }, '›'),
+      ),
+    ),
+    range,
+    body,
   );
 }
 
@@ -421,7 +470,7 @@ async function loadSource(slot, id, revision) {
 
 for (const button of document.querySelectorAll('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
 for (const dialog of [sheet, inbox]) dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
-window.addEventListener('hashchange', () => { if (shown) render({ focus: true }); });
+window.addEventListener('hashchange', () => { calOffset = 0; if (shown) render({ focus: true }); });
 refresh.addEventListener('click', load);
 $('day').textContent = formatDate(request.day);
 $('school').textContent = school.name;

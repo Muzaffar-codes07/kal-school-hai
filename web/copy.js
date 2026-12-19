@@ -214,6 +214,21 @@ export const alerts = {
   unsupported: 'This browser can’t show alerts.',
 };
 
+// The calendar shows only dates the plan and the notices give. The replay plans one day.
+export const calendar = {
+  heading: 'Calendar',
+  earlier: 'Earlier week',
+  later: 'Later week',
+  back: 'Back to the plan day',
+  range: '{from} to {to}',
+  notice: 'Latest notice used for this plan',
+  wasDue: 'Was due this day. Moved to {to}.',
+  when: { past: 'Earlier', plan: 'Plan day', later: 'Coming up' },
+  // Says "this plan": an older notice may exist that this plan doesn't use (S18 after S20).
+  empty: 'This plan has nothing dated in this week.',
+  covers: 'This replay plans {day} only. Other days show only dates the notices give.',
+};
+
 export const profile = {
   heading: 'Your details',
   intro: 'The plan is worked out from these details. The family is fictional, for the replay.',

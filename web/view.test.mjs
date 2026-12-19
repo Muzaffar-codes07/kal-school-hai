@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import * as copy from './copy.js';
 import { pupils, request, school } from './family.js';
 import {
-  ApiError, describeChild, describeError, describeHeader, describeNotifications, describeProfile,
+  ApiError, describeCalendar, describeChild, describeError, describeHeader, describeNotifications, describeProfile,
   describeTasks, describeWidget, deviceAlert, diffPlans, formatDate, hueOf,
   isSafeUrl, validateEvidence, validatePlan,
 } from './view.js';
@@ -325,4 +325,45 @@ test('your details show what the plan is worked out from, in words', () => {
   assert.deepEqual(profile.children.map(c => [c.name, c.grade]), [['Kabir', 'Class VIII'], ['Mira', 'Class IV']]);
   assert.deepEqual(profile.children[1].rows.map(r => r.value), ['Yes', 'No']);
   for (const child of profile.children) for (const row of child.rows) assert.doesNotMatch(`${row.label} ${row.value}`, RAW);
+});
+
+test('calendar: the plan week shows the latest notice, the plan day and the moved test, in order', () => {
+  const cal = describeCalendar(after, viewsOf(after));
+  assert.equal(cal.label, 'January 2026');
+  assert.deepEqual(cal.days.map(d => d.iso), ['2026-01-19', '2026-01-20', '2026-01-21', '2026-01-22', '2026-01-23', '2026-01-24', '2026-01-25']);
+  assert.deepEqual(cal.agenda.map(d => [d.iso, d.tag, d.items.map(e => e.kind).join(',')]), [
+    ['2026-01-20', 'Earlier', 'notice'],
+    ['2026-01-21', 'Plan day', 'plan,plan,was'],
+    ['2026-01-22', 'Coming up', 'moved'],
+  ]);
+  const moved = cal.agenda[2].items[0];
+  assert.match(moved.text, /moved to Thu,\u00a022\u00a0Jan/);
+  assert.match(moved.text, /Check that this includes Kabir’s class/);
+  assert.deepEqual(moved.fact.evidence, ['S20-exam']);
+  assert.match(cal.agenda[1].items[2].text, /Was due this day\. Moved to Thu,\u00a022\u00a0Jan\./);
+  for (const day of cal.agenda) for (const item of day.items) assert.doesNotMatch(`${item.title} ${item.text ?? ''}`, RAW);
+});
+
+test('calendar: other weeks are empty rather than guessed, and say so', () => {
+  for (const offset of [-2, -1, 1, 3]) {
+    const cal = describeCalendar(after, viewsOf(after), { offset });
+    assert.equal(cal.agenda.length, 0, `offset ${offset}`);
+    assert.equal(cal.empty, copy.calendar.empty);
+  }
+  assert.equal(describeCalendar(after, viewsOf(after), { offset: 2 }).label, 'February 2026');
+  assert.match(describeCalendar(after, viewsOf(after), { offset: 1 }).label, /Jan – Feb 2026/);
+});
+
+test('calendar: a child page shows only that child and the notice', () => {
+  const mira = describeCalendar(after, viewsOf(after), { ref: 'M' });
+  assert.deepEqual(mira.agenda.map(d => d.items.map(e => e.ref ?? '-').join('')), ['-', 'M']);
+  const kabir = describeCalendar(after, viewsOf(after), { ref: 'K' });
+  assert.deepEqual(kabir.agenda.map(d => d.iso), ['2026-01-20', '2026-01-21', '2026-01-22']);
+});
+
+test('calendar: before S20 the test has no new date, so nothing is placed after the plan day', () => {
+  const cal = describeCalendar(before, viewsOf(before));
+  assert.ok(cal.days.filter(d => d.when === 'later').every(d => d.items.length === 0));
+  assert.deepEqual(cal.agenda.map(d => d.iso), ['2026-01-21']); // S18 was a Sunday, the week before
+  assert.equal(describeCalendar(before, viewsOf(before), { offset: -1 }).agenda[0].iso, '2026-01-18');
 });

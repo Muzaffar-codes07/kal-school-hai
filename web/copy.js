@@ -237,7 +237,7 @@ export const bell = {
 // Device alerts are opt-in and only fire when a check finds a newer plan.
 export const alerts = {
   title: 'Kal School Hai? · replay',
-  body: 'The replay plan changed for {names}. Open to see what changed.',
+  body: 'The replay plan for {day} changed for {names}. Open to see what changed.',
   heading: 'Alerts on this device',
   explain: 'Get an alert when a check finds a newer plan. This is a replay of January 2026, so alerts are about the replay.',
   turnOn: 'Turn on alerts',

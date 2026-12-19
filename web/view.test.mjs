@@ -312,8 +312,9 @@ test('the bell lists what changed since the last plan, then the alerts', () => {
 });
 
 test('a device alert names the replay and only fires for a change', () => {
-  const alert = deviceAlert(diffPlans(before, after, pupils));
+  const alert = deviceAlert(diffPlans(before, after, pupils), after.day);
   assert.match(alert.title, /replay/);
+  assert.match(alert.body, /^The replay plan for Wed,\s21\sJan changed for /);
   assert.match(alert.body, /Kabir and Mira|Kabir|Mira/);
   assert.equal(deviceAlert(null), null);
   assert.equal(deviceAlert({ children: [] }), null);

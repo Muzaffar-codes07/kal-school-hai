@@ -126,7 +126,7 @@ function render({ fresh = false, focus = false } = {}) {
   const why = (name, fact) => whyButton(name, fact, plan.revision);
   renderService();
   if (!widgetOnly) renderPeople(at); // the widget page never holds names it doesn't show
-  renderBell(describeNotifications(changes, tasks), plan.revision);
+  renderBell(describeNotifications(changes, tasks), plan.revision, formatDate(plan.day, 'short'));
   refresh.hidden = false;
   meta.replaceChildren(
     h('span', {}, header.basis),
@@ -153,7 +153,7 @@ function render({ fresh = false, focus = false } = {}) {
     content.replaceChildren(renderProfile(describeProfile(pupils, school)));
   } else {
     setTitle(header.day, school.name);
-    content.replaceChildren(renderWidget(describeWidget(plan, views, shownMap(), todoCounts(plan, views))), renderCalendar(plan, views, null, why), renderTasks(tasks, plan.revision));
+    content.replaceChildren(renderWidget(describeWidget(plan, views, shownMap(), todoCounts(plan, views))), renderCalendar(plan, views, null, why), renderTasks(tasks, plan.revision, formatDate(plan.day, 'short')));
   }
   if (focus) title.focus();
 }
@@ -228,9 +228,12 @@ function renderGenericWidget(widget) {
 }
 
 // Everything to act on or check, for everyone, in one list. Alerts first.
-function renderTasks(tasks, revision) {
+// Every surface names the day it is about (#59).
+const dated = (text, date) => [text, ' ', h('span', { class: 'h-date' }, date)];
+
+function renderTasks(tasks, revision, date) {
   return h('section', { class: 'tasks', 'aria-labelledby': 'tasks-title' },
-    h('h2', { id: 'tasks-title' }, copy.tasks.heading),
+    h('h2', { id: 'tasks-title' }, ...dated(copy.tasks.heading, date)),
     tasks.length === 0
       ? h('p', { class: 'muted' }, copy.tasks.none)
       : h('ul', {}, tasks.map(task => h('li', { class: `task hue-${task.hue}` },
@@ -245,7 +248,7 @@ function renderTasks(tasks, revision) {
 }
 
 // The bell counts what is new for this plan until it is opened.
-function renderBell(notes, revision) {
+function renderBell(notes, revision, date) {
   const unread = store.get(readKey) === revision ? 0 : notes.items.length;
   bell.hidden = widgetOnly;
   bellCount.hidden = unread === 0;
@@ -253,7 +256,8 @@ function renderBell(notes, revision) {
   bell.setAttribute('aria-label', unread ? fill(copy.bell.unread, { count: unread }) : copy.bell.label);
   bell.onclick = () => {
     store.set(readKey, revision);
-    renderBell(notes, revision);
+    renderBell(notes, revision, date);
+    $('inbox-title').replaceChildren(...dated(copy.bell.heading, date));
     $('inbox-body').replaceChildren(...[
       notes.summary && h('p', { class: 'muted' }, notes.summary),
       notes.items.length === 0
@@ -380,7 +384,7 @@ function schedule() {
 }
 // Only when the page is in the background: on screen, the bell already shows it.
 function alertDevice(diff) {
-  const note = deviceAlert(diff);
+  const note = deviceAlert(diff, shown?.day);
   if (!note || !alertsOn() || document.visibilityState === 'visible') return;
   try { new Notification(note.title, { body: note.body, tag: 'ksh-plan' }); } catch { /* the bell still shows it */ }
 }

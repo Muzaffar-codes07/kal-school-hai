@@ -318,8 +318,9 @@ export function describeNotifications(diff, tasks) {
 }
 
 // The device alert for a newer plan. It names the replay, so it never reads as today's news.
-export const deviceAlert = diff => (diff?.children.length
-  ? { title: copy.alerts.title, body: fill(copy.alerts.body, { names: new Intl.ListFormat('en-IN', { type: 'conjunction' }).format(diff.children.map(c => c.name)) }) }
+// It carries the plan's date, like every other surface (#59).
+export const deviceAlert = (diff, day) => (diff?.children.length
+  ? { title: copy.alerts.title, body: fill(copy.alerts.body, { day: formatDate(day, 'short'), names: new Intl.ListFormat('en-IN', { type: 'conjunction' }).format(diff.children.map(c => c.name)) }) }
   : null);
 
 // Your details: what the plan is worked out from. Read only until setup exists (#61).

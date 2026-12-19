@@ -82,6 +82,7 @@ the facts. No AI model is called by the website, the API or the review client.
 | Claude Code | Muzaffar, Shivam, Tuhin | Their pull requests say so. Muzaffar's commits name the model Claude Opus 5.5 |
 | Codex | Tuhin | Pull requests #6, #7, #40 and #41 |
 | Codex | Vedanshu | Backend engineering, tests and reviews (#38, #45, #47), as Vedanshu wrote in the review of #46 |
+| Codex | Shivam | Confirmed by Shivam, 19 December 2026 |
 
 **Not used, although the name appears in our history:**
 
@@ -92,7 +93,7 @@ the facts. No AI model is called by the website, the API or the review client.
 **PENDING CONFIRMATION:**
 
 - **Tuhin:** was any AI tool used for the video, its voice, music or images?
-- **Everyone:** any other tool, including chat assistants, counts and must be listed.
+- **Tuhin, Vedanshu and Muzaffar:** any other tool, including chat assistants, counts and must be listed.
 
 ## AWS services
 

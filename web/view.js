@@ -388,7 +388,8 @@ function timelineOf(days) {
   const out = [];
   for (const day of days) {
     const last = out[out.length - 1];
-    if (day.items.length) out.push({ ...day, unknown: false });
+    // A day with only a notice or a "was due" line still has no plan for the children.
+    if (day.items.length) out.push({ ...day, unknown: false, open: day.items.some(e => e.kind === 'plan' || e.kind === 'moved') ? null : copy.calendar.unknownOne });
     else if (last?.unknown) last.days.push(day);
     else out.push({ unknown: true, days: [day] });
   }

@@ -141,3 +141,12 @@ test('day phase follows the school clock on the plan day only, and never claims 
 test('the replay day is in the past, so the real clock never shows a phase', () => {
   assert.equal(describeDayPhase(kabir, sample.K, day, new Date()), null);
 });
+
+test('a changed requirement loses its tick; an unchanged one keeps it (#74)', () => {
+  const first = describePrepare(kabir, { ...sample.K, bring: ['Winter uniform', 'RFID card'] }, { day });
+  const ticks = Object.fromEntries(first.bring.map(i => [i.id, true]));
+  const next = describePrepare(kabir, { ...sample.K, bring: ['Summer uniform', 'RFID card'] }, { day, ticks });
+  assert.deepEqual(next.bring.map(i => i.done), [false, true]);
+  // A tick belongs to the school date it was made for.
+  assert.ok(describePrepare(kabir, { ...sample.K, bring: ['RFID card'] }, { day: '2026-01-22', ticks }).bring.every(i => !i.done));
+});

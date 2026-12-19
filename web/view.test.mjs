@@ -452,3 +452,19 @@ test('calendar certainty comes from the evidence, in words, never from distance 
     }
   }
 });
+
+test('family setup: a family saved on the device is checked field by field, and names are never sent (#61)', async () => {
+  const { parseFamily, requestFor, replayPupils } = await import('./family.js');
+  assert.deepEqual(parseFamily({ children: replayPupils }), replayPupils);
+  const sent = JSON.stringify(requestFor(replayPupils));
+  for (const p of replayPupils) assert.ok(!sent.includes(p.name));
+  const bad = [
+    null, {}, { children: [] }, { children: Array(6).fill(replayPupils[0]) },
+    { children: [replayPupils[0], replayPupils[0]] }, // duplicate ref
+    { children: [{ ...replayPupils[0], grade: 13 }] },
+    { children: [{ ...replayPupils[0], name: ' ' }] },
+    { children: [{ ...replayPupils[0], lessonScheduled: 'MAYBE' }] },
+    { children: [{ ...replayPupils[0], exam: { scheduled: 'YES' } }] }, // no original date: never invented
+  ];
+  for (const saved of bad) assert.equal(parseFamily(saved), null, JSON.stringify(saved));
+});

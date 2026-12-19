@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import * as copy from './copy.js';
 import { pupils, request, school } from './family.js';
 import {
-  ApiError, describeCalendar, describeChild, describeError, describeHeader, describeNotifications, describeProfile,
+  ApiError, describeCalendar, describeChild, describeError, describeEvidence, describeHeader, describeNotifications, describeProfile,
   describeTasks, describeWidget, deviceAlert, diffPlans, formatDate, hueOf,
   isSafeUrl, validateEvidence, validatePlan,
 } from './view.js';
@@ -389,4 +389,25 @@ test('widget: before S20 the postponed test is marked without inventing a date (
   assert.equal(kabir.changes.length, 1);
   assert.doesNotMatch(kabir.changes[0].text, /22/);
   assert.doesNotMatch(kabir.changes[0].text, RAW);
+});
+
+test('source lines: every evidence record reads as one short school-notice line, with the original only over https (#60)', () => {
+  const evidence = load('evidence.json');
+  for (const record of Object.values(evidence)) {
+    const source = describeEvidence(record);
+    assert.equal(source.kind, 'School notice');
+    assert.match(source.line, /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat),\s\d{1,2}\s(Dec|Jan) · page \d+, \S/);
+    assert.ok(source.line.length <= 80, source.line);
+    assert.ok(source.url?.startsWith('https://'));
+  }
+  assert.equal(describeEvidence({ ...evidence['S20-exam'], url: 'javascript:alert(1)' }).url, null);
+  assert.equal(describeEvidence(evidence['S20-exam']).line, `${formatDate('2026-01-20', 'short')} · page ${evidence['S20-exam'].page}, ${evidence['S20-exam'].anchor}`);
+});
+
+test('source lines: notices that disagree keep a line for each side (#60)', () => {
+  const evidence = load('evidence.json');
+  const conflict = describeChild({ ...after.children[0], exam: { state: 'CONFLICT', value: null, evidence: ['S18-exam', 'S20-exam'] } }, pupils[0]);
+  const exam = conflict.facts.find(f => f.key === 'exam');
+  assert.deepEqual(exam.evidence, ['S18-exam', 'S20-exam']);
+  assert.deepEqual(exam.evidence.map(id => describeEvidence(evidence[id]).date), [formatDate('2026-01-18', 'short'), formatDate('2026-01-20', 'short')]);
 });

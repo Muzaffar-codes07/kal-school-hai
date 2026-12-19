@@ -5,7 +5,7 @@ import { pupils, request, school } from './family.js';
 import * as copy from './copy.js';
 import {
   ApiError, describeChild, describeError, describeEvidence, describeHeader,
-  diffPlans, fill, formatDate, validateEvidence, validatePlan,
+  diffPlans, fill, formatClock, formatDate, validateEvidence, validatePlan,
 } from './view.js';
 
 const root = `${API_BASE}/v1/schools/${school.id}`;
@@ -73,7 +73,7 @@ async function fetchJson(path, init = {}) {
 
 const getJson = async (path, init) => (await fetchJson(path, init)).body;
 
-const clock = date => date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+const clock = formatClock;
 
 function setBusy(busy) {
   refresh.disabled = busy;

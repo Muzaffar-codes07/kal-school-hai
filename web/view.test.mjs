@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import * as copy from './copy.js';
 import { pupils, request, school } from './family.js';
 import {
-  ApiError, describeChild, describeError, describeHeader, diffPlans, formatDate,
+  ApiError, describeChild, describeError, describeHeader, diffPlans, formatClock, formatDate,
   isSafeUrl, validateEvidence, validatePlan,
 } from './view.js';
 
@@ -126,6 +126,15 @@ test('dates read as school calendar dates', () => {
   assert.equal(formatDate('2026-01-21'), 'Wednesday, 21 January 2026');
   assert.equal(formatDate('2026-01-22', 'short'), 'Thu, 22 Jan');
   assert.equal(describeHeader(after).basis, 'Based on notices up to Tue, 20 Jan · plan revision 2');
+});
+
+test('the checked time uses the 12-hour clock, even where a phone is set to 24 hours', () => {
+  const at = (h, m) => new Date(2026, 0, 21, h, m); // local time, so the machine's time zone doesn't matter
+  assert.equal(formatClock(at(16, 17)), '4:17 pm');
+  assert.equal(formatClock(at(12, 5)), '12:05 pm');
+  assert.equal(formatClock(at(0, 5)), '12:05 am');
+  // The 12-hour clock wins over a 24-hour locale preference.
+  assert.equal(formatClock(at(16, 17), 'en-IN-u-hc-h23'), '4:17 pm');
 });
 
 test('notices that disagree are never shown as "nothing said"', () => {

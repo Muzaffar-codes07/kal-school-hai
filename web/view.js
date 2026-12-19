@@ -19,6 +19,11 @@ export class ApiError extends Error {
 
 export const fill = (text, values = {}) => text.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
 
+// "Checked at" is the parent's own clock time. Name the 12-hour clock outright: a capture
+// of the live page read "16:17 pm" when no hour cycle was given.
+export const formatClock = (date, locale = 'en-IN') =>
+  date.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit', hourCycle: 'h12' });
+
 // API dates are school-local calendar dates, so format them in UTC to avoid shifting the day.
 export function formatDate(iso, style = 'long') {
   const match = ISO_DATE.exec(iso ?? '');

@@ -1,6 +1,6 @@
 # Role B progress
 
-Last updated: Friday, 18 December 2026. How to run everything: [review/README.md](../review/README.md).
+Last updated: Saturday, 19 December 2026. How to run everything: [review/README.md](../review/README.md).
 
 ## Done
 
@@ -19,7 +19,16 @@ Last updated: Friday, 18 December 2026. How to run everything: [review/README.md
   without Classes I to V became draft 1, the corrected one draft 2, and only draft 2 could be published.
 - Errors show only a code from the contract and the next step. Successful replies show only the fields and values
   listed in `api_output.py`. Raw replies, AWS login errors and tracebacks stay off the terminal, because it may be
-  recorded.
+  recorded. Merged in #49.
+- The same client against real AWS replies, [run by Muzaffar](https://github.com/Muzaffar-codes07/kal-school-hai/pull/49#pullrequestreview-6421053718) on 19 December,
+  reading only: `status` for both notices, a missing draft, a wrong address and a refused sign-in. The 12 replies saved
+  from the runs on 18 December also pass.
+- Every source link on the live page opens the right notice (#21). Tuhin [opened all six](https://github.com/Muzaffar-codes07/kal-school-hai/issues/21#issuecomment-7849954665),
+  which lead to the 20 January notice. Muzaffar and Vedanshu saw the same six panels. On B's computer, all nine "Why?"
+  buttons of the local page (three on the 18 January plan, six on the 20 January plan) name the right notice and
+  paragraph, and both links open that notice in the browser.
+- A failed or wrong reading changes nothing (#20). Tested with stand-ins: an unreadable PDF or a wrong reading changes
+  neither the reviewed record nor anything published on the mock API.
 - Human review of the seven API facts by Shivam, against the original PDFs: 7 of 24 facts (#17, closed).
   S18-F01, S20-F01 and S20-F02 are confirmed. S18-F04, S20-F05, S20-F06 and S20-F12 are corrected.
 - Classes for those four corrected facts. They are the team's interpretation of the sample data, not the
@@ -31,13 +40,12 @@ Last updated: Friday, 18 December 2026. How to run everything: [review/README.md
 - [ ] Human review of the other 17 facts. None of them goes to the API.
 - [ ] The school's own meaning of three points in S20: which grades are "Middle and Senior classes" (F12), which are
       "junior classes" (F05), and what will be "available in the CT_GC" (F13).
-- [ ] The client's newer error handling against real AWS replies. So far those replies are simulated.
-- [ ] Opening every source link from the live page, with Tuhin (#21). On B's computer, all nine "Why?" buttons of the
-      local page (three on the 18 January plan, six on the 20 January plan) name the right notice and paragraph, and
-      both links open that notice in the browser. Muzaffar and Vedanshu saw all six panels on the live page.
-- [ ] Bedrock extraction (#20): not started, and skipped for now (Shivam, 18 December). It would implement
-      `NoticeExtractor` in `ingest/parser.py`. The rule it has to meet is already tested with stand-ins: an unreadable
-      PDF or a wrong reading changes neither the reviewed record nor anything published on the mock API.
+- [ ] `submit` and `publish` on AWS with the client from #49. Both notices were published with the one from #46.
+- [ ] The answers still missing for the credits (#22) and the reader test result (#26). The owners are in
+      [ROLE_B_HANDOFF.md](ROLE_B_HANDOFF.md).
+
+**Skipped:** Bedrock extraction (#20, "if time"), as Shivam decided on 18 December. Nothing was started. It would
+implement `NoticeExtractor` in `ingest/parser.py`.
 
 ## Validation warnings
 
@@ -79,16 +87,17 @@ changed list under a used key is refused (`KEY_REUSED`) and can never pass as a 
 Outside `src/ingest`, `review` and `examples`, B changed only these two files, [WRITEUP.md](WRITEUP.md),
 [CREDITS.md](CREDITS.md), the links to them in the README, and B's own empty `.gitkeep` placeholders.
 
-## Test results in this repository, 18 December 2026
+## Test results in this repository, 19 December 2026
 
-Run on `main` at 37fe465, with the changes to error handling added.
+Run on `main` at 23f95a7. The code is the same as in #49; only the README has changed since.
 
 | Command | Result |
 |---|---|
 | `npm test` (team) | 136 passed, 0 failed, 1 skipped (needs AWS) |
 | `uv run pytest -ra` in `src/ingest` | 329 passed, 0 failed, 0 skipped, with the PDFs and the `aws` extra |
 | The same without either, as in a fresh checkout | 169 passed, 160 skipped |
-| This client against the real Lambda code and the memory store, both orders | Published as revisions 1 and 2. Lost replies retried, wrong lists and sign-ins refused |
+| This client against the real Lambda code and the memory store, both orders (18 December, same code) | Published as revisions 1 and 2. Lost replies retried, wrong lists and sign-ins refused |
 | `uv run ruff check .`, `ruff format --check .`, `uv run mypy` | Clean |
 
-These runs made no calls to AWS. The live results above are Muzaffar's and Vedanshu's.
+These runs made no calls to AWS. The live results above are Muzaffar's, Vedanshu's and Tuhin's. Muzaffar and Vedanshu
+also ran the 329 Python tests on #49. GitHub's check runs only `npm test`.

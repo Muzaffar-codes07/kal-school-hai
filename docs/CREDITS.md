@@ -1,6 +1,6 @@
 # Credits
 
-For the submission (#22). Checked on 18 December 2026 against the repository, its Git history and the
+For the submission (#22). Checked on 19 December 2026 against the repository, its Git history and the
 sources linked here. Lines marked **PENDING CONFIRMATION** need an answer from the person named.
 
 ## School notices
@@ -43,8 +43,14 @@ The team chose the [MIT License](../LICENSE) for this project's own code and doc
 belongs to others: the school's notices and the sentences quoted from them in `examples/`, the fonts, and the packages
 above, which keep their own licences.
 
-**PENDING CONFIRMATION (everyone):** the copyright line names "Kal School Hai? contributors". Should it list our full names
-instead?
+The copyright line is "Copyright (c) 2026 Kal School Hai? contributors".
+
+| Person | MIT and the copyright line |
+|---|---|
+| Vedanshu | Agreed to both in the [approval of #49](https://github.com/Muzaffar-codes07/kal-school-hai/pull/49#pullrequestreview-6421366731) |
+| Shivam | Added both in #49 |
+| Muzaffar | Named MIT as the licence on [#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22#issuecomment-7859445035). The copyright line: PENDING CONFIRMATION |
+| Tuhin | PENDING CONFIRMATION |
 
 ## Who did what
 
@@ -53,16 +59,16 @@ Taken from the [task plan](TEAM.md), merged pull requests and open ones.
 | Person | Role | Work |
 |---|---|---|
 | Vedanshu | A · Decisions and API | The decision rules, the plan, evidence and reviewer routes, and the v1 contract (#38); the acceptance checks and the check of the live run (#45, #14); the S20 evidence wording (#47); reviews of the storage and AWS work |
-| Shivam | B · Circulars and review | Reading the notices, the checks against the PDFs, the review client and the human check of seven facts (#2, #9, #43, #46, #49); reviews of #7, #38 and #44; this page and the write-up |
+| Shivam | B · Circulars and review | Circular ingestion, fact extraction and validation, evidence traceability, review-client integration, testing and documentation (#2, #9, #43, #46, #49), including the human check of seven facts; reviews of #5, #7, #38 and #44 |
 | Tuhin | C · Parent screen and video | The parent screen, "what changed" and the phone preview (#5, #7, #41); the video script, reader test plan and title cards (#6, #39, #42) |
 | Muzaffar | D · AWS, storage and integration | The repository, first contracts and mock; both stores and safe publishing (#1, #4, #44); the AWS stack and website hosting (#4, #8); reset, request log and live checks (#36, #48); deployment and the live publication; project board; most pull request reviews |
 
 | Person | Line above | Full name for the submission |
 |---|---|---|
-| Vedanshu | Confirmed in the review of #46. #47 and the live run were added later: PENDING CONFIRMATION | PENDING CONFIRMATION |
-| Shivam | Matches the pull requests and reviews on GitHub. PENDING CONFIRMATION | PENDING CONFIRMATION |
-| Tuhin | PENDING CONFIRMATION | PENDING CONFIRMATION |
-| Muzaffar | PENDING CONFIRMATION | PENDING CONFIRMATION |
+| Vedanshu | Confirmed in the approval of #49 | Vedanshu Nishad |
+| Shivam | Confirmed by Shivam, 19 December 2026 | Shivam Jaiswal |
+| Tuhin | PENDING CONFIRMATION | Tuhin Samanta |
+| Muzaffar | Confirmed by Muzaffar, 19 December 2026 | Mohammed Muzaffar |
 
 ## AI
 
@@ -76,6 +82,7 @@ the facts. No AI model is called by the website, the API or the review client.
 | Claude Code | Muzaffar, Shivam, Tuhin | Their pull requests say so. Muzaffar's commits name the model Claude Opus 5.5 |
 | Codex | Tuhin | Pull requests #6, #7, #40 and #41 |
 | Codex | Vedanshu | Backend engineering, tests and reviews (#38, #45, #47), as Vedanshu wrote in the review of #46 |
+| Codex | Shivam | Confirmed by Shivam, 19 December 2026 |
 
 **Not used, although the name appears in our history:**
 
@@ -86,7 +93,7 @@ the facts. No AI model is called by the website, the API or the review client.
 **PENDING CONFIRMATION:**
 
 - **Tuhin:** was any AI tool used for the video, its voice, music or images?
-- **Everyone:** any other tool, including chat assistants, counts and must be listed.
+- **Muzaffar:** any other tool, including chat assistants, counts and must be listed.
 
 ## AWS services
 

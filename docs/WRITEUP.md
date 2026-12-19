@@ -1,6 +1,6 @@
 # Kal School Hai? Project write-up
 
-Draft for the submission (#21), updated on 18 December 2026 after the live run. The table under "What has been
+For the submission (#21, #22), updated on 19 December 2026. The table under "What has been
 tested" keeps local tests and live AWS runs apart, and says what is still open.
 
 ## The problem
@@ -92,9 +92,11 @@ who vouched for a fact. They can't prove that someone read the PDF.
 - **No OCR.** A scanned PDF is refused. We haven't measured extraction on other notices, so we claim no accuracy.
 - **Missing classes can slip through.** Where a notice names no class, neither the review tool nor the API can notice
   that one was left out. The tool shows a warning, and the reviewer has to check.
-- **Live checks by two people.** Muzaffar ran the checks on AWS, and Vedanshu confirmed those named below. Shivam
-  tested the review client on one computer only, and has not checked AWS independently. The client's newest error
-  handling has not met a real AWS reply yet.
+- **Shivam has not checked AWS independently.** Muzaffar ran the checks on AWS, and Vedanshu and Tuhin confirmed those
+  named below.
+- **The newest review client has only read from AWS.** Both notices were published with the version before it. On
+  19 December Muzaffar ran the newest one against the live API: `status` for both notices, a missing draft, a wrong
+  address and a refused sign-in. It has not submitted or published there.
 - **No notifications.** A parent has to open the page, and no personal accounts exist.
 - **Unknown stays unknown.** The notices give no pickup time, no end date for hybrid lessons, and no detail on who
   attends on which hybrid day.
@@ -103,21 +105,23 @@ who vouched for a fact. They can't prove that someone read the PDF.
 
 **On one computer** means automated tests or a local run with a simulated sign-in. **On AWS** means the deployed
 service. Muzaffar ran those checks. Vedanshu separately confirmed both publication orders, the sources and the plan on
-the live page, but not yet the competing publications. The checks are recorded in
+the live page. For the competing publications, Vedanshu signed off Muzaffar's posted results and didn't run them again.
+The checks are recorded in
 [#14](https://github.com/Muzaffar-codes07/kal-school-hai/issues/14),
+[#21](https://github.com/Muzaffar-codes07/kal-school-hai/issues/21),
 [#31](https://github.com/Muzaffar-codes07/kal-school-hai/issues/31),
 [#32](https://github.com/Muzaffar-codes07/kal-school-hai/issues/32) and
 [#33](https://github.com/Muzaffar-codes07/kal-school-hai/issues/33).
 
-| Claim | On one computer | On AWS, 18 December 2026 | Still open |
+| Claim | On one computer | On AWS, 18 and 19 December 2026 | Still open |
 |---|---|---|---|
 | The seven facts match the notices | Shivam checked them against the PDFs. The school's public files were still identical to the reviewed ones on 18 December | The plans and sources match the agreed examples | The other 17 facts, which aren't shown |
-| Source links open the right notice | Both January links open the reviewed files. Each cited page and paragraph holds the quoted sentence. On a local copy of the page, every "Why?" names the right notice | All seven sources are served with the right revision. Vedanshu saw all six "Why?" panels on the live page name the 20 January notice | Opening each link from the live page, with Tuhin |
+| Source links open the right notice | Both January links open the reviewed files. Each cited page and paragraph holds the quoted sentence. On a local copy of the page, every "Why?" names the right notice | All seven sources are served with the right revision. Vedanshu saw all six "Why?" panels on the live page name the 20 January notice, and Tuhin [opened each link](https://github.com/Muzaffar-codes07/kal-school-hai/issues/21#issuecomment-7849954665): all six lead to that notice's PDF | |
 | The service is deployed | | Page, API and storage are live at commit cefb7f7. Deployed by Muzaffar. Vedanshu saw the final plan on the live page | |
-| Review and publish work | The real client against the real API code | Muzaffar published 18 January as revision 1 and 20 January as revision 2, with the signed review client. Vedanshu confirmed it | |
+| Review and publish work | The real client against the real API code | Muzaffar published 18 January as revision 1 and 20 January as revision 2, with the signed review client. Vedanshu confirmed it | The newest client hasn't submitted or published on AWS |
 | A wrong field can be corrected before publishing | A bus fact without Classes I to V was sent, corrected and sent again. Only the corrected version could be published | Not tried on the live site, on purpose ([#19](https://github.com/Muzaffar-codes07/kal-school-hai/issues/19)) | |
 | A late old notice changes nothing | Both orders | 18 then 20 January on the live site, and 20 then 18 January on a separate stack, end with the same plan. Vedanshu confirmed both | |
 | Callers without permission can't publish | Missing and unlisted sign-ins are refused | Callers who aren't signed in get 403 | |
-| Repeated and competing publications are safe | Retries add no revision. Of two writers at the same moment, one wins | On the live API, two notices were published against the same revision. One won, the other was refused, and repeating them added nothing. Muzaffar ran this on a separate stack with the same API code, not on the parents' site. The AWS logs show that the two requests did not overlap | Vedanshu's sign-off ([#32](https://github.com/Muzaffar-codes07/kal-school-hai/issues/32)) |
-| A request can be followed through AWS | | The request ID on the page matches the Lambda log, and its revision matches DynamoDB | |
-| Parents understand the page | | | Reader test with three people, Saturday 19 December |
+| Repeated and competing publications are safe | Retries add no revision. Of two writers at the same moment, one wins | Both notices targeted revision 0. One was accepted and one refused, and repeating them added nothing. Muzaffar ran this on a separate stack with the same API code, not on the parents' site. The AWS logs show that the two requests did not overlap. [Signed off by Vedanshu](https://github.com/Muzaffar-codes07/kal-school-hai/issues/32#issuecomment-7860132226) | |
+| A request can be followed through AWS | | The request ID on the page matches the Lambda log, and its revision matches DynamoDB. [Approved by Vedanshu](https://github.com/Muzaffar-codes07/kal-school-hai/issues/33#issuecomment-7860138499) | |
+| Parents understand the page | | | Tuhin's reader test with three people ([#26](https://github.com/Muzaffar-codes07/kal-school-hai/issues/26)) |

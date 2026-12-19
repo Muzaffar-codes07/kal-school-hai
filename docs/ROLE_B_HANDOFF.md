@@ -5,7 +5,7 @@ block. The seven facts that go to the API also have their exact wording. They ar
 reviewed record into the format of `contracts/notices`. **Shivam checked the seven API
 facts against the original PDFs on 18 December 2026. The other 17 facts are not reviewed.**
 
-## Status, 18 December 2026
+## Status, 19 December 2026
 
 **Done**
 
@@ -14,20 +14,22 @@ facts against the original PDFs on 18 December 2026. The other 17 facts are not 
 | Seven facts checked against the PDFs, and classes decided ([#17](https://github.com/Muzaffar-codes07/kal-school-hai/issues/17), closed) | Shivam's records in `examples/`, Muzaffar's approval of [#43](https://github.com/Muzaffar-codes07/kal-school-hai/pull/43) |
 | Drafts for S18 and S20 ([#18](https://github.com/Muzaffar-codes07/kal-school-hai/issues/18), closed) | [#2](https://github.com/Muzaffar-codes07/kal-school-hai/pull/2) |
 | S20 published on the live API ([#19](https://github.com/Muzaffar-codes07/kal-school-hai/issues/19)) | Published by Muzaffar ([run](https://github.com/Muzaffar-codes07/kal-school-hai/issues/14#issuecomment-7847130572)), certified by Vedanshu ([comment](https://github.com/Muzaffar-codes07/kal-school-hai/issues/14#issuecomment-7847371219)). Shivam has not checked AWS |
-| A wrong field corrected before publishing ([#19](https://github.com/Muzaffar-codes07/kal-school-hai/issues/19)) | Local test `test_a_wrong_field_is_corrected_before_it_is_published`, in [#49](https://github.com/Muzaffar-codes07/kal-school-hai/pull/49) |
+| A wrong field corrected before publishing ([#19](https://github.com/Muzaffar-codes07/kal-school-hai/issues/19)) | Local test `test_a_wrong_field_is_corrected_before_it_is_published`, in [#49](https://github.com/Muzaffar-codes07/kal-school-hai/pull/49). Muzaffar [repeated it](https://github.com/Muzaffar-codes07/kal-school-hai/issues/19#issuecomment-7859443786) against the real API code |
+| A failed or wrong reading changes nothing published ([#20](https://github.com/Muzaffar-codes07/kal-school-hai/issues/20)) | Local test `test_a_failed_or_wrong_reading_changes_nothing_that_is_published`, in [#49](https://github.com/Muzaffar-codes07/kal-school-hai/pull/49). **Bedrock itself is skipped**, as Shivam decided on 18 December. Nothing was started |
+| Source links on the live page ([#21](https://github.com/Muzaffar-codes07/kal-school-hai/issues/21)) | Tuhin [opened all six](https://github.com/Muzaffar-codes07/kal-school-hai/issues/21#issuecomment-7849954665). Each leads to the 20 January notice |
+| Safer errors in the review client | [#49](https://github.com/Muzaffar-codes07/kal-school-hai/pull/49), merged and approved by Vedanshu |
 | MIT License added, as the team decided ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | [LICENSE](../LICENSE), in [#49](https://github.com/Muzaffar-codes07/kal-school-hai/pull/49) |
-| Write-up and credits drafted ([#21](https://github.com/Muzaffar-codes07/kal-school-hai/issues/21), [#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | [WRITEUP.md](WRITEUP.md), [CREDITS.md](CREDITS.md) |
+| Write-up drafted ([#21](https://github.com/Muzaffar-codes07/kal-school-hai/issues/21)), credits drafted ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | [WRITEUP.md](WRITEUP.md), [CREDITS.md](CREDITS.md) |
 
 **Pending**
 
 | What | Owner | Then |
 |---|---|---|
-| Review of [#49](https://github.com/Muzaffar-codes07/kal-school-hai/pull/49) | Vedanshu | It can be merged, and #19 can be closed |
-| Open the source links on the live page ([#21](https://github.com/Muzaffar-codes07/kal-school-hai/issues/21)) | Tuhin, with Shivam | #21 can be closed |
-| Answers marked PENDING CONFIRMATION in [CREDITS.md](CREDITS.md) ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | Tuhin, Muzaffar, Vedanshu, Shivam | Shivam gives Vedanshu the final text |
-| Sign-off of the live race test ([#32](https://github.com/Muzaffar-codes07/kal-school-hai/issues/32)) | Vedanshu | Shivam updates its row in the write-up |
-
-Bedrock ([#20](https://github.com/Muzaffar-codes07/kal-school-hai/issues/20), "if time") is skipped for now, as Shivam decided on 18 December. Nothing was started.
+| Credit line, MIT and the copyright line, and any AI tool used for the video, voice, music or images ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | Tuhin | Shivam updates [CREDITS.md](CREDITS.md) |
+| The copyright line ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | Muzaffar | The same |
+| Any other AI tool, including chat assistants ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | Muzaffar | Shivam adds it to [CREDITS.md](CREDITS.md) and the README |
+| Result of the reader test ([#26](https://github.com/Muzaffar-codes07/kal-school-hai/issues/26)) | Tuhin | Shivam adds it to the write-up |
+| The final text | Shivam, after the answers above | Vedanshu checks it ([#15](https://github.com/Muzaffar-codes07/kal-school-hai/issues/15)) and submits ([#16](https://github.com/Muzaffar-codes07/kal-school-hai/issues/16)) |
 
 ## For everyone: scope that the circulars do not print
 
@@ -147,6 +149,7 @@ For your information:
   with the version from #46. B needs no AWS login.
 - The client has changed since then: which parts of a reply it shows, the check of success replies, and a retry for a
   503 whose body is broken. If the API gets a new notice, topic or value, add it to `src/ingest/ingest/api_output.py`.
-  These changes have not run against AWS. The requests and their signatures are the same.
+  On 19 December Muzaffar ran only reads with it against the live API. `submit` and `publish` have not run there with
+  this version. The requests and their signatures are the same.
 - Suggested, your decision: a CI job that runs `uv run pytest` in `src/ingest`. The current check runs
   the Node tests only.

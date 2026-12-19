@@ -114,6 +114,9 @@ main { max-width: var(--page, 46rem); margin: 0 auto; padding: 1.1rem 1rem 0; di
 .kid-name { font-weight: 600; font-size: 1.1rem; }
 .kid-line { color: var(--on-hue-2); font-size: 0.95rem; line-height: 1.35; }
 .widget-basis { font-size: 0.88rem; color: var(--on-hue-2); }
+/* A published change to this child's day (#75): on the child's own colour, until their page has shown it. */
+.kid-change { grid-column: 2; margin-top: 0.35rem; background: var(--hue); border: 2px solid var(--hue-2); color: #121212; border-radius: 14px; padding: 0.45rem 0.65rem; font-size: 0.92rem; line-height: 1.4; }
+.kid-change .chip.is-alert { background: #121212; border-color: #121212; color: #fff; margin-right: 0.15rem; }
 
 /* Status: words on a black pill; a dashed pill when the notices don't settle it. */
 .stamp { display: inline-flex; align-items: center; gap: 0.35rem; background: #121212; color: #fff; font-weight: 600; font-size: 0.92rem; padding: 0.3rem 0.75rem; border-radius: 999px; }

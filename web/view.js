@@ -244,8 +244,11 @@ export const isSettled = view => SETTLED.has(view.tone);
 
 const names = views => new Intl.ListFormat('en-IN', { type: 'conjunction' }).format(views.map(v => v.name));
 
-// The widget: each child's answer and the reason, nothing that needs a caution (#59).
-export function describeWidget(plan, views) {
+// The widget: each child's answer and the reason (#59). A published change to a child's day
+// stands out on that child's row until the child's page has shown it at this revision (#75).
+// seen: { [ref]: revision } of changes already shown. Only the plan's own changes count, never
+// news or weather, and each keeps its caution (mainLine), so the row is never more definite than the card.
+export function describeWidget(plan, views, seen = {}) {
   return {
     date: formatDate(plan.day, 'short'),
     basis: ISO_DATE.test(plan.asOf ?? '')
@@ -261,6 +264,8 @@ export function describeWidget(plan, views) {
       line: view.reason,
       hue: hueOf(i),
       open: fill(copy.widget.open, { name: view.name }),
+      changes: seen[view.ref] === plan.revision ? []
+        : view.facts.filter(fact => fact.changed).map(fact => ({ label: fact.label, text: mainLine(fact) })),
     })),
   };
 }

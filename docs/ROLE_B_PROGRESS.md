@@ -41,7 +41,7 @@ Last updated: Saturday, 19 December 2026. How to run everything: [review/README.
 - [ ] The school's own meaning of three points in S20: which grades are "Middle and Senior classes" (F12), which are
       "junior classes" (F05), and what will be "available in the CT_GC" (F13).
 - [ ] `submit` and `publish` on AWS with the client from #49. Both notices were published with the one from #46.
-- [ ] The answers still missing for the credits (#22) and the reader test result (#26). The owners are in
+- [ ] The reader test result (#26, Tuhin) in the write-up, and then the final text for Vedanshu (#22). See
       [ROLE_B_HANDOFF.md](ROLE_B_HANDOFF.md).
 
 **Skipped:** Bedrock extraction (#20, "if time"), as Shivam decided on 18 December. Nothing was started. It would

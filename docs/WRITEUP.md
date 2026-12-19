@@ -72,7 +72,7 @@ Shivam's review client.
 They helped us build the project. The product itself uses no AI model: fixed rules read the notices, and a person checks
 the facts. [CREDITS.md](CREDITS.md) has the details.
 
-**PENDING CONFIRMATION (Tuhin):** whether the video uses AI for its voice, music or images.
+The video has no AI-generated images, voice or music.
 
 ## Who vouches for a fact
 

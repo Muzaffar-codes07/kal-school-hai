@@ -18,6 +18,25 @@ export function clock12(hhmm) {
   return `${hour % 12 || 12}:${m[2]}\u00a0${hour < 12 ? 'am' : 'pm'}`;
 }
 
+// The widget's short list (#74). School items (sample for now) come first; the parent's own
+// reminders follow as one line whose text stays off the widget. At most `max` lines, and
+// "+N more" counts every item not shown. Nothing when everything is ticked.
+export function describeWidgetTodo(prep, max = 3) {
+  const school = prep.campus ? prep.bring.filter(item => !item.done).map(item => item.text) : [];
+  const yours = prep.reminders.filter(item => !item.done).length;
+  const count = school.length + yours;
+  if (!count) return null;
+  const shown = school.slice(0, Math.max(0, yours ? max - 1 : max));
+  const more = school.length - shown.length;
+  return {
+    count,
+    heading: fill(copy.widget.todo, { count }),
+    school: shown,
+    yours: yours === 0 ? null : yours === 1 ? copy.widget.yoursOne : fill(copy.widget.yours, { count: yours }),
+    more: more > 0 ? fill(copy.widget.more, { count: more }) : null,
+  };
+}
+
 // Where a child's school day is at `now` (#73), on the plan day itself, in the school's time
 // zone. A scheduled time proves only the schedule, so it never says "dismissed", "arrived" or
 // where a child is. No phase on any other day, for a day the notices leave open, or without times.
@@ -64,6 +83,7 @@ export function describePrepare(view, extra, { day, ticks = {}, mine = [] } = {}
   return {
     ref: view.ref,
     name: view.name,
+    campus: mode === 'campus',
     lead: mode === 'if' ? fill(copy.prepare.bringIf, { name: view.name }) : mode === 'check' ? copy.prepare.bringCheck : null,
     bring,
     reminders,

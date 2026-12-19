@@ -257,6 +257,7 @@ const names = views => new Intl.ListFormat('en-IN', { type: 'conjunction' }).for
 // phases: { [ref]: text } of where each child's day is, only on the day itself (#73).
 export function describeWidget(plan, views, seen = {}, todo = {}, phases = {}) {
   return {
+    day: plan.day,
     date: formatDate(plan.day, 'short'),
     basis: ISO_DATE.test(plan.asOf ?? '')
       ? fill(copy.widget.basis, { asOf: formatDate(plan.asOf, 'short') })
@@ -272,7 +273,7 @@ export function describeWidget(plan, views, seen = {}, todo = {}, phases = {}) {
       line: view.reason,
       hue: hueOf(i),
       open: fill(copy.widget.open, { name: view.name }),
-      todo: todo[view.ref] > 0 ? fill(copy.widget.todo, { count: todo[view.ref] }) : null,
+      todo: todo[view.ref] ?? null, // describeWidgetTodo's short list, or null
       phase: phases[view.ref] ?? null,
       changes: seen[view.ref] === plan.revision ? []
         : view.facts.filter(fact => fact.changed).map(fact => ({ label: fact.label, text: mainLine(fact) })),
@@ -381,6 +382,26 @@ export function calendarEvents(plan, views) {
   return events.sort((a, b) => a.iso.localeCompare(b.iso) || order[a.kind] - order[b.kind]);
 }
 
+// The week in order (#58). A day with nothing dated says so in words, grouped with its
+// neighbours: Unknown, never "no notice", "closed" or "usual".
+function timelineOf(days) {
+  const out = [];
+  for (const day of days) {
+    const last = out[out.length - 1];
+    if (day.items.length) out.push({ ...day, unknown: false });
+    else if (last?.unknown) last.days.push(day);
+    else out.push({ unknown: true, days: [day] });
+  }
+  return out.map(entry => !entry.unknown ? entry : {
+    unknown: true,
+    iso: entry.days[0].iso,
+    when: entry.days[0].when,
+    heading: entry.days.map(d => d.heading).join(' · '),
+    tag: copy.calendar.unknown,
+    text: entry.days.length === 1 ? copy.calendar.unknownOne : copy.calendar.unknownMany,
+  });
+}
+
 // One week, Monday first. offset 0 is the plan day's week; -1 the week before, and so on.
 // ref shows one child's dates (and the notice); null shows everyone's.
 export function describeCalendar(plan, views, { offset = 0, ref = null } = {}) {
@@ -414,6 +435,7 @@ export function describeCalendar(plan, views, { offset = 0, ref = null } = {}) {
     range: fill(copy.calendar.range, { from: formatDate(days[0].iso, 'short'), to: formatDate(days[6].iso, 'short') }),
     days,
     agenda: days.filter(d => d.items.length),
+    timeline: timelineOf(days),
     empty: days.some(d => d.items.length) ? null : copy.calendar.empty,
     covers: fill(copy.calendar.covers, { day: formatDate(plan.day, 'short') }),
   };

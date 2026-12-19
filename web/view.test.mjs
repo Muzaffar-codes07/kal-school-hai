@@ -468,3 +468,22 @@ test('family setup: a family saved on the device is checked field by field, and 
   ];
   for (const saved of bad) assert.equal(parseFamily(saved), null, JSON.stringify(saved));
 });
+
+test('every day of the week is in the calendar timeline; days the plan does not cover say Unknown in words (#58)', () => {
+  const cal = describeCalendar(after, viewsOf(after));
+  const kinds = cal.timeline.map(e => e.unknown ? `?${e.heading}` : e.iso);
+  assert.deepEqual(kinds, [`?${formatDate('2026-01-19', 'short')}`, '2026-01-20', '2026-01-21', '2026-01-22',
+    `?${['2026-01-23', '2026-01-24', '2026-01-25'].map(d => formatDate(d, 'short')).join(' · ')}`]);
+  const unknown = cal.timeline.filter(e => e.unknown);
+  assert.ok(unknown.every(e => e.tag === 'Unknown'));
+  assert.equal(unknown[0].text, copy.calendar.unknownOne);
+  assert.equal(unknown[1].text, copy.calendar.unknownMany);
+  // Never a closure, a usual day or "no notice" without evidence.
+  for (const e of unknown) assert.doesNotMatch(`${e.heading} ${e.text}`, /closed|holiday|usual|no notice|school day/i);
+  // A week with nothing dated is one Unknown line for all seven days.
+  const later = describeCalendar(after, viewsOf(after), { offset: 2 });
+  assert.equal(later.timeline.length, 1);
+  assert.equal(later.timeline[0].heading.split(' · ').length, 7);
+  // Each weekday and date is in the words.
+  assert.match(later.timeline[0].heading, /Mon.*Tue.*Wed.*Thu.*Fri.*Sat.*Sun/);
+});

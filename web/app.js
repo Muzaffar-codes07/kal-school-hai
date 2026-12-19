@@ -12,7 +12,7 @@ import { h, icon } from './dom.js';
 import { renderCalendar, resetCalendar } from './calendar.js';
 import { fetchJson } from './api.js';
 import { store, storedMap } from './store.js';
-import { describeDayPhase, describePrepare, renderPrepare } from './prepare.js';
+import { describeDayPhase, describePrepare, describeWidgetTodo, renderPrepare } from './prepare.js';
 import { sample } from './sample.js';
 import { renderSetup, useReplayFamily } from './setup.js';
 import { sourceLines, whyButton } from './why.js';
@@ -32,6 +32,7 @@ document.documentElement.classList.toggle('widget-only', widgetOnly);
 
 let latest = 0; // sequence number of the newest plan request
 let shown = null; // the plan on screen
+let landed = null; // the widget link whose section has been opened
 let checkedAt = null;
 let shownRequestId = null; // x-request-id of the reply on screen, when the API exposes it
 let changes = null; // what changed at the newest revision, kept while that revision is on screen
@@ -42,8 +43,10 @@ const readKey = `ksh:read:${scope}`; // the revision whose notifications were op
 const shownKey = `ksh:shown:${scope}`; // { [ref]: revision } whose change a child's page has shown (#75)
 const alertsKey = 'ksh:alerts'; // device alerts turned on
 const shownMap = () => storedMap(shownKey);
-const detailKey = 'ksh:widget-detail'; // false: the widget page shows no names or answers (#76)
-const widgetDetail = () => store.get(detailKey) !== false;
+// Hidden by default (#76): the widget page and alerts show names and answers only once the
+// parent switches it on here, on a private screen.
+const detailKey = 'ksh:widget-detail';
+const widgetDetail = () => store.get(detailKey) === true;
 const prepKeys = { ticks: `ksh:ticks:${scope}`, mine: `ksh:mine:${scope}` }; // the parent's own ticks and reminders (#74)
 // How many things are left before school for each child: the widget shows only the count.
 // The clock for #73's day phase. On this computer only, ?now=2026-01-21T09:30 (school time)
@@ -54,8 +57,8 @@ function nowForPhase() {
   return isLocalHost && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(asked ?? '') ? new Date(`${asked}:00+05:30`) : new Date();
 }
 const phasesOf = (plan, views) => Object.fromEntries(views.map(v => [v.ref, describeDayPhase(v, sample[v.ref], plan.day, nowForPhase())?.text ?? null]));
-const todoCounts = (plan, views) => Object.fromEntries(views.map(v => [v.ref,
-  describePrepare(v, sample[v.ref], { day: plan.day, ticks: storedMap(prepKeys.ticks), mine: storedMap(prepKeys.mine)[v.ref] }).left]));
+const todoLists = (plan, views) => Object.fromEntries(views.map(v => [v.ref,
+  describeWidgetTodo(describePrepare(v, sample[v.ref], { day: plan.day, ticks: storedMap(prepKeys.ticks), mine: storedMap(prepKeys.mine)[v.ref] }))]));
 
 // No-break space, so "3:00 pm" never splits across lines.
 const clock = date => date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '\u00a0');
@@ -112,16 +115,21 @@ function route() {
   let hash = '';
   try { hash = decodeURIComponent(location.hash.slice(1)); } catch { /* a malformed link opens the family page */ }
   if (hash === 'you') return { page: 'you' };
-  const ref = hash.startsWith('child-') ? hash.slice(6) : null;
-  return pupils.some(p => p.ref === ref) ? { page: 'child', ref } : { page: 'family' };
+  // child-K, or child-K/prepare/2026-01-21 from the widget's list (#74): an opaque ref, a
+  // section and a date, never a name. A child no longer set up opens the family page.
+  const [target, section, day] = hash.split('/');
+  const ref = target.startsWith('child-') ? target.slice(6) : null;
+  if (!pupils.some(p => p.ref === ref)) return { page: 'family' };
+  return section === 'prepare' ? { page: 'child', ref, section, day: /^\d{4}-\d{2}-\d{2}$/.test(day ?? '') ? day : null } : { page: 'child', ref };
 }
 
 // From the widget alone, a child's row opens the whole page at that child.
-function childHref(ref) {
-  if (!widgetOnly) return `#child-${ref}`;
+function childHref(ref, section) {
+  const hash = section ? `child-${ref}/${section}` : `child-${ref}`;
+  if (!widgetOnly) return `#${hash}`;
   const url = new URL(location.href);
   url.searchParams.delete('view');
-  url.hash = `child-${ref}`;
+  url.hash = hash;
   return url.href;
 }
 
@@ -145,7 +153,7 @@ function render({ fresh = false, focus = false } = {}) {
   renderMeta(header, fresh);
   document.body.dataset.page = at.page;
   if (widgetOnly) {
-    const widget = describeWidget(plan, views, shownMap(), todoCounts(plan, views), phasesOf(plan, views));
+    const widget = describeWidget(plan, views, shownMap(), todoLists(plan, views), phasesOf(plan, views));
     content.replaceChildren(widgetDetail() ? renderWidget(widget) : renderGenericWidget(describeGenericWidget(widget)));
   } else if (at.page === 'child') {
     const index = pupils.findIndex(p => p.ref === at.ref);
@@ -154,6 +162,7 @@ function render({ fresh = false, focus = false } = {}) {
     const updated = new Set(changes?.children.find(c => c.ref === child.ref)?.items.map(item => item.key));
     content.replaceChildren(
       renderChild(child, plan.revision, index, fresh, updated),
+      at.day && at.day !== plan.day && h('p', { class: 'stale-link', role: 'status' }, fill(copy.widget.staleLink, { link: formatDate(at.day, 'short'), day: formatDate(plan.day, 'short') })),
       renderPrepare(child, sample[child.ref], { day: plan.day, keys: prepKeys, site: school.site }),
       renderCalendar(plan, views, child.ref, why));
     markShown(child, plan.revision);
@@ -163,9 +172,16 @@ function render({ fresh = false, focus = false } = {}) {
   } else {
     setTitle(header.day, school.name);
     // Phone and narrow screens: what to act on comes before the calendar. Wide screens place them by grid area.
-    content.replaceChildren(renderWidget(describeWidget(plan, views, shownMap(), todoCounts(plan, views), phasesOf(plan, views))), renderTasks(tasks, plan.revision, formatDate(plan.day, 'short')), renderCalendar(plan, views, null, why));
+    content.replaceChildren(renderWidget(describeWidget(plan, views, shownMap(), todoLists(plan, views), phasesOf(plan, views))), renderTasks(tasks, plan.revision, formatDate(plan.day, 'short')), renderCalendar(plan, views, null, why));
   }
-  if (focus) title.focus();
+  // Opened from the widget's list: go to Before school once, not on every redraw.
+  if (at.section === 'prepare' && landed !== location.hash) {
+    landed = location.hash;
+    const target = $('prep-title');
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.closest('section').scrollIntoView({ block: 'start' });
+  } else if (focus) title.focus();
 }
 
 // The widget's change mark clears once this child's page has been on screen at this revision.
@@ -213,21 +229,31 @@ function renderWidget(widget) {
       h('h2', { class: 'widget-label', id: 'widget-label' }, copy.widget.label),
       h('span', { class: 'widget-date' }, widget.date),
     ),
-    h('ul', { class: 'widget-kids' }, widget.children.map(kid => h('li', {},
-      h('a', { class: `kid hue-${kid.hue}`, href: childHref(kid.ref) },
+    h('ul', { class: 'widget-kids' }, widget.children.map(kid => h('li', { class: 'kid-item' },
+      h('a', { class: `kid hue-${kid.hue}${kid.todo ? ' has-list' : ''}`, href: childHref(kid.ref) },
         h('span', { class: 'avatar', 'aria-hidden': 'true' }, kid.initial),
         h('span', { class: 'kid-top' },
           h('span', { class: 'kid-name' }, kid.name, h('span', { class: 'visually-hidden' }, `, ${kid.grade}:`)),
           h('span', { class: `stamp${kid.settled ? '' : ' is-open'}` }, kid.stamp),
         ),
         h('span', { class: 'kid-line' }, kid.line),
-        kid.todo && h('span', { class: 'kid-todo' }, kid.todo),
         kid.phase && h('span', { class: 'kid-phase' }, kid.phase, h('span', { class: 'muted' }, ` · ${copy.phase.sample}`)),
         kid.changes.map(change => h('span', { class: 'kid-change' },
           h('span', { class: 'chip is-alert' }, copy.widget.changed), ' ',
           h('strong', {}, `${change.label}: `), change.text)),
         h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'),
-      )))),
+      ),
+      // Its own link, to Before school for that day (#74). Ticks stay on the child's page.
+      kid.todo && h('a', { class: 'kid-list', href: childHref(kid.ref, `prepare/${widget.day}`) },
+        h('span', { class: 'visually-hidden' }, `${fill(copy.widget.list, { name: kid.name })}: `),
+        h('span', { class: 'kid-list-head' }, kid.todo.heading,
+          kid.todo.school.length > 0 && h('span', { class: 'chip is-sample' }, copy.widget.sample)),
+        h('ul', {},
+          kid.todo.school.map(text => h('li', {}, text)),
+          kid.todo.yours && h('li', { class: 'is-yours' }, kid.todo.yours)),
+        kid.todo.more && h('span', { class: 'kid-more' }, kid.todo.more),
+        h('span', { class: 'chev', 'aria-hidden': 'true' }, '›')),
+    ))),
     h('p', { class: 'widget-basis' }, widget.basis),
   );
 }

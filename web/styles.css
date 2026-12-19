@@ -342,3 +342,5 @@ body[data-page='you'] .meta-row { display: none; }
 .rows dd { font-weight: 600; text-align: right; }
 .kid-todo { grid-column: 2; font-size: 0.88rem; font-weight: 600; }
 @media (prefers-color-scheme: dark) { .check input { accent-color: #fff; } }
+.kid.is-generic { grid-template-columns: 1fr; min-height: 3.25rem; font-weight: 600; }
+.kid.is-generic .kid-line { grid-column: 1; color: inherit; font-size: 1rem; }

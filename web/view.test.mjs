@@ -6,7 +6,7 @@ import * as copy from './copy.js';
 import { pupils, request, school } from './family.js';
 import {
   ApiError, describeCalendar, describeChild, describeError, describeEvidence, describeHeader, describeNotifications, describeProfile,
-  describeTasks, describeWidget, deviceAlert, diffPlans, formatDate, hueOf,
+  describeGenericWidget, describeTasks, describeWidget, deviceAlert, diffPlans, formatDate, hueOf,
   isSafeUrl, validateEvidence, validatePlan,
 } from './view.js';
 
@@ -410,4 +410,23 @@ test('source lines: notices that disagree keep a line for each side (#60)', () =
   const exam = conflict.facts.find(f => f.key === 'exam');
   assert.deepEqual(exam.evidence, ['S18-exam', 'S20-exam']);
   assert.deepEqual(exam.evidence.map(id => describeEvidence(evidence[id]).date), [formatDate('2026-01-18', 'short'), formatDate('2026-01-20', 'short')]);
+});
+
+test('widget privacy: with details hidden there are no names, classes, counts or answers, only whether a change waits (#76)', () => {
+  const views = viewsOf(after);
+  const generic = describeGenericWidget(describeWidget(after, views, {}, { K: 4 }));
+  assert.deepEqual(Object.keys(generic).sort(), ['date', 'line']);
+  assert.equal(generic.line, 'Update for your family · tap to view');
+  const text = JSON.stringify(generic);
+  for (const view of views) for (const word of [view.name, view.grade, view.stamp, view.reason]) assert.ok(!text.includes(word), word);
+  assert.doesNotMatch(text, /\d+ to do/);
+  // Once the change has been shown, it only offers the plan.
+  assert.equal(describeGenericWidget(describeWidget(after, views, { K: after.revision })).line, 'Your family’s plan · tap to view');
+});
+
+test('widget: two children with the same nickname are told apart by their class (#76)', () => {
+  const [k, m] = viewsOf(after);
+  const twins = describeWidget(after, [k, { ...m, name: k.name }]);
+  assert.deepEqual(twins.children.map(c => c.name), [`${k.name} · ${k.grade}`, `${k.name} · ${m.grade}`]);
+  assert.deepEqual(describeWidget(after, [k, m]).children.map(c => c.name), [k.name, m.name]);
 });

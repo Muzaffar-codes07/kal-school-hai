@@ -248,6 +248,24 @@ export const alerts = {
   unsupported: 'This browser can’t show alerts.',
 };
 
+// What the widget page shows, and clearing this device (#76, #61).
+export const privacy = {
+  heading: 'What the widget shows',
+  explain: 'The widget page is for a home screen that others may see. It can show each child’s name and answer, or only that there is an update. The rest of this app always shows the details.',
+  on: 'The widget shows names and answers.',
+  off: 'The widget shows no names or answers.',
+  show: 'Show names and answers',
+  hide: 'Hide names and answers',
+  update: 'Update for your family · tap to view',
+  ready: 'Your family’s plan · tap to view',
+  device: 'This device',
+  deviceExplain: 'Your reminders, ticks and settings are kept only in this browser.',
+  clear: 'Clear this device',
+  confirm: 'Yes, clear everything',
+  cancel: 'Keep it',
+  cleared: 'Cleared. Nothing from this app is left in this browser.',
+};
+
 // The calendar shows only dates the plan and the notices give. The replay plans one day.
 export const calendar = {
   heading: 'Calendar',

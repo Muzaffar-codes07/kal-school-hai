@@ -62,6 +62,18 @@ The stack is one AWS SAM template in Sydney. All of it has been live since 18 De
 its plans from it. Muzaffar published the 18 January notice there first, and the 20 January notice at 22:17 IST, with
 Shivam's review client.
 
+## AI tools we used
+
+| Tool | Who |
+|---|---|
+| Claude Code | Muzaffar, Shivam, Tuhin |
+| Codex | Muzaffar, Shivam, Tuhin, Vedanshu |
+
+They helped us build the project. The product itself uses no AI model: fixed rules read the notices, and a person checks
+the facts. [CREDITS.md](CREDITS.md) has the details.
+
+The video has no AI-generated images, voice or music.
+
 ## Who vouches for a fact
 
 Shivam checked seven facts against the original notices: two in the 18 January notice and five in the
@@ -124,4 +136,4 @@ The checks are recorded in
 | Callers without permission can't publish | Missing and unlisted sign-ins are refused | Callers who aren't signed in get 403 | |
 | Repeated and competing publications are safe | Retries add no revision. Of two writers at the same moment, one wins | Both notices targeted revision 0. One was accepted and one refused, and repeating them added nothing. Muzaffar ran this on a separate stack with the same API code, not on the parents' site. The AWS logs show that the two requests did not overlap. [Signed off by Vedanshu](https://github.com/Muzaffar-codes07/kal-school-hai/issues/32#issuecomment-7860132226) | |
 | A request can be followed through AWS | | The request ID on the page matches the Lambda log, and its revision matches DynamoDB. [Approved by Vedanshu](https://github.com/Muzaffar-codes07/kal-school-hai/issues/33#issuecomment-7860138499) | |
-| Parents understand the page | | | Tuhin's reader test with three people ([#26](https://github.com/Muzaffar-codes07/kal-school-hai/issues/26)) |
+| Parents understand the page | | | **PENDING:** Tuhin's reader test. No result yet: it needs three readers' answers and times ([#26](https://github.com/Muzaffar-codes07/kal-school-hai/issues/26)) |

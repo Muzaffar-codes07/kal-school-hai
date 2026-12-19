@@ -20,16 +20,14 @@ facts against the original PDFs on 18 December 2026. The other 17 facts are not 
 | Safer errors in the review client | [#49](https://github.com/Muzaffar-codes07/kal-school-hai/pull/49), merged and approved by Vedanshu |
 | MIT License added, as the team decided ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | [LICENSE](../LICENSE), in [#49](https://github.com/Muzaffar-codes07/kal-school-hai/pull/49) |
 | Write-up drafted ([#21](https://github.com/Muzaffar-codes07/kal-school-hai/issues/21)), credits drafted ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | [WRITEUP.md](WRITEUP.md), [CREDITS.md](CREDITS.md) |
+| Names, credit lines, licence and AI tools confirmed by all four ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | [CREDITS.md](CREDITS.md) |
 
 **Pending**
 
 | What | Owner | Then |
 |---|---|---|
-| Credit line, MIT and the copyright line, and any AI tool used for the video, voice, music or images ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | Tuhin | Shivam updates [CREDITS.md](CREDITS.md) |
-| The copyright line ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | Muzaffar | The same |
-| Any other AI tool, including chat assistants ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | Muzaffar | Shivam adds it to [CREDITS.md](CREDITS.md) and the README |
 | Result of the reader test ([#26](https://github.com/Muzaffar-codes07/kal-school-hai/issues/26)) | Tuhin | Shivam adds it to the write-up |
-| The final text | Shivam, after the answers above | Vedanshu checks it ([#15](https://github.com/Muzaffar-codes07/kal-school-hai/issues/15)) and submits ([#16](https://github.com/Muzaffar-codes07/kal-school-hai/issues/16)) |
+| The final text | Shivam, after the reader test result | Vedanshu checks it ([#15](https://github.com/Muzaffar-codes07/kal-school-hai/issues/15)) and submits ([#16](https://github.com/Muzaffar-codes07/kal-school-hai/issues/16)) |
 
 ## For everyone: scope that the circulars do not print
 

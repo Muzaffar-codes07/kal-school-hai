@@ -162,7 +162,8 @@ function render({ fresh = false, focus = false } = {}) {
     content.replaceChildren(renderProfile(describeProfile(pupils, school)));
   } else {
     setTitle(header.day, school.name);
-    content.replaceChildren(renderWidget(describeWidget(plan, views, shownMap(), todoCounts(plan, views), phasesOf(plan, views))), renderCalendar(plan, views, null, why), renderTasks(tasks, plan.revision, formatDate(plan.day, 'short')));
+    // Phone and narrow screens: what to act on comes before the calendar. Wide screens place them by grid area.
+    content.replaceChildren(renderWidget(describeWidget(plan, views, shownMap(), todoCounts(plan, views), phasesOf(plan, views))), renderTasks(tasks, plan.revision, formatDate(plan.day, 'short')), renderCalendar(plan, views, null, why));
   }
   if (focus) title.focus();
 }

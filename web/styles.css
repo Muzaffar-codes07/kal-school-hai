@@ -32,6 +32,8 @@
     color-scheme: dark;
   }
 }
+/* Pastel surfaces stay light in dark mode too, so what sits on them keeps dark ink. */
+.card, .widget, .panel.is-child, .event.is-moved, .kid-change { --ink: #121212; --ink-2: #3e3e3e; --link: #1f4fb3; }
 .hue-lilac { --hue: #e9d6fb; --hue-2: #d7b9f6; }
 .hue-butter { --hue: #fbe8a6; --hue-2: #f3d36a; }
 .hue-mint { --hue: #cdeed5; --hue-2: #a6e0b3; }
@@ -178,7 +180,7 @@ main { max-width: var(--page, 46rem); margin: 0 auto; padding: 1.1rem 1rem 0; di
   border-radius: 999px; border: 2px solid #121212; background: #fff; color: #121212; font-weight: 600; font-size: 0.92rem; text-decoration: none;
 }
 .why:hover, .btn:hover { background: #121212; color: #fff; }
-.btn.ghost { background: transparent; }
+.btn.ghost { background: transparent; color: var(--ink); border-color: var(--ink); }
 .btn.small { min-height: 2.25rem; padding: 0.25rem 0.85rem; }
 .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .card.arrived { animation: ring 1.2s ease; }
@@ -228,7 +230,8 @@ main { max-width: var(--page, 46rem); margin: 0 auto; padding: 1.1rem 1rem 0; di
 .panel .grade { display: block; font-size: 0.9rem; font-weight: 400; color: #3e3e3e; }
 .rows { display: grid; gap: 0.4rem; }
 .rows div { display: flex; justify-content: space-between; gap: 1rem; background: var(--inner); border-radius: 14px; padding: 0.55rem 0.8rem; }
-.rows dt { color: #3e3e3e; } .rows dd { font-weight: 600; }
+.rows dt { color: var(--ink-2); }
+.prepare .rows div { background: var(--canvas); } .rows dd { font-weight: 600; }
 
 .banner { background: var(--surface); border: 2px solid var(--ink); border-radius: 20px; padding: 0.8rem 1rem; display: flex; gap: 0.75rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .problem { background: #f9d4e2; }
@@ -365,7 +368,7 @@ body[data-page='you'] .meta-row { display: none; }
 .choice legend { font-weight: 600; margin-bottom: 0.3rem; padding: 0; }
 .choice label { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.5rem; font-weight: 400; }
 .choice input { width: 1.2rem; height: 1.2rem; accent-color: #121212; }
-.setup-child > .btn { justify-self: start; }
+.setup-child > .btn, .setup-form > .btn { justify-self: start; }
 .form-error:empty { display: none; }
 .form-error { font-weight: 600; }
 @media (prefers-color-scheme: dark) { .choice input { accent-color: #fff; } }

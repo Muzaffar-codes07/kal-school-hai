@@ -204,10 +204,18 @@ h1 .hi {
 .glance-item:hover { border-color: var(--tone, var(--ink)); }
 .glance-item:hover::after { border-color: var(--tone, var(--ink)); }
 .glance-item:active { transform: translateY(1px); }
-#plan .card.arrived { animation: arrive 1.6s ease-out; } /* beats the entrance animation */
+/* The ring sits on its own layer, so the card's entrance animation and stripe are untouched. */
+.card.arrived::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: arrive 1.6s ease-out;
+}
 @keyframes arrive {
-  0%, 40% { box-shadow: 0 0 0 4px var(--tone, var(--focus)), var(--shadow); }
-  100% { box-shadow: 0 0 0 0 var(--tone, var(--focus)), var(--shadow); }
+  0%, 40% { box-shadow: 0 0 0 4px var(--tone); }
+  100% { box-shadow: 0 0 0 0 var(--tone); }
 }
 .glance-name { font: 400 1.3rem/1 var(--display); }
 .glance-stamp {

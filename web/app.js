@@ -175,9 +175,8 @@ function arrive(ref) {
   const card = $(`card-${ref}`);
   if (!card) return;
   card.classList.remove('arrived');
-  void card.offsetWidth; // restart the animation on a second tap
+  void card.offsetWidth; // restart the ring on a second tap
   card.classList.add('arrived');
-  card.addEventListener('animationend', () => card.classList.remove('arrived'), { once: true });
 }
 
 // Folded by default so each child's answer stays near the top; the cards tag what changed.
@@ -274,9 +273,11 @@ function renderBanner(text, { reload = false } = {}) {
 function openWhy(name, fact, revision) {
   // Keep the caution with the line, so the sheet never reads more definite than the card.
   $('why-context').textContent = `${name} · ${fact.label}: ${mainLine(fact)}`;
-  $('why-status').textContent = '';
   $('why-sources').replaceChildren(...fact.evidence.map(id => {
-    const slot = h('section', { class: 'source' });
+    // Each source has its own status line, so a failure is announced with the source it belongs to.
+    const slot = h('section', { class: 'source' },
+      h('p', { class: 'src-status visually-hidden', role: 'status' }),
+      h('div', { class: 'src-body' }));
     loadSource(slot, id, revision);
     return slot;
   }));
@@ -285,15 +286,18 @@ function openWhy(name, fact, revision) {
 
 async function loadSource(slot, id, revision) {
   const key = `${revision}/${id}`;
+  const status = slot.querySelector('.src-status');
+  const body = slot.querySelector('.src-body');
+  status.textContent = '';
   slot.setAttribute('aria-busy', 'true');
-  slot.replaceChildren(h('p', { class: 'loading' }, copy.evidence.loading));
+  body.replaceChildren(h('p', { class: 'loading' }, copy.evidence.loading));
   try {
     if (!sources.has(key)) {
       sources.set(key, getJson(`/revisions/${revision}/evidence/${encodeURIComponent(id)}`)
         .then(record => validateEvidence(record, id)));
     }
     const source = describeEvidence(await sources.get(key));
-    slot.replaceChildren(
+    body.replaceChildren(
       h('p', { class: 'src-title' }, source.title),
       h('p', { class: 'src-where' }, source.where),
       h('p', { class: 'src-summary' }, h('span', { class: 'src-label' }, copy.evidence.summaryLabel), ' ', source.summary),
@@ -302,8 +306,8 @@ async function loadSource(slot, id, revision) {
     );
   } catch {
     sources.delete(key);
-    $('why-status').textContent = copy.evidence.failed;
-    slot.replaceChildren(
+    status.textContent = copy.evidence.failed;
+    body.replaceChildren(
       h('p', {}, copy.evidence.failed),
       h('div', { class: 'actions' },
         h('button', { type: 'button', class: 'btn small', onclick: () => loadSource(slot, id, revision) }, copy.ui.retry),

@@ -70,6 +70,7 @@ a { color: var(--link); text-underline-offset: 0.18em; }
 }
 .rail :focus-visible { outline-color: #fff; }
 .rail-mark { display: none; }
+.brand-logo { display: inline-block; width: 1.75rem; height: 1.75rem; vertical-align: -0.45rem; margin-right: 0.45rem; }
 .people { display: flex; gap: 0.15rem; align-items: center; }
 .rail-end { display: none; }
 .person { display: grid; justify-items: center; gap: 0.15rem; color: #fff; text-decoration: none; font-size: 0.78rem; padding: 0.35rem 0.6rem; border-radius: 999px; min-width: 3.6rem; }
@@ -271,7 +272,8 @@ body[data-page='you'] .meta-row { display: none; }
     position: sticky; top: 1rem; left: auto; bottom: auto; transform: none; height: calc(100vh - 2rem); width: auto; max-width: none;
     border-radius: 36px; padding: 1rem 0.5rem; display: grid; grid-template-rows: auto 1fr; gap: 1.5rem; justify-items: center;
   }
-  .rail-mark { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: #e9d6fb; color: #121212; font-weight: 700; font-size: 1.3rem; }
+  .rail-mark { display: block; width: 3rem; height: 3rem; }
+  .brand-logo { display: none; } /* the rail shows the logo; the light top bar would wash out its pastels */
   .people { flex-direction: column; height: 100%; gap: 0.5rem; }
   .rail-end { display: block; flex: 1; }
   .person { min-width: 5.2rem; padding: 0.5rem 0.4rem; border-radius: 22px; font-size: 0.82rem; }

@@ -6,7 +6,7 @@ import { pupils, request, school } from './family.js';
 import * as copy from './copy.js';
 import {
   describeChild, describeError, describeHeader, describeNotifications, describeProfile, describeTasks,
-  describeWidget, deviceAlert, diffPlans, fill, formatDate, hueOf, isSettled, validatePlan,
+  describeGenericWidget, describeWidget, deviceAlert, diffPlans, fill, formatDate, hueOf, isSettled, validatePlan,
 } from './view.js';
 import { h, icon } from './dom.js';
 import { renderCalendar, resetCalendar } from './calendar.js';
@@ -41,6 +41,8 @@ const readKey = `ksh:read:${scope}`; // the revision whose notifications were op
 const shownKey = `ksh:shown:${scope}`; // { [ref]: revision } whose change a child's page has shown (#75)
 const alertsKey = 'ksh:alerts'; // device alerts turned on
 const shownMap = () => storedMap(shownKey);
+const detailKey = 'ksh:widget-detail'; // false: the widget page shows no names or answers (#76)
+const widgetDetail = () => store.get(detailKey) !== false;
 const prepKeys = { ticks: `ksh:ticks:${scope}`, mine: `ksh:mine:${scope}` }; // the parent's own ticks and reminders (#74)
 // How many things are left before school for each child: the widget shows only the count.
 const todoCounts = (plan, views) => Object.fromEntries(views.map(v => [v.ref,
@@ -123,7 +125,7 @@ function render({ fresh = false, focus = false } = {}) {
   const tasks = describeTasks(views);
   const why = (name, fact) => whyButton(name, fact, plan.revision);
   renderService();
-  renderPeople(at);
+  if (!widgetOnly) renderPeople(at); // the widget page never holds names it doesn't show
   renderBell(describeNotifications(changes, tasks), plan.revision);
   refresh.hidden = false;
   meta.replaceChildren(
@@ -134,7 +136,8 @@ function render({ fresh = false, focus = false } = {}) {
   );
   document.body.dataset.page = at.page;
   if (widgetOnly) {
-    content.replaceChildren(renderWidget(describeWidget(plan, views, shownMap(), todoCounts(plan, views))));
+    const widget = describeWidget(plan, views, shownMap(), todoCounts(plan, views));
+    content.replaceChildren(widgetDetail() ? renderWidget(widget) : renderGenericWidget(describeGenericWidget(widget)));
   } else if (at.page === 'child') {
     const index = pupils.findIndex(p => p.ref === at.ref);
     const child = views[index];
@@ -207,6 +210,21 @@ function renderWidget(widget) {
       )))),
     h('p', { class: 'widget-basis' }, widget.basis),
   );
+}
+
+// The widget page with details hidden: one line and one way into the app (#76).
+function renderGenericWidget(widget) {
+  const url = new URL(location.href);
+  url.searchParams.delete('view');
+  url.hash = 'family';
+  return h('article', { class: 'widget', 'aria-labelledby': 'widget-label' },
+    h('div', { class: 'widget-head' },
+      h('span', { class: 'icon-dot', 'aria-hidden': 'true' }, icon('day')),
+      h('h2', { class: 'widget-label', id: 'widget-label' }, copy.widget.label),
+      h('span', { class: 'widget-date' }, widget.date)),
+    h('a', { class: 'kid is-generic', href: url.href },
+      h('span', { class: 'kid-line' }, widget.line),
+      h('span', { class: 'chev', 'aria-hidden': 'true' }, '›')));
 }
 
 // Everything to act on or check, for everyone, in one list. Alerts first.
@@ -291,7 +309,45 @@ function renderProfile(profile) {
       h('dl', { class: 'rows' }, child.rows.map(row => h('div', {}, h('dt', {}, row.label), h('dd', {}, row.value)))),
     )),
     renderAlertSetting(),
+    renderPrivacySetting(),
+    renderClearDevice(),
   );
+}
+
+// Names and answers on the widget page: on unless the parent hides them (#76).
+function renderPrivacySetting() {
+  const on = widgetDetail();
+  const box = h('section', { class: 'panel', 'aria-labelledby': 'p-privacy' },
+    h('h2', { id: 'p-privacy' }, copy.privacy.heading),
+    h('p', { class: 'muted' }, copy.privacy.explain),
+    h('p', { role: 'status' }, on ? copy.privacy.on : copy.privacy.off));
+  box.append(h('button', {
+    type: 'button', class: 'btn', // the label says what a tap does; the status line says the state
+    onclick: () => { store.set(detailKey, !on); const next = renderPrivacySetting(); box.replaceWith(next); next.querySelector('button').focus(); },
+  }, on ? copy.privacy.hide : copy.privacy.show));
+  return box;
+}
+
+// Everything this app keeps in the browser goes, after a second tap (#61, #76).
+function renderClearDevice() {
+  const status = h('p', { role: 'status' });
+  const actions = h('div', { class: 'actions' });
+  const ask = () => {
+    const yes = h('button', { type: 'button', class: 'btn', onclick: () => {
+      for (const key of Object.keys(localStorage)) if (key.startsWith('ksh:')) localStorage.removeItem(key);
+      schedule();
+      actions.replaceChildren(start());
+      status.textContent = copy.privacy.cleared;
+    } }, copy.privacy.confirm);
+    actions.replaceChildren(yes, h('button', { type: 'button', class: 'btn ghost', onclick: () => { actions.replaceChildren(start()); actions.querySelector('button').focus(); } }, copy.privacy.cancel));
+    yes.focus();
+  };
+  const start = () => h('button', { type: 'button', class: 'btn ghost', onclick: ask }, copy.privacy.clear);
+  actions.append(start());
+  return h('section', { class: 'panel', 'aria-labelledby': 'p-device' },
+    h('h2', { id: 'p-device' }, copy.privacy.device),
+    h('p', { class: 'muted' }, copy.privacy.deviceExplain),
+    actions, status);
 }
 
 // Device alerts: off until the parent turns them on, and only for a newer plan.
@@ -307,7 +363,7 @@ function renderAlertSetting() {
   const on = alertsOn();
   status.textContent = on ? copy.alerts.on : copy.alerts.off;
   box.append(h('button', {
-    type: 'button', class: 'btn', 'aria-pressed': String(on),
+    type: 'button', class: 'btn',
     onclick: async () => {
       if (on) store.set(alertsKey, false);
       else store.set(alertsKey, (await Notification.requestPermission()) === 'granted');
@@ -366,7 +422,7 @@ for (const button of document.querySelectorAll('[data-close]')) button.addEventL
 for (const dialog of [$('why'), inbox]) dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
 window.addEventListener('hashchange', () => { resetCalendar(); if (shown) render({ focus: true }); });
 // A child's page seen, or a tick made, in another tab updates a widget left open here.
-window.addEventListener('storage', event => { if ([shownKey, prepKeys.ticks, prepKeys.mine].includes(event.key) && shown && (widgetOnly || route().page === 'family')) render(); });
+window.addEventListener('storage', event => { if ([shownKey, prepKeys.ticks, prepKeys.mine, detailKey, null].includes(event.key) && shown && (widgetOnly || route().page === 'family')) render(); });
 document.addEventListener('visibilitychange', () => {
   const at = route();
   if (!document.hidden && shown && !widgetOnly && at.page === 'child') {

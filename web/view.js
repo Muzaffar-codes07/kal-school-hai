@@ -262,7 +262,8 @@ export function describeWidget(plan, views, seen = {}, todo = {}) {
       : describeHeader(plan).basis,
     children: views.map((view, i) => ({
       ref: view.ref,
-      name: view.name,
+      // Two children with the same nickname are told apart by their class (#76).
+      name: views.filter(v => v.name === view.name).length > 1 ? `${view.name} · ${view.grade}` : view.name,
       initial: view.name.slice(0, 1).toUpperCase(),
       grade: view.grade,
       stamp: view.stamp,
@@ -275,6 +276,13 @@ export function describeWidget(plan, views, seen = {}, todo = {}) {
         : view.facts.filter(fact => fact.changed).map(fact => ({ label: fact.label, text: mainLine(fact) })),
     })),
   };
+}
+
+// The widget page with details hidden (#76): no names, counts or answers, so nothing about a
+// child shows on a screen others can see. It says only whether a change is waiting.
+export function describeGenericWidget(widget) {
+  const update = widget.children.some(child => child.changes.length > 0);
+  return { date: widget.date, line: update ? copy.privacy.update : copy.privacy.ready };
 }
 
 // Everything a parent has to act on or check, for every child, in one list.

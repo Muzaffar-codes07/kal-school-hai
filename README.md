@@ -8,15 +8,19 @@ Built for [Winter Hacks 2026](https://www.wemakedevs.org/aws/winter).
 
 **The demo:** Wednesday 21 January 2026, using two real notices from Sanskriti School, Delhi. Class VIII goes back to campus, Class IV stays hybrid, and a unit test moves to 22 January. If the older notice arrives last, the answer doesn't change. This is a historical replay with fictional children.
 
-**Status:** the storage and a status check are live on AWS. The family plan still comes from the local mock.
+**Try it:** https://main.d2m1475z9zuogj.amplifyapp.com
+
+**Status:** the page, the API and the storage are live on AWS in Sydney. Both notices were reviewed and published there on 18 December 2026.
 
 ## Start here
 
-You need Node.js 22 or newer. There is nothing to install.
+You need Node.js 22 or newer.
 
 ```sh
-npm test                # checks the shared examples
-npm run mock -- after   # local API at http://127.0.0.1:4174
+npm ci                  # installs the packages
+npm test                # checks the shared examples and the code
+npm run mock -- after   # local API with example replies, at http://127.0.0.1:4174
+npm run web             # in a second terminal: the page, at http://127.0.0.1:4175
 ```
 
 [contracts/README.md](contracts/README.md) explains the requests and replies. [docs/TEAM.md](docs/TEAM.md) has everyone's tasks and deadlines.

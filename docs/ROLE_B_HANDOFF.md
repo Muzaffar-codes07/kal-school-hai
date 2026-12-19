@@ -25,10 +25,9 @@ facts against the original PDFs on 18 December 2026. The other 17 facts are not 
 
 | What | Owner | Then |
 |---|---|---|
-| Full name, credit line, MIT and the copyright line, and any AI tool used for the video, voice, music or images ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | Tuhin | Shivam updates [CREDITS.md](CREDITS.md) |
-| Full name ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | Vedanshu | The same |
+| Credit line, MIT and the copyright line, and any AI tool used for the video, voice, music or images ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | Tuhin | Shivam updates [CREDITS.md](CREDITS.md) |
 | The copyright line ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | Muzaffar | The same |
-| Any other AI tool, including chat assistants ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | Tuhin, Vedanshu, Muzaffar | Shivam adds it to [CREDITS.md](CREDITS.md) and the README |
+| Any other AI tool, including chat assistants ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | Muzaffar | Shivam adds it to [CREDITS.md](CREDITS.md) and the README |
 | Result of the reader test ([#26](https://github.com/Muzaffar-codes07/kal-school-hai/issues/26)) | Tuhin | Shivam adds it to the write-up |
 | The final text | Shivam, after the answers above | Vedanshu checks it ([#15](https://github.com/Muzaffar-codes07/kal-school-hai/issues/15)) and submits ([#16](https://github.com/Muzaffar-codes07/kal-school-hai/issues/16)) |
 

@@ -65,9 +65,9 @@ Taken from the [task plan](TEAM.md), merged pull requests and open ones.
 
 | Person | Line above | Full name for the submission |
 |---|---|---|
-| Vedanshu | Confirmed in the approval of #49 | PENDING CONFIRMATION |
+| Vedanshu | Confirmed in the approval of #49 | Vedanshu Nishad |
 | Shivam | Confirmed by Shivam, 19 December 2026 | Shivam Jaiswal |
-| Tuhin | PENDING CONFIRMATION | PENDING CONFIRMATION |
+| Tuhin | PENDING CONFIRMATION | Tuhin Samanta |
 | Muzaffar | Confirmed by Muzaffar, 19 December 2026 | Mohammed Muzaffar |
 
 ## AI
@@ -93,7 +93,7 @@ the facts. No AI model is called by the website, the API or the review client.
 **PENDING CONFIRMATION:**
 
 - **Tuhin:** was any AI tool used for the video, its voice, music or images?
-- **Tuhin, Vedanshu and Muzaffar:** any other tool, including chat assistants, counts and must be listed.
+- **Muzaffar:** any other tool, including chat assistants, counts and must be listed.
 
 ## AWS services
 

@@ -356,11 +356,14 @@ export function calendarEvents(plan, views) {
   if (utc(plan.asOf)) events.push({ iso: plan.asOf, kind: 'notice', ref: null, title: copy.calendar.notice, text: null });
   views.forEach((view, i) => {
     const who = { ref: view.ref, name: view.name, hue: hueOf(i) };
-    events.push({ ...who, iso: plan.day, kind: 'plan', title: `${view.name} · ${view.stamp}`, text: view.reason, settled: isSettled(view) });
+    // How sure the day is comes from the evidence, never from how far away it is (#58).
+    const basis = view.facts.some(f => f.conflict) ? copy.calendar.basis.conflict
+      : isSettled(view) ? copy.calendar.basis.confirmed : copy.calendar.basis.open;
+    events.push({ ...who, iso: plan.day, kind: 'plan', title: `${view.name} · ${view.stamp}`, text: view.reason, settled: isSettled(view), basis });
     const raw = plan.children.find(c => c.ref === view.ref)?.exam;
     const fact = view.facts.find(f => f.key === 'exam');
     if (raw?.state !== 'KNOWN' || raw.value !== 'MOVED' || !utc(raw.newDate) || !fact) return;
-    events.push({ ...who, iso: raw.newDate, kind: 'moved', title: `${view.name} · ${fact.label}`, text: mainLine(fact), fact });
+    events.push({ ...who, iso: raw.newDate, kind: 'moved', title: `${view.name} · ${fact.label}`, text: mainLine(fact), fact, basis: copy.calendar.basis.confirmed });
     if (utc(raw.originalDate) && raw.originalDate !== raw.newDate) {
       events.push({ ...who, iso: raw.originalDate, kind: 'was', title: `${view.name} · ${fact.label}`, text: fill(copy.calendar.wasDue, { to: formatDate(raw.newDate, 'short') }) });
     }

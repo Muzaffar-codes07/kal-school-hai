@@ -276,6 +276,9 @@ export const calendar = {
   notice: 'Latest notice used for this plan',
   wasDue: 'Was due this day. Moved to {to}.',
   when: { past: 'Earlier', plan: 'Plan day', later: 'Coming up' },
+  // Certainty in words, from the evidence (#58). There is no "usual timetable" line: no
+  // timetable source exists yet, and a day without a notice is never shown as a school day.
+  basis: { confirmed: 'Confirmed by notice', conflict: 'Notices disagree', open: 'Not settled by the notices' },
   // Says "this plan": an older notice may exist that this plan doesn't use (S18 after S20).
   empty: 'This plan has nothing dated in this week.',
   covers: 'This replay plans {day} only. Other days show only dates the notices give.',

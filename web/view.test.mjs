@@ -7,7 +7,7 @@ import { pupils, request, school } from './family.js';
 import {
   ApiError, describeCalendar, describeChild, describeError, describeEvidence, describeHeader, describeNotifications, describeProfile,
   describeGenericWidget, describeTasks, describeWidget, deviceAlert, diffPlans, formatDate, hueOf,
-  isSafeUrl, validateEvidence, validatePlan,
+  isSafeUrl, isSettled, validateEvidence, validatePlan,
 } from './view.js';
 
 const load = path => JSON.parse(readFileSync(new URL(`../contracts/${path}`, import.meta.url), 'utf8'));
@@ -429,4 +429,21 @@ test('widget: two children with the same nickname are told apart by their class 
   const twins = describeWidget(after, [k, { ...m, name: k.name }]);
   assert.deepEqual(twins.children.map(c => c.name), [`${k.name} · ${k.grade}`, `${k.name} · ${m.grade}`]);
   assert.deepEqual(describeWidget(after, [k, m]).children.map(c => c.name), [k.name, m.name]);
+});
+
+test('calendar certainty comes from the evidence, in words, never from distance (#58)', () => {
+  const items = describeCalendar(after, viewsOf(after)).agenda.flatMap(d => d.items);
+  const basisOf = (kind, ref) => items.find(i => i.kind === kind && i.ref === ref)?.basis;
+  assert.equal(basisOf('plan', 'K'), 'Confirmed by notice');
+  assert.equal(basisOf('plan', 'M'), 'Confirmed by notice');
+  assert.equal(basisOf('moved', 'K'), 'Confirmed by notice'); // two days out, still full strength
+  assert.equal(basisOf('notice', null), undefined);
+  for (const sample of samples) {
+    const views = sample.body.children.map(c => describeChild(c, pupilFor(sample.file, c.ref)));
+    for (const item of describeCalendar(sample.body, views).agenda.flatMap(d => d.items).filter(i => i.kind === 'plan')) {
+      const view = views.find(v => v.ref === item.ref);
+      const expected = view.facts.some(f => f.conflict) ? 'Notices disagree' : isSettled(view) ? 'Confirmed by notice' : 'Not settled by the notices';
+      assert.equal(item.basis, expected, `${sample.file} ${item.ref}`);
+    }
+  }
 });

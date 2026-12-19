@@ -12,7 +12,7 @@ import { h, icon } from './dom.js';
 import { renderCalendar, resetCalendar } from './calendar.js';
 import { fetchJson } from './api.js';
 import { store, storedMap } from './store.js';
-import { describePrepare, renderPrepare } from './prepare.js';
+import { describeDayPhase, describePrepare, renderPrepare } from './prepare.js';
 import { sample } from './sample.js';
 import { renderSetup, useReplayFamily } from './setup.js';
 import { sourceLines, whyButton } from './why.js';
@@ -46,6 +46,14 @@ const detailKey = 'ksh:widget-detail'; // false: the widget page shows no names 
 const widgetDetail = () => store.get(detailKey) !== false;
 const prepKeys = { ticks: `ksh:ticks:${scope}`, mine: `ksh:mine:${scope}` }; // the parent's own ticks and reminders (#74)
 // How many things are left before school for each child: the widget shows only the count.
+// The clock for #73's day phase. On this computer only, ?now=2026-01-21T09:30 (school time)
+// previews a replay day; anywhere else the real clock is used, so the replay never shows one.
+const isLocalHost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+function nowForPhase() {
+  const asked = new URLSearchParams(location.search).get('now');
+  return isLocalHost && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(asked ?? '') ? new Date(`${asked}:00+05:30`) : new Date();
+}
+const phasesOf = (plan, views) => Object.fromEntries(views.map(v => [v.ref, describeDayPhase(v, sample[v.ref], plan.day, nowForPhase())?.text ?? null]));
 const todoCounts = (plan, views) => Object.fromEntries(views.map(v => [v.ref,
   describePrepare(v, sample[v.ref], { day: plan.day, ticks: storedMap(prepKeys.ticks), mine: storedMap(prepKeys.mine)[v.ref] }).left]));
 
@@ -137,7 +145,7 @@ function render({ fresh = false, focus = false } = {}) {
   renderMeta(header, fresh);
   document.body.dataset.page = at.page;
   if (widgetOnly) {
-    const widget = describeWidget(plan, views, shownMap(), todoCounts(plan, views));
+    const widget = describeWidget(plan, views, shownMap(), todoCounts(plan, views), phasesOf(plan, views));
     content.replaceChildren(widgetDetail() ? renderWidget(widget) : renderGenericWidget(describeGenericWidget(widget)));
   } else if (at.page === 'child') {
     const index = pupils.findIndex(p => p.ref === at.ref);
@@ -154,7 +162,7 @@ function render({ fresh = false, focus = false } = {}) {
     content.replaceChildren(renderProfile(describeProfile(pupils, school)));
   } else {
     setTitle(header.day, school.name);
-    content.replaceChildren(renderWidget(describeWidget(plan, views, shownMap(), todoCounts(plan, views))), renderCalendar(plan, views, null, why), renderTasks(tasks, plan.revision, formatDate(plan.day, 'short')));
+    content.replaceChildren(renderWidget(describeWidget(plan, views, shownMap(), todoCounts(plan, views), phasesOf(plan, views))), renderCalendar(plan, views, null, why), renderTasks(tasks, plan.revision, formatDate(plan.day, 'short')));
   }
   if (focus) title.focus();
 }
@@ -213,6 +221,7 @@ function renderWidget(widget) {
         ),
         h('span', { class: 'kid-line' }, kid.line),
         kid.todo && h('span', { class: 'kid-todo' }, kid.todo),
+        kid.phase && h('span', { class: 'kid-phase' }, kid.phase, h('span', { class: 'muted' }, ` · ${copy.phase.sample}`)),
         kid.changes.map(change => h('span', { class: 'kid-change' },
           h('span', { class: 'chip is-alert' }, copy.widget.changed), ' ',
           h('strong', {}, `${change.label}: `), change.text)),
@@ -462,3 +471,6 @@ $('school').textContent = school.name;
 renderService();
 schedule();
 load();
+// A widget page left open moves on through the day (#73). Only the widget page: elsewhere a
+// redraw could take focus from the parent.
+if (widgetOnly) setInterval(() => { if (shown && !document.hidden) render(); }, 60_000);

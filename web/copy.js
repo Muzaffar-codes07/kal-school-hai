@@ -171,6 +171,14 @@ export const prepare = {
   sampleNote: 'Lines marked Sample show how this will look. They are not from the school’s notices yet.',
 };
 
+// Where a child's school day is, on that day only (#73). Times are scheduled, never confirmed.
+export const phase = {
+  before: 'Before school · starts {start}',
+  during: 'School day · scheduled to end {end}',
+  after: 'Scheduled end {end} · time passed',
+  sample: 'sample times',
+};
+
 // The compact source line under each fact on a child's page (#60).
 export const sources = {
   school: 'School notice',

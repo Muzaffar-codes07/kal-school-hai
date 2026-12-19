@@ -18,6 +18,28 @@ export function clock12(hhmm) {
   return `${hour % 12 || 12}:${m[2]}\u00a0${hour < 12 ? 'am' : 'pm'}`;
 }
 
+// Where a child's school day is at `now` (#73), on the plan day itself, in the school's time
+// zone. A scheduled time proves only the schedule, so it never says "dismissed", "arrived" or
+// where a child is. No phase on any other day, for a day the notices leave open, or without times.
+const SCHOOL_TZ = 'Asia/Kolkata';
+export function schoolClock(now) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: SCHOOL_TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(now).map(p => [p.type, p.value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+}
+
+export function describeDayPhase(view, extra, day, now) {
+  if (!(now instanceof Date) || Number.isNaN(now.getTime()) || view.tone === 'check') return null;
+  const { start, end } = extra?.times ?? {};
+  if (!clock12(start) || !clock12(end) || start >= end) return null;
+  const at = schoolClock(now);
+  if (at.date !== day) return null;
+  if (at.time < start) return { phase: 'before', text: fill(copy.phase.before, { start: clock12(start) }) };
+  if (at.time < end) return { phase: 'during', text: fill(copy.phase.during, { end: clock12(end) }) };
+  return { phase: 'after', text: fill(copy.phase.after, { end: clock12(end) }) };
+}
+
 // view: describeChild's result. extra: this child's entry in web/sample.js.
 // A tick belongs to the child, the day and the item's words, so changed words start unticked.
 export function describePrepare(view, extra, { day, ticks = {}, mine = [] } = {}) {

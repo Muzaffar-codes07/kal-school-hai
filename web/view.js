@@ -254,7 +254,8 @@ const names = views => new Intl.ListFormat('en-IN', { type: 'conjunction' }).for
 // seen: { [ref]: revision } of changes already shown. Only the plan's own changes count, never
 // news or weather, and each keeps its caution (mainLine), so the row is never more definite than the card.
 // todo: { [ref]: count } of things still to do before school (#74). Only the count shows here.
-export function describeWidget(plan, views, seen = {}, todo = {}) {
+// phases: { [ref]: text } of where each child's day is, only on the day itself (#73).
+export function describeWidget(plan, views, seen = {}, todo = {}, phases = {}) {
   return {
     date: formatDate(plan.day, 'short'),
     basis: ISO_DATE.test(plan.asOf ?? '')
@@ -272,6 +273,7 @@ export function describeWidget(plan, views, seen = {}, todo = {}) {
       hue: hueOf(i),
       open: fill(copy.widget.open, { name: view.name }),
       todo: todo[view.ref] > 0 ? fill(copy.widget.todo, { count: todo[view.ref] }) : null,
+      phase: phases[view.ref] ?? null,
       changes: seen[view.ref] === plan.revision ? []
         : view.facts.filter(fact => fact.changed).map(fact => ({ label: fact.label, text: mainLine(fact) })),
     })),

@@ -73,9 +73,19 @@ test('after S20: Mira stays hybrid and the school request never reads as a rule'
   const ask = factOf(mira, 'request');
   assert.match(ask.text, /request, not a rule/);
   assert.doesNotMatch(ask.text, /\b(must|required|compulsory|have to)\b/i);
+  assert.equal(ask.stress, copy.valueStress.request.PREFER_CAMPUS, 'the not-a-rule sentence gets its own line');
+  assert(ask.text.endsWith(ask.stress), 'the stressed line is display only: the words stay the same');
   const exam = factOf(mira, 'exam');
   assert(exam.muted);
   assert.deepEqual(exam.evidence, [], 'no notice is offered as proof of the parent’s own answer');
+});
+
+test('every stressed sentence is the exact end of its value', () => {
+  for (const [key, byValue] of Object.entries(copy.valueStress)) {
+    for (const [value, stress] of Object.entries(byValue)) {
+      assert(copy.values[key][value].endsWith(stress), `${key}.${value}`);
+    }
+  }
 });
 
 test('before S20: the test is postponed without a date and the bus is unknown', () => {

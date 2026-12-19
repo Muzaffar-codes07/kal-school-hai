@@ -73,7 +73,8 @@ async function fetchJson(path, init = {}) {
 
 const getJson = async (path, init) => (await fetchJson(path, init)).body;
 
-const clock = date => date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+// No-break space, so "3:00 pm" never splits across lines.
+const clock = date => date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '\u00a0');
 
 function setBusy(busy) {
   refresh.disabled = busy;
@@ -134,14 +135,18 @@ function renderPlan(plan, fresh) {
   refresh.hidden = false;
   meta.replaceChildren(
     h('span', {}, header.basis),
-    h('span', { class: 'checked' }, fill(copy.header.checked, { time: clock(checkedAt) })),
+    // A recheck that finds the same plan says so; otherwise it would look as if nothing happened.
+    h('span', { class: `checked${fresh ? '' : ' is-same'}` },
+      fill(fresh ? copy.header.checked : copy.header.checkedSame, { time: clock(checkedAt) })),
   );
   const views = pupils.map(pupil => describeChild(plan.children.find(c => c.ref === pupil.ref), pupil));
   const cards = views.map((view, i) => {
     const updated = new Set(changes?.children.find(c => c.ref === view.ref)?.items.map(item => item.key));
     return renderChild(view, plan.revision, i, fresh, updated);
   });
-  main.replaceChildren(renderGlance(views), ...(changes ? [renderChanges(changes)] : []), ...cards);
+  // Checking again on the same revision keeps an open What changed panel open.
+  const keepOpen = !fresh && Boolean(main.querySelector('details.changes')?.open);
+  main.replaceChildren(renderGlance(views), ...(changes ? [renderChanges(changes, keepOpen)] : []), ...cards);
 }
 
 // Every child's answer before the details: on a phone the second card starts below the fold.
@@ -149,7 +154,7 @@ function renderGlance(views) {
   const [before, after] = copy.ui.whyHint.split('{why}');
   return h('nav', { class: 'glance', 'aria-label': copy.ui.glance },
     h('ul', {}, views.map(view => h('li', {},
-      h('a', { class: `glance-item tone-${view.tone}`, href: `#card-${view.ref}` },
+      h('a', { class: `glance-item tone-${view.tone}`, href: `#card-${view.ref}`, onclick: () => arrive(view.ref) },
         h('span', { class: 'glance-name' }, view.name),
         h('span', { class: 'glance-stamp' }, view.stamp),
       ),
@@ -158,8 +163,24 @@ function renderGlance(views) {
   );
 }
 
+// The closing sentence a parent must not miss gets its own line. The words are unchanged.
+function valueText(fact) {
+  if (!fact.stress) return fact.text;
+  const lead = fact.text.slice(0, -fact.stress.length).trimEnd();
+  return h('span', {}, lead, ' ', h('strong', { class: 'stress' }, fact.stress));
+}
+
+// After a jump from the glance strip, mark the card briefly so the eye lands on it.
+function arrive(ref) {
+  const card = $(`card-${ref}`);
+  if (!card) return;
+  card.classList.remove('arrived');
+  void card.offsetWidth; // restart the ring on a second tap
+  card.classList.add('arrived');
+}
+
 // Folded by default so each child's answer stays near the top; the cards tag what changed.
-function renderChanges(diff) {
+function renderChanges(diff, open = false) {
   if (diff.nothing) {
     return h('section', { class: 'changes', 'aria-labelledby': 'changes-title' },
       h('h2', { id: 'changes-title' }, copy.changes.heading),
@@ -167,7 +188,7 @@ function renderChanges(diff) {
       h('p', { class: 'changes-none' }, diff.nothing),
     );
   }
-  return h('details', { class: 'changes' },
+  return h('details', { class: 'changes', open },
     h('summary', {},
       h('h2', {}, copy.changes.heading),
       h('span', { class: 'changes-since' }, diff.summary),
@@ -203,7 +224,7 @@ function renderChild(view, revision, index, fresh, updated = new Set()) {
   h('dt', {}, fact.label, tag(fact.key)),
   h('dd', {},
     // Changed text sits in an inline <mark> so the highlighter follows each wrapped line.
-    h('span', { class: 'value' }, fact.changed ? h('mark', {}, fact.text) : fact.text),
+    h('span', { class: 'value' }, fact.changed ? h('mark', {}, fact.text) : valueText(fact)),
     fact.note && h('span', { class: `note${fact.strike ? ' strike' : ''}` }, fact.note),
     fact.caution && h('span', { class: 'note caution' }, fact.caution),
     fact.evidence.length > 0 && h('button', {
@@ -253,7 +274,10 @@ function openWhy(name, fact, revision) {
   // Keep the caution with the line, so the sheet never reads more definite than the card.
   $('why-context').textContent = `${name} · ${fact.label}: ${mainLine(fact)}`;
   $('why-sources').replaceChildren(...fact.evidence.map(id => {
-    const slot = h('section', { class: 'source' });
+    // Each source has its own status line, so a failure is announced with the source it belongs to.
+    const slot = h('section', { class: 'source' },
+      h('p', { class: 'src-status visually-hidden', role: 'status' }),
+      h('div', { class: 'src-body' }));
     loadSource(slot, id, revision);
     return slot;
   }));
@@ -262,15 +286,18 @@ function openWhy(name, fact, revision) {
 
 async function loadSource(slot, id, revision) {
   const key = `${revision}/${id}`;
+  const status = slot.querySelector('.src-status');
+  const body = slot.querySelector('.src-body');
+  status.textContent = '';
   slot.setAttribute('aria-busy', 'true');
-  slot.replaceChildren(h('p', { class: 'loading' }, copy.evidence.loading));
+  body.replaceChildren(h('p', { class: 'loading' }, copy.evidence.loading));
   try {
     if (!sources.has(key)) {
       sources.set(key, getJson(`/revisions/${revision}/evidence/${encodeURIComponent(id)}`)
         .then(record => validateEvidence(record, id)));
     }
     const source = describeEvidence(await sources.get(key));
-    slot.replaceChildren(
+    body.replaceChildren(
       h('p', { class: 'src-title' }, source.title),
       h('p', { class: 'src-where' }, source.where),
       h('p', { class: 'src-summary' }, h('span', { class: 'src-label' }, copy.evidence.summaryLabel), ' ', source.summary),
@@ -279,7 +306,8 @@ async function loadSource(slot, id, revision) {
     );
   } catch {
     sources.delete(key);
-    slot.replaceChildren(
+    status.textContent = copy.evidence.failed;
+    body.replaceChildren(
       h('p', {}, copy.evidence.failed),
       h('div', { class: 'actions' },
         h('button', { type: 'button', class: 'btn small', onclick: () => loadSource(slot, id, revision) }, copy.ui.retry),
@@ -295,5 +323,6 @@ $('why-close').addEventListener('click', () => sheet.close());
 sheet.addEventListener('click', event => { if (event.target === sheet) sheet.close(); });
 refresh.addEventListener('click', load);
 dayEl.textContent = formatDate(request.day);
+$('school').textContent = school.name;
 renderService();
 load();

@@ -91,6 +91,7 @@ body {
   background: var(--tape);
   transform: rotate(-1.5deg);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  text-wrap: balance;
 }
 
 h1 {
@@ -106,17 +107,34 @@ h1 .hi {
   color: var(--ink-soft);
 }
 
-.day { margin: 1.1rem 0 0.4rem; font: 700 1.3rem/1.3 var(--body); }
+.day { margin: 1.1rem 0 0.4rem; font: 700 1.3rem/1.3 var(--body); text-wrap: balance; }
+/* The school, so the date is never read without it. */
+.school { display: block; margin-top: 0.15rem; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.02em; color: var(--ink-soft); }
+.meta .checked.is-same { animation: same-plan 1.2s ease-out; }
+@keyframes same-plan { from { background: var(--tape); } to { background: transparent; } }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .day span { background: linear-gradient(transparent 58%, var(--tape) 58%); padding: 0 0.15rem; }
+.day .school { background: none; padding: 0; }
 
 .meta-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.6rem 0.75rem;
 }
 
+/* The button drops below on a small phone or with large text, instead of squeezing the lines. */
 .meta {
+  flex: 1 1 10rem;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -169,6 +187,35 @@ h1 .hi {
   border: 1px solid var(--edge);
   border-radius: 4px 4px 12px 4px;
   box-shadow: inset 4px 0 0 var(--tone, var(--ink)), var(--shadow);
+}
+.glance-item { position: relative; padding-right: 2rem; transition: transform 0.12s ease, border-color 0.12s ease; }
+/* A small down chevron: the strip jumps to each child's card. */
+.glance-item::after {
+  content: '';
+  position: absolute;
+  right: 0.85rem;
+  top: 50%;
+  width: 0.45rem;
+  height: 0.45rem;
+  border: solid var(--ink-soft);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-70%) rotate(45deg);
+}
+.glance-item:hover { border-color: var(--tone, var(--ink)); }
+.glance-item:hover::after { border-color: var(--tone, var(--ink)); }
+.glance-item:active { transform: translateY(1px); }
+/* The ring sits on its own layer, so the card's entrance animation and stripe are untouched. */
+.card.arrived::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: arrive 1.6s ease-out;
+}
+@keyframes arrive {
+  0%, 40% { box-shadow: 0 0 0 4px var(--tone); }
+  100% { box-shadow: 0 0 0 0 var(--tone); }
 }
 .glance-name { font: 400 1.3rem/1 var(--display); }
 .glance-stamp {
@@ -273,6 +320,15 @@ h1 .hi {
 
 .value { grid-column: 1; font-weight: 700; }
 .note { grid-column: 1; font-size: 0.9rem; color: var(--ink-soft); }
+.stress {
+  display: block;
+  width: fit-content;
+  margin-top: 0.35rem;
+  padding: 0.05rem 0.5rem;
+  border-left: 3px solid var(--tone, var(--ink));
+  background: var(--paper);
+  text-wrap: balance;
+}
 .note.strike { text-decoration: line-through 1.5px var(--test); }
 
 .is-unknown .value { font-weight: 400; font-style: italic; color: var(--ink-soft); }
@@ -298,6 +354,15 @@ h1 .hi {
   cursor: pointer;
 }
 .why:hover { background: var(--ink); color: var(--card); }
+
+/* A narrow row (small phone, large text): Why? goes under the text, so the answer and its
+   caution keep the full width. The query is on the row's own width, in rem, so large text
+   triggers it too. A normal 390px phone keeps Why? beside the text. */
+.fact { container-type: inline-size; }
+@container (max-width: 16rem) {
+  .fact dd { grid-template-columns: 1fr; }
+  .fact .why { grid-column: 1; grid-row: auto; justify-self: start; margin-top: 0.45rem; }
+}
 
 /* What changed: a teacher's red-pen correction slip above the cards. */
 
@@ -437,7 +502,7 @@ h1 .hi {
   color: var(--ink-soft);
 }
 .colophon p { margin: 0 0 0.5rem; }
-.service { font-family: ui-monospace, 'Cascadia Mono', Menlo, monospace; font-size: 0.78rem; }
+.service { font-family: ui-monospace, 'Cascadia Mono', Menlo, monospace; font-size: 0.78rem; overflow-wrap: anywhere; }
 
 /* Evidence sheet: slides up from the bottom on a phone. */
 
@@ -484,8 +549,9 @@ h1 .hi {
   border-radius: 6px;
 }
 .source p { margin: 0; }
-.src-title { font-weight: 700; }
-.src-where { margin: 0.1rem 0 0.6rem !important; font-size: 0.85rem; color: var(--ink-soft); }
+.src-title { font-weight: 400; }
+/* Page and point: what the parent needs to find the line in the PDF. */
+.src-where { margin: 0.15rem 0 0.6rem !important; font-size: 0.95rem; font-weight: 700; color: var(--ink); }
 .src-summary { margin-bottom: 0.85rem !important; }
 .src-label {
   font-size: 0.7rem;

@@ -181,6 +181,7 @@ export const widget = {
   label: 'School day',
   open: 'Open {name}’s plan',
   basis: 'From notices up to {asOf}',
+  changed: 'Changed',
 };
 
 export const tasks = {

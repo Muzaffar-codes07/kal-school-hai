@@ -367,3 +367,26 @@ test('calendar: before S20 the test has no new date, so nothing is placed after 
   assert.deepEqual(cal.agenda.map(d => d.iso), ['2026-01-21']); // S18 was a Sunday, the week before
   assert.equal(describeCalendar(before, viewsOf(before), { offset: -1 }).agenda[0].iso, '2026-01-18');
 });
+
+test('widget: a published change marks only that child, keeps its caution, and clears once shown at that revision (#75)', () => {
+  const views = viewsOf(after);
+  const widget = describeWidget(after, views);
+  const kabir = widget.children.find(c => c.ref === 'K');
+  const mira = widget.children.find(c => c.ref === 'M');
+  assert.equal(kabir.changes.length, 1);
+  assert.equal(kabir.changes[0].label, 'Test');
+  assert.match(kabir.changes[0].text, /moved to Thu,\u00a022\u00a0Jan/);
+  assert.match(kabir.changes[0].text, /Check that this includes Kabir’s class/);
+  assert.deepEqual(mira.changes, []);
+  // Shown at this revision: cleared. Shown at an older revision, or another child shown: still marked.
+  assert.deepEqual(describeWidget(after, views, { K: after.revision }).children.find(c => c.ref === 'K').changes, []);
+  assert.equal(describeWidget(after, views, { K: after.revision - 1 }).children.find(c => c.ref === 'K').changes.length, 1);
+  assert.equal(describeWidget(after, views, { M: after.revision }).children.find(c => c.ref === 'K').changes.length, 1);
+});
+
+test('widget: before S20 the postponed test is marked without inventing a date (#75)', () => {
+  const kabir = describeWidget(before, viewsOf(before)).children.find(c => c.ref === 'K');
+  assert.equal(kabir.changes.length, 1);
+  assert.doesNotMatch(kabir.changes[0].text, /22/);
+  assert.doesNotMatch(kabir.changes[0].text, RAW);
+});

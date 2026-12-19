@@ -1,7 +1,7 @@
 # Kal School Hai? Project write-up
 
-Draft for the submission (#21), 18 December 2026. The table under "What has been tested" says what is not
-proven yet. Update it, and the line under "How AWS is used", once the live run is done.
+Draft for the submission (#21), updated on 18 December 2026 after the live run. The table under "What has been
+tested" keeps local tests and live AWS runs apart, and says what is still open.
 
 ## The problem
 
@@ -27,19 +27,27 @@ Where the notice is silent, the page says so. No pickup time is printed, so none
 
 1. **Read.** A command splits the PDF into numbered blocks, and fixed rules turn known sentences into facts. No AI
    model is used. A sentence the rules don't know is listed and stops publication.
-2. **Check.** Each fact keeps its exact sentence, page and block. The tool reads that sentence again and refuses a
-   fact that contradicts it. The PDF's SHA-256 is stored, so a changed file is noticed.
-3. **Review.** A person compares the facts with the original. If a notice leaves something open, the person's
-   choice is saved with their name and a note, and stays visible as a warning.
-4. **Publish.** The review client sends the draft. To publish, it must name every clause that was reviewed, for that
-   exact draft version. The API checks the AWS sign-in, the source, the dates, the classes and the list.
-5. **Decide.** For each child and topic, the newest notice that applies to that class and day wins. An old notice
-   that arrives late can't undo a newer one. If two notices of the same day disagree, the plan says so.
+2. **Check.** Each fact is a small record: topic, value, classes, dates, and the exact sentence, page and block it
+   came from. The tool reads that sentence again and refuses a fact that contradicts it. The PDF's SHA-256 is
+   stored, so a changed file is noticed.
+3. **Review.** A person compares the facts with the original and can confirm, correct or flag each one. If a notice
+   leaves something open, the person's choice is saved with their name and a note, and stays visible as a warning.
+4. **Publish.** The review client sends the draft, and the API gives it a version number. To publish, the client must
+   name every clause that was reviewed, for that exact version. The API checks the AWS sign-in, the source, the
+   dates, the classes and the list. A missing, extra or repeated clause, or an older version, is refused. So a wrong
+   field can be corrected before publishing: the corrected draft gets a new version, and the wrong one can't be
+   published any more.
+5. **Decide.** Notices of the same school and series are compared by issue date. For each class, topic and original test
+   date, the latest one that applies wins. The order in which they arrive doesn't matter, so an old notice
+   forwarded late can't undo a newer one. If two equally recent notices give different test dates, the plan
+   shows both sources and no date.
 6. **Show.** Both children are answered from the same saved revision, and "What changed" compares it with the last
    plan the parent saw.
 
 Publishing is safe to repeat. If a reply gets lost, the same request returns the same receipt and publishes nothing
-new. If two people publish at once, one wins and the other is told to look again.
+new. If two people publish at once, one wins and the other is told to look again. When something fails, the review
+client shows only a known error code and the next step. From a successful reply it shows only the agreed fields, and
+only with values it knows. A reply without them counts as an error, not a success.
 
 ## How AWS is used
 
@@ -50,8 +58,9 @@ new. If two people publish at once, one wins and the other is told to look again
   saves a publication completely or not at all.
 - **CloudWatch Logs** keeps the request ID and the plan revision for seven days, and no family details.
 
-The stack is one AWS SAM template in Sydney. Today the website, the storage and a status check are deployed. The plan
-and publishing routes aren't.
+The stack is one AWS SAM template in Sydney. All of it has been live since 18 December 2026, and the hosted page reads
+its plans from it. Muzaffar published the 18 January notice there first, and the 20 January notice at 22:17 IST, with
+Shivam's review client.
 
 ## Who vouches for a fact
 
@@ -60,9 +69,9 @@ Shivam checked seven facts against the original notices: two in the 18 January n
 reviewed, and they are never sent to the API.
 
 The saved revision records the AWS sign-in that published, the clauses, the draft version and the server's
-time. We will publish from Muzaffar's sign-in, so Muzaffar is recorded there as the publisher. The name of the
-person who checked the facts is in the review records in `examples/`. These records show who vouched for a fact. They
-can't prove that someone read the PDF.
+time. Both notices were published from Muzaffar's sign-in, so Muzaffar is recorded there as the publisher, not
+Shivam. The name of the person who checked the facts is in the review records in `examples/`. These records show
+who vouched for a fact. They can't prove that someone read the PDF.
 
 ## Limits
 
@@ -79,20 +88,36 @@ can't prove that someone read the PDF.
 - **A replay, not a live service.** It covers 19 to 22 January 2026 and, separately, 15 December 2025, with fictional
   children. 22 January is the last day of our replay, not a date on which the school's rules end.
 - **Three notices from one school.** The API accepts only these. The rules know the wording of the two January notices.
-  The December notice isn't part of the demo, and no person has reviewed its facts yet.
+  The December notice isn't part of the demo. No person has reviewed its facts, so we make no claim about them.
 - **No OCR.** A scanned PDF is refused. We haven't measured extraction on other notices, so we claim no accuracy.
+- **Missing classes can slip through.** Where a notice names no class, neither the review tool nor the API can notice
+  that one was left out. The tool shows a warning, and the reviewer has to check.
+- **Live checks by two people.** Muzaffar ran the checks on AWS, and Vedanshu confirmed those named below. Shivam
+  tested the review client on one computer only, and has not checked AWS independently. The client's newest error
+  handling has not met a real AWS reply yet.
 - **No notifications.** A parent has to open the page, and no personal accounts exist.
 - **Unknown stays unknown.** The notices give no pickup time, no end date for hybrid lessons, and no detail on who
   attends on which hybrid day.
 
 ## What has been tested
 
-| Claim | Evidence so far | Still open |
-|---|---|---|
-| The facts match the notices | A person checked the seven facts. All three PDFs were downloaded again on 18 December; the two January files are identical to the ones reviewed | 17 facts that aren't shown |
-| Source links open the right notice | All three links opened, and every cited page and paragraph compared with the PDF text, with Claude Code, 18 December | Opening them from the live page, together with Tuhin |
-| Review, publish and retry work | The real client, the real API code and DynamoDB Local on one computer, with a simulated sign-in | A real publication on AWS |
-| A late old notice changes nothing | Automated tests with both orders | The same run on AWS |
-| Competing and repeated publications are safe | Automated tests; Muzaffar also ran the storage tests on real DynamoDB | The same through the live API |
-| Parents understand the page | Nothing yet | Reader test with three people, Saturday 19 December |
-| It runs on AWS from end to end | Website, storage, status check and sign-in only | Deployment of the plan and publishing routes, then the live check |
+**On one computer** means automated tests or a local run with a simulated sign-in. **On AWS** means the deployed
+service. Muzaffar ran those checks. Vedanshu separately confirmed both publication orders, the sources and the plan on
+the live page, but not yet the competing publications. The checks are recorded in
+[#14](https://github.com/Muzaffar-codes07/kal-school-hai/issues/14),
+[#31](https://github.com/Muzaffar-codes07/kal-school-hai/issues/31),
+[#32](https://github.com/Muzaffar-codes07/kal-school-hai/issues/32) and
+[#33](https://github.com/Muzaffar-codes07/kal-school-hai/issues/33).
+
+| Claim | On one computer | On AWS, 18 December 2026 | Still open |
+|---|---|---|---|
+| The seven facts match the notices | Shivam checked them against the PDFs. The school's public files were still identical to the reviewed ones on 18 December | The plans and sources match the agreed examples | The other 17 facts, which aren't shown |
+| Source links open the right notice | Both January links open the reviewed files. Each cited page and paragraph holds the quoted sentence. On a local copy of the page, every "Why?" names the right notice | All seven sources are served with the right revision. Vedanshu saw all six "Why?" panels on the live page name the 20 January notice | Opening each link from the live page, with Tuhin |
+| The service is deployed | | Page, API and storage are live at commit cefb7f7. Deployed by Muzaffar. Vedanshu saw the final plan on the live page | |
+| Review and publish work | The real client against the real API code | Muzaffar published 18 January as revision 1 and 20 January as revision 2, with the signed review client. Vedanshu confirmed it | |
+| A wrong field can be corrected before publishing | A bus fact without Classes I to V was sent, corrected and sent again. Only the corrected version could be published | Not tried on the live site, on purpose ([#19](https://github.com/Muzaffar-codes07/kal-school-hai/issues/19)) | |
+| A late old notice changes nothing | Both orders | 18 then 20 January on the live site, and 20 then 18 January on a separate stack, end with the same plan. Vedanshu confirmed both | |
+| Callers without permission can't publish | Missing and unlisted sign-ins are refused | Callers who aren't signed in get 403 | |
+| Repeated and competing publications are safe | Retries add no revision. Of two writers at the same moment, one wins | On the live API, two notices were published against the same revision. One won, the other was refused, and repeating them added nothing. Muzaffar ran this on a separate stack with the same API code, not on the parents' site. The AWS logs show that the two requests did not overlap | Vedanshu's sign-off ([#32](https://github.com/Muzaffar-codes07/kal-school-hai/issues/32)) |
+| A request can be followed through AWS | | The request ID on the page matches the Lambda log, and its revision matches DynamoDB | |
+| Parents understand the page | | | Reader test with three people, Saturday 19 December |

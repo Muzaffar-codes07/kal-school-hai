@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 import sys
+import traceback
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -17,7 +18,14 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from ingest.api_client import ApiContractError, ApiError, ApiUnavailableError, NoticeApi
+from ingest.api_client import (
+    ApiContractError,
+    ApiError,
+    ApiSetupError,
+    ApiUnavailableError,
+    NoticeApi,
+)
+from ingest.api_output import shown_fields
 from ingest.contract import (
     ContractError,
     carried_facts,
@@ -186,6 +194,8 @@ def publish(store: Store, api: NoticeApi, notice_id: str) -> dict[str, Any]:
 
 # --- command line ----------------------------------------------------------------------
 
+API_COMMANDS = {"submit", "status", "publish"}
+
 
 def render(draft: NoticeDraft) -> str:
     lines = [
@@ -235,10 +245,13 @@ def _print_list(store: Store) -> None:
         print(f"{notice_id}  IMPORT FAILED, read by hand: {failure['file']}: {failure['reason']}")
 
 
-def _print_response(response: dict[str, Any]) -> None:
-    if response.get("mock"):
+def _print_response(args: argparse.Namespace, response: dict[str, Any]) -> None:
+    shown, left_out = shown_fields(args.command, args.notice_id, response)
+    if shown.get("mock"):
         print("*** MOCK API RESPONSE: nothing was really submitted or published ***")
-    print(json.dumps(response, indent=2, ensure_ascii=False))
+    print(json.dumps(shown, indent=2, ensure_ascii=False))
+    if left_out:
+        print("warning: the reply also had fields we don't know; not shown", file=sys.stderr)
 
 
 def _api_from_env() -> NoticeApi:
@@ -325,12 +338,12 @@ def _run(args: argparse.Namespace) -> int:
         team_dates = ", ".join(replay_dates(draft)) or "none"
         print(f"replay window dates, not from the notice: {team_dates}", file=sys.stderr)
     elif args.command == "submit":
-        _print_response(submit(store, _api_from_env(), args.notice_id))
+        _print_response(args, submit(store, _api_from_env(), args.notice_id))
     elif args.command == "status":
-        _print_response(_api_from_env().get_notice(args.notice_id))
+        _print_response(args, _api_from_env().get_notice(args.notice_id))
     elif args.command == "publish":
         require_reviewer(args.reviewer)
-        _print_response(publish(store, _api_from_env(), args.notice_id))
+        _print_response(args, publish(store, _api_from_env(), args.notice_id))
     elif args.command == "schema":
         write_json_schema(args.path)
         print(f"wrote {args.path}")
@@ -343,9 +356,29 @@ def main(argv: list[str] | None = None) -> int:
         return _run(args)
     except (
         ReviewError, DraftInvalidError, DraftProtectedError, UnreadablePdfError, ContractError,
-        ApiError, ApiUnavailableError, ApiContractError, OSError, ValueError,
+        ApiError, ApiUnavailableError, ApiContractError, ApiSetupError, OSError,
     ) as error:  # fmt: skip
         print(f"error: {error}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        if args.command not in API_COMMANDS:
+            raise
+        # Its traceback would also print the failed reply that a retry was waiting for.
+        print("stopped; run status to see what was saved", file=sys.stderr)
+        return 130
+    except Exception as error:
+        if args.command not in API_COMMANDS:
+            if isinstance(error, ValueError):
+                print(f"error: {error}", file=sys.stderr)
+                return 1
+            raise
+        # Its text can quote a reply or a token, so show only what it is and where.
+        place = traceback.extract_tb(error.__traceback__)[-1]
+        print(
+            f"error: unexpected {type(error).__name__} "
+            f"at {Path(place.filename).name}:{place.lineno}; run status before trying again",
+            file=sys.stderr,
+        )
         return 1
 
 

@@ -5,6 +5,30 @@ block. The seven facts that go to the API also have their exact wording. They ar
 reviewed record into the format of `contracts/notices`. **Shivam checked the seven API
 facts against the original PDFs on 18 December 2026. The other 17 facts are not reviewed.**
 
+## Status, 18 December 2026
+
+**Done**
+
+| Work | Evidence |
+|---|---|
+| Seven facts checked against the PDFs, and classes decided ([#17](https://github.com/Muzaffar-codes07/kal-school-hai/issues/17), closed) | Shivam's records in `examples/`, Muzaffar's approval of [#43](https://github.com/Muzaffar-codes07/kal-school-hai/pull/43) |
+| Drafts for S18 and S20 ([#18](https://github.com/Muzaffar-codes07/kal-school-hai/issues/18), closed) | [#2](https://github.com/Muzaffar-codes07/kal-school-hai/pull/2) |
+| S20 published on the live API ([#19](https://github.com/Muzaffar-codes07/kal-school-hai/issues/19)) | Published by Muzaffar ([run](https://github.com/Muzaffar-codes07/kal-school-hai/issues/14#issuecomment-7847130572)), certified by Vedanshu ([comment](https://github.com/Muzaffar-codes07/kal-school-hai/issues/14#issuecomment-7847371219)). Shivam has not checked AWS |
+| A wrong field corrected before publishing ([#19](https://github.com/Muzaffar-codes07/kal-school-hai/issues/19)) | Local test `test_a_wrong_field_is_corrected_before_it_is_published`, in [#49](https://github.com/Muzaffar-codes07/kal-school-hai/pull/49) |
+| MIT License added, as the team decided ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | [LICENSE](../LICENSE), in [#49](https://github.com/Muzaffar-codes07/kal-school-hai/pull/49) |
+| Write-up and credits drafted ([#21](https://github.com/Muzaffar-codes07/kal-school-hai/issues/21), [#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | [WRITEUP.md](WRITEUP.md), [CREDITS.md](CREDITS.md) |
+
+**Pending**
+
+| What | Owner | Then |
+|---|---|---|
+| Review of [#49](https://github.com/Muzaffar-codes07/kal-school-hai/pull/49) | Vedanshu | It can be merged, and #19 can be closed |
+| Open the source links on the live page ([#21](https://github.com/Muzaffar-codes07/kal-school-hai/issues/21)) | Tuhin, with Shivam | #21 can be closed |
+| Answers marked PENDING CONFIRMATION in [CREDITS.md](CREDITS.md) ([#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22)) | Tuhin, Muzaffar, Vedanshu, Shivam | Shivam gives Vedanshu the final text |
+| Sign-off of the live race test ([#32](https://github.com/Muzaffar-codes07/kal-school-hai/issues/32)) | Vedanshu | Shivam updates its row in the write-up |
+
+Bedrock ([#20](https://github.com/Muzaffar-codes07/kal-school-hai/issues/20), "if time") is skipped for now, as Shivam decided on 18 December. Nothing was started.
+
 ## For everyone: scope that the circulars do not print
 
 `contracts/notices` gives each clause a grade list "limited to the example". These values are the
@@ -19,6 +43,10 @@ so, and `validate` keeps warning that the circulars do not print them.
 | S18-exam | Class 8, tests of 19 and 21 January | No classes and no dates; both dates come from S20 |
 
 The export has the same content as the two samples. Only the order of the S20 clauses differs.
+
+**What the checks can't see.** The tool refuses a value that contradicts its sentence, and the API refuses a class outside
+its own list. But if a class is missing where the circular names none, as for the buses, neither notices. The tool
+only warns, so the reviewer has to check these classes by hand.
 
 ## For everyone: where each date comes from
 
@@ -46,7 +74,7 @@ Five different things are recorded. They are easy to mix up in the demo, so plea
 | What | Who or what sets it | Where it is |
 |---|---|---|
 | **Fact review:** this fact matches the PDF | Shivam, with a note for each team interpretation | `review` of each fact in `examples/*.json`. The API never sees it |
-| **Publisher:** the AWS identity that sent the request | AWS sign-in, checked by the API. For S20 this is Muzaffar's | `reviewer` in the saved revision |
+| **Publisher:** the AWS identity that sent the request | AWS sign-in, checked by the API. For S18 and S20 this is Muzaffar's | `reviewer` in the saved revision |
 | **Clauses vouched for** | The review client, from the facts marked reviewed | `review.clauses` in the saved revision |
 | **Draft version** they belong to | The API, when the draft is submitted | `review.draftVersion` in the saved revision |
 | **Time of publication** | The store's clock, never the client's | `review.at` in the saved revision |
@@ -55,12 +83,14 @@ Five different things are recorded. They are easy to mix up in the demo, so plea
   authenticated AWS publisher. To show who checked the facts, show `examples/*.json`.
 - The record shows who vouched for which clauses. It can't prove that a person read the PDF.
 - A family never receives any of this: the plan and evidence replies leave it out.
-- The store (#44) and the API (#38) are merged. Nothing has been published on the live API yet.
+- Both notices are live since 18 December 2026: S18 as revision 1 with two clauses, S20 as revision 2 with five. Muzaffar
+  published them with this client and Vedanshu confirmed the result ([#14](https://github.com/Muzaffar-codes07/kal-school-hai/issues/14)).
 
 ## Publishing S18 and S20
 
-Run this from Muzaffar's AWS sign-in, once this client and #36 are merged, the API is deployed and the test data is
-cleared. Use `examples/` from `main`, so the reviewed records are the ones that get published.
+Done on the live site on 18 December 2026, from Muzaffar's AWS sign-in. These are the steps if it has to be done again.
+**Tell the group before anyone publishes, resets or deploys there.** Use `examples/` from `main`, so the reviewed
+records are the ones that get published.
 
 1. `submit`, then `status`: check the draft, its version and the `preview` the API returns.
 2. `publish`: it stops unless the API holds exactly the reviewed content, and then sends
@@ -72,12 +102,19 @@ cleared. Use `examples/` from `main`, so the reviewed records are the ones that 
 |---|---|---|
 | 403 `REVIEWER_REQUIRED` | The AWS sign-in isn't in `ReviewerArns` | Ask D. Don't work around it |
 | 409 `STALE_DRAFT` | A newer draft exists, or this one is published | `status`, review what changed, `submit` again |
-| 409 `STALE_REVISION` | Another notice was published first | `status`, then `publish` again |
+| 409 `STALE_REVISION` | Another notice was published first | `status`, check the new `preview`, then `publish` again |
 | 409 `KEY_REUSED` | This draft was published with a different request | `status`. Nothing was changed |
 | 422 `REVIEW_INCOMPLETE` | The clauses aren't exactly those of the draft | Nothing was published. Finish the review |
+| 422 `INVALID_NOTICE` | A field of the draft isn't what the API has for this notice, for example a wrong class | Nothing was saved. Correct the fact, then `submit` again |
 | 422 `INVALID_COMMAND` | Client and API disagree on the format | Nothing was published. Tell A and B |
 | 500 `INTERNAL_ERROR` | Unexpected error | `status` first, then D checks the log |
 | 503 `STORE_UNAVAILABLE` | Storage didn't answer, after three tries | Run the same command again |
+| 404 `SCHOOL_NOT_FOUND` | The table has no record of the school yet | Ask D to set it up |
+| `(no known error code)` | The reply has no code from the contract. It usually comes from the gateway | Follow the `next:` line, then ask D |
+| `the AWS login stopped working during a retry` | An earlier try was sent, so it may have been published | Log in again, then `status` |
+| `the request could not be built` | Usually a damaged AWS login. That request wasn't sent | Log in again |
+| `has no valid …` or `must return …` | A success reply with an agreed field missing or an unknown value. The client doesn't count it as a success | `status`, to see what was saved. Then tell A and D |
+| `warning: … fields we don't know` | It worked, but the reply had more than the contract names. The extra part isn't shown | Tell A |
 
 ## Role A: decisions and API
 
@@ -104,10 +141,12 @@ For your information:
 ## Role D: AWS, storage and integration
 
 - `infra/seed.mjs` marks the sample clauses `approved: true` with reviewer `seed-script`, and saves no
-  `review`. That is fine for a test table. For the demo, please publish through review instead, as agreed
-  in #19, or label the data as seeded.
-- The client signs with AWS SigV4 for `execute-api`, following `infra/template.yaml`. D has
-  run it against the live API: sign-in works, and the notice routes answer 501 until they are deployed.
-  S20 is published from Muzaffar's sign-in, so B needs no AWS login.
+  `review`. That is fine for a test table. The live site no longer uses it: both notices there were published
+  through review (#14).
+- The client signs with AWS SigV4 for `execute-api`, following `infra/template.yaml`. D published S18 and S20
+  with the version from #46. B needs no AWS login.
+- The client has changed since then: which parts of a reply it shows, the check of success replies, and a retry for a
+  503 whose body is broken. If the API gets a new notice, topic or value, add it to `src/ingest/ingest/api_output.py`.
+  These changes have not run against AWS. The requests and their signatures are the same.
 - Suggested, your decision: a CI job that runs `uv run pytest` in `src/ingest`. The current check runs
   the Node tests only.

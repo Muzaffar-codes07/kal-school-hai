@@ -56,6 +56,10 @@ AI assistants follow [AGENTS.md](AGENTS.md), which tells them to keep the issues
 
 [docs/CREDITS.md](docs/CREDITS.md) credits the fonts, packages and people. [docs/WRITEUP.md](docs/WRITEUP.md) is the project write-up.
 
+## License
+
+[MIT](LICENSE). The school's notices, the fonts and the packages keep their own terms, see [docs/CREDITS.md](docs/CREDITS.md).
+
 ## AI tools used
 
 - Claude Code

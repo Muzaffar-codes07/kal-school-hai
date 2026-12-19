@@ -67,12 +67,12 @@ Shivam's review client.
 | Tool | Who |
 |---|---|
 | Claude Code | Muzaffar, Shivam, Tuhin |
-| Codex | Shivam, Tuhin, Vedanshu |
+| Codex | Muzaffar, Shivam, Tuhin, Vedanshu |
 
 They helped us build the project. The product itself uses no AI model: fixed rules read the notices, and a person checks
 the facts. [CREDITS.md](CREDITS.md) has the details.
 
-**PENDING CONFIRMATION:** whether the video uses AI for its voice, music or images (Tuhin), and any other tool (Muzaffar).
+**PENDING CONFIRMATION (Tuhin):** whether the video uses AI for its voice, music or images.
 
 ## Who vouches for a fact
 

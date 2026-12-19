@@ -49,7 +49,7 @@ The copyright line is "Copyright (c) 2026 Kal School Hai? contributors".
 |---|---|
 | Vedanshu | Agreed to both in the [approval of #49](https://github.com/Muzaffar-codes07/kal-school-hai/pull/49#pullrequestreview-6421366731) |
 | Shivam | Added both in #49 |
-| Muzaffar | Named MIT as the licence on [#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22#issuecomment-7859445035). The copyright line: PENDING CONFIRMATION |
+| Muzaffar | Named MIT as the licence on [#22](https://github.com/Muzaffar-codes07/kal-school-hai/issues/22#issuecomment-7859445035). Agreed to the copyright line, 19 December 2026 |
 | Tuhin | PENDING CONFIRMATION |
 
 ## Who did what
@@ -83,6 +83,7 @@ the facts. No AI model is called by the website, the API or the review client.
 | Codex | Tuhin | Pull requests #6, #7, #40 and #41 |
 | Codex | Vedanshu | Backend engineering, tests and reviews (#38, #45, #47), as Vedanshu wrote in the review of #46 |
 | Codex | Shivam | Confirmed by Shivam, 19 December 2026 |
+| Codex | Muzaffar | Confirmed by Muzaffar, 19 December 2026 |
 
 **Not used, although the name appears in our history:**
 
@@ -90,10 +91,7 @@ the facts. No AI model is called by the website, the API or the review client.
 - Gemini and Cursor: only named in our instructions for AI assistants (`GEMINI.md`, `AGENTS.md`).
 - Amazon Bedrock: planned for reading notices (#20). Not started.
 
-**PENDING CONFIRMATION:**
-
-- **Tuhin:** was any AI tool used for the video, its voice, music or images?
-- **Muzaffar:** any other tool, including chat assistants, counts and must be listed.
+**PENDING CONFIRMATION (Tuhin):** was any AI tool used for the video, its voice, music or images?
 
 ## AWS services
 

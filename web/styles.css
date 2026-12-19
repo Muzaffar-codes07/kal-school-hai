@@ -317,3 +317,28 @@ body[data-page='you'] .meta-row { display: none; }
 .src-line { display: block; font-size: 0.82rem; line-height: 1.45; color: var(--ink-2); }
 .src-kind { font-weight: 600; color: var(--ink); }
 .src-line a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; white-space: nowrap; }
+
+/* Before school on a child's page (#71, #74). */
+.prepare { min-width: 0; background: var(--surface); border-radius: var(--radius); padding: 1.25rem; display: grid; gap: 1.1rem; }
+.prepare a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
+.prepare h2 { font-size: 1.35rem; }
+.prep-block { display: grid; gap: 0.45rem; }
+.prep-block + .prep-block { border-top: 1px solid var(--panel); padding-top: 1rem; }
+.prep-block h3 { font-size: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+.chip.is-sample { border-style: dashed; font-weight: 500; }
+.small { font-size: 0.85rem; }
+.checks { display: grid; gap: 0.35rem; }
+.check { display: flex; align-items: center; gap: 0.5rem; }
+.check label { display: flex; align-items: center; gap: 0.65rem; min-height: 2.75rem; flex: 1; cursor: pointer; }
+.check input { width: 1.35rem; height: 1.35rem; accent-color: #121212; flex: none; }
+.check.is-done span { text-decoration: line-through; color: var(--ink-2); }
+.remove { width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 0; background: var(--panel); color: var(--ink); font-size: 1.3rem; cursor: pointer; flex: none; }
+.prep-add { display: flex; gap: 0.5rem; }
+.prep-add input { flex: 1; width: 100%; min-width: 0; min-height: 2.75rem; border-radius: 999px; border: 2px solid var(--ink-2); padding: 0 1rem; font: inherit; background: var(--surface); color: var(--ink); }
+.prep-add .btn { min-height: 2.75rem; }
+.rows { display: grid; gap: 0.3rem; }
+.rows > div { display: flex; justify-content: space-between; gap: 1rem; }
+.rows dt { color: var(--ink-2); }
+.rows dd { font-weight: 600; text-align: right; }
+.kid-todo { grid-column: 2; font-size: 0.88rem; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .check input { accent-color: #fff; } }

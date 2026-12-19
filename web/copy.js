@@ -147,6 +147,30 @@ export const changes = {
   updated: 'Updated',
 };
 
+// "Before school" on a child's page (#71, #74). Lines marked Sample come from web/sample.js.
+export const prepare = {
+  heading: 'Before school',
+  bring: 'To bring',
+  bringIf: 'Only if {name} goes in.',
+  bringCheck: 'Check with the school before packing.',
+  mine: 'Your reminders',
+  mineNote: 'Kept on this device only.',
+  mineNone: 'None yet.',
+  add: 'Add',
+  addLabel: 'New reminder for {name}',
+  remove: 'Delete reminder: {text}',
+  full: 'That’s the most reminders for one child.',
+  travel: 'Getting there',
+  gate: 'Gate closes',
+  day: 'School day',
+  range: '{start} to {end}',
+  ask: 'Whom to ask',
+  askText: 'The school office. Its contacts are on the school’s website.',
+  site: 'School website',
+  sample: 'Sample',
+  sampleNote: 'Lines marked Sample show how this will look. They are not from the school’s notices yet.',
+};
+
 // The compact source line under each fact on a child's page (#60).
 export const sources = {
   school: 'School notice',
@@ -190,6 +214,7 @@ export const widget = {
   open: 'Open {name}’s plan',
   basis: 'From notices up to {asOf}',
   changed: 'Changed',
+  todo: '{count} to do before school',
 };
 
 export const tasks = {

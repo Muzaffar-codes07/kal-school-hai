@@ -16,7 +16,7 @@ class El extends EventTarget {
   querySelector(sel) { return this.all().find(e => e.tag === sel) ?? null; }
   focus() {}
 }
-globalThis.document = { createElement: tag => new El(tag) };
+globalThis.document = { createElement: tag => new El(tag), createElementNS: (ns, tag) => new El(tag) };
 
 const requests = [];
 const logs = [];

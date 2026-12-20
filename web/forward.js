@@ -6,7 +6,7 @@
 // SAMPLE: the list and the comparison stand in for A's until they are published.
 import * as copy from './copy.js';
 import { fill, formatDate } from './view.js';
-import { h } from './dom.js';
+import { h, icon } from './dom.js';
 
 const MAX_BYTES = 20 * 1024 * 1024;
 
@@ -110,7 +110,7 @@ export function renderForward({ plan, pupils, schoolId, stale, index, site }) {
   const f = copy.forward;
   const status = h('p', { class: 'small', role: 'status' });
   const result = h('div', { class: 'forward-result' });
-  const input = h('input', { id: 'forward-file', type: 'file', accept: 'application/pdf,.pdf', onchange: async () => {
+  const input = h('input', { id: 'forward-file', class: 'visually-hidden', type: 'file', accept: 'application/pdf,.pdf', onchange: async () => {
     const file = input.files?.[0];
     input.value = ''; // nothing about the file stays on the page
     result.replaceChildren();
@@ -136,8 +136,8 @@ export function renderForward({ plan, pupils, schoolId, stale, index, site }) {
   return h('section', { class: 'drafts forward', 'aria-label': f.heading }, h('details', {},
     h('summary', {}, h('h2', {}, f.heading), h('span', { class: 'muted small' }, f.summary)),
     h('p', { class: 'muted' }, f.intro),
-    h('label', { for: 'forward-file' }, f.pick),
-    input,
+    // The input stays in the page for keyboard and screen readers; the label is the button.
+    h('div', { class: 'forward-pick' }, input, h('label', { for: 'forward-file', class: 'btn' }, icon('upload'), f.pick)),
     status,
     result,
     h('p', { class: 'cal-note' }, f.sampleNote)));

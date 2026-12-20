@@ -290,7 +290,8 @@ export function renderDrafts(pupil, day, { child = null, asOf = null, advice = s
       h('summary', {}, h('h2', { id: `${id}-title` }, c.heading), h('span', { class: 'muted' }, c.summary)),
       h('p', { class: 'muted' }, fill(c.intro, { name: pupil.name })),
       radios('kind', c.kindLabel, [['late', c.late], ['leave', c.leave], ['ask', c.ask]], 'kind'),
-      radios('lang', c.langLabel, [['en', c.english], ['hi', c.hindi]], 'lang'),
+      // Hindi drafts stay off until a native speaker has reviewed the wording (#60): English only.
+      Object.assign(radios('lang', c.langLabel, [['en', c.english], ['hi', c.hindi]], 'lang'), { hidden: true }),
       timeRow,
       suggestions,
       h('div', { class: 'draft-field' },

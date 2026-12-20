@@ -65,8 +65,9 @@ export function describeFinal(views, advice, { stale = false, planAdvice = {} } 
 }
 
 // The child page's line, under the school's answer.
-export const renderFinal = final => final && h('p', { class: `final is-${final.tone}`, role: final.tone === 'conflict' ? 'alert' : null },
-  h('strong', {}, `${copy.final.label} `), final.line, ' ', h('span', { class: 'chip is-sample' }, copy.final.sample));
+export const renderFinal = final => final && h('section', { class: `final is-${final.tone}`, role: final.tone === 'conflict' ? 'alert' : null, 'aria-label': copy.final.label },
+  h('h3', {}, copy.final.label),
+  h('p', {}, final.line, ' ', h('span', { class: 'chip is-sample' }, copy.final.sample)));
 
 // The You page panel: alert kinds, quiet hours, widget add-ons. Every change saves at once.
 export function renderPrefs(onChange = () => {}, local = false) {

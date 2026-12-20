@@ -401,7 +401,9 @@ export const drafts = {
       fog: 'There is a dense fog warning for the area',
       roadClosed: 'A road on our usual route is closed',
       school: 'school notice, {date}',
-      area: '{issuer}, {time}',
+      // Area alerts are samples until #68. The words say so, because they leave the app in a letter
+      // and the Sample chip doesn't (B). Drop 'sample alert' only when a real feed supplies them.
+      area: 'sample alert: {issuer}, {time}',
       issuers: { weatherService: 'weather service', trafficPolice: 'traffic police' },
       withSource: '{reason} ({source})',
     },
@@ -412,7 +414,7 @@ export const drafts = {
       fog: 'क्षेत्र में घने कोहरे की चेतावनी है',
       roadClosed: 'हमारे रोज़ के रास्ते की एक सड़क बंद है',
       school: 'विद्यालय की सूचना, {date}',
-      area: '{issuer}, {time}',
+      area: 'नमूना सूचना: {issuer}, {time}',
       // Not 'मौसम विभाग': readers take that as the real IMD, and these issuers are generic (B).
       issuers: { weatherService: 'मौसम सेवा', trafficPolice: 'यातायात पुलिस' },
       withSource: '{reason} ({source})',

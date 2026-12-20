@@ -82,7 +82,7 @@ test('the plan’s own facts suggest a reason with the notice date; sample alert
   assert.equal(mira.closed, false);
   assert.deepEqual(mira.items.map(i => [i.id, i.kind, i.sample]), [['hybrid', 'leave', false], ['fog', 'late', true], ['road', 'late', true]]);
   assert.equal(mira.items[0].text, 'Lessons are in hybrid mode on this day, so Mira will join online (school notice, Tue,\u00a020\u00a0Jan)');
-  assert.equal(mira.items[1].text, 'There is a dense fog warning for the area (weather service, 7:10\u00a0am)');
+  assert.equal(mira.items[1].text, 'There is a dense fog warning for the area (sample alert: weather service, 7:10\u00a0am)');
   // Kabir is on campus with buses running: only the sample alerts.
   assert.deepEqual(suggestReasons(planChild('K'), { name: 'Kabir', asOf: after.asOf }).items.map(i => i.id), ['fog', 'road']);
 });
@@ -102,10 +102,20 @@ test('buses not running is offered for either draft; a closed campus needs no no
 test('suggested reasons in Hindi, and none mentions health', () => {
   const hi = suggestReasons({ ...planChild('M'), transport: fact('SUSPENDED') }, { name: 'Mira', asOf: after.asOf, lang: 'hi' });
   assert.match(hi.items[0].text, /^इस दिन स्कूल बसें नहीं चल रही हैं \(विद्यालय की सूचना, .+20 .+\)$/);
-  assert.match(hi.items.find(i => i.id === 'fog').text, /^क्षेत्र में घने कोहरे की चेतावनी है \(मौसम सेवा, सुबह 7:10 बजे\)$/);
+  assert.match(hi.items.find(i => i.id === 'fog').text, /^क्षेत्र में घने कोहरे की चेतावनी है \(नमूना सूचना: मौसम सेवा, सुबह 7:10 बजे\)$/);
   for (const lang of ['en', 'hi']) {
     const all = suggestReasons({ ...planChild('M'), transport: fact('SUSPENDED') }, { name: 'Mira', asOf: after.asOf, lang }).items.map(i => i.text).join(' ');
     assert.doesNotMatch(all, /\b(ill|sick|fever|doctor|medical)\b|बीमार|डॉक्टर/i);
+  }
+});
+
+test('a sample alert still says it is a sample once it is in the letter (#69)', () => {
+  for (const [lang, mark] of [['en', /sample alert/], ['hi', /नमूना सूचना/]]) {
+    const { items } = suggestReasons(planChild('M'), { name: 'Mira', asOf: after.asOf, lang });
+    for (const item of items) {
+      const { text } = composeDraft({ name: 'Mira', grade: 4, day: after.day, kind: 'late', lang, reason: item.text });
+      assert.equal(mark.test(text), item.sample, `${lang} ${item.id}`);
+    }
   }
 });
 

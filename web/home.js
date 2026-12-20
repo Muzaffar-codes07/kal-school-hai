@@ -41,7 +41,9 @@ export function dayBrief(view, kid) {
   else if (!badge && view.tone === 'hybrid') hint = 'Check which days to attend in person';
   else if (s.phase === 'before') hint = 'Starts at ' + clock12(s.start);
   else if (view.closed) hint = 'Check for revised instructions';
-  return { answer, badge, hint, urgent: !!urgent };
+  // A simulated report keeps its Sample label beside it, like the bus delay (#111 review).
+  const sample = !!badge && s.sampleReports && (s.stamp === 'Tomorrow' ? !!last : s.stampReport);
+  return { answer, badge, hint, urgent: !!urgent, sample };
 }
 
 // contexts: describeContext per child, in the same order (context.js). open(ctx) shows the sheet.
@@ -54,7 +56,7 @@ export function renderHome(widget, views, pupils, href, demo, contexts = [], ope
       h('span', { class: 'widget-date' }, formatDate(widget.day, 'short'))),
     h('ul', { class: 'widget-kids' }, widget.children.map((kid, i) => {
       const view = views[i];
-      const { answer, badge, hint, urgent } = dayBrief(view, kid);
+      const { answer, badge, hint, urgent, sample } = dayBrief(view, kid);
       const link = (section, label) => h('a', { href: href(kid.ref, section + '/' + widget.day),
         'aria-label': label + ' for ' + kid.name }, label);
       const change = kid.changes[0];
@@ -70,6 +72,7 @@ export function renderHome(widget, views, pupils, href, demo, contexts = [], ope
           h('strong', { class: 'school-answer' }, answer),
           (badge || hint) && h('span', { class: 'kid-status' + (urgent ? ' priority' : '') },
             badge && h('span', { class: 'stamp' + (/pending|unconfirmed|Out of date/i.test(badge) ? ' is-open' : '') }, badge),
+            sample && h('span', { class: 'chip is-sample' }, 'Sample'),
             hint && h('span', {}, hint)),
           change && !kid.state.stale && h('span', { class: 'home-change' }, changed, h('span', { class: 'home-change-more' }, ' · View details')),
           h('span', { class: 'chev', 'aria-hidden': 'true' }, '›')),

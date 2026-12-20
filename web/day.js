@@ -115,7 +115,9 @@ export function dayState({ view, day, now, events, times, stale, local, conflict
   const lead = visible[0];
   const sample = !local && !lead?.text.startsWith('Sample ·') && (primary?.event || ['phase','status'].includes(primary?.option) || lead?.option === 'phase');
   const attendanceState = attendance?.key ?? (phase === 'during' && !ended ? 'pending' : 'unknown');
+  // stampReport: the stamp comes from a report. Outside the parent's own plan every report is a sample.
   return { history, latest, operation, attendanceState, conflict: !!conflict, phase, start, end, stale, recommendation: view.stamp, actions,
+    stampReport: !!primary?.event, sampleReports: !local,
     stamp: primary?.stamp ?? view.stamp, message: lead && (sample ? 'Sample · ' : '') + lead.text,
     section: lead?.section, more: Math.max(0, visible.length - 1), urgent: lead?.rank >= 85 };
 }

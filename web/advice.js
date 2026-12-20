@@ -143,6 +143,58 @@ export function describeAdvice(alerts, views, { day, now, hidden = [], stale = f
   return { items: [...conflicts, ...others.slice(0, room)], more: others.slice(room), hidden: hidden.length, failed: fed.failed, checked: fed.checked };
 }
 
+// The plan's own area advice (contracts/v2, #100), in describeAdvice's shape, so the answer, the
+// trip, "How we decided", the widget and the reminders all read this one source. Only what the plan
+// carries: no sample fills a gap, and a check the backend couldn't make is named for that child.
+const PLAN_ISSUERS = { district: 'districtAdmin', roads: 'trafficPolice' }; // contracts/v2/policy.json
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$/;
+export const carriesAdvice = plan => (plan?.children ?? []).some(c => c && 'advice' in c);
+export function adviceFromPlan(plan, views, { stale = false } = {}) {
+  if (stale) return null;
+  const t = copy.advice;
+  const named = key => t.issuers[PLAN_ISSUERS[key]] ?? String(key);
+  const at = iso => schoolClock(new Date(iso));
+  const found = new Map();
+  const failedFor = {};
+  const checkedFor = {};
+  for (const view of views) {
+    const advice = plan.children.find(c => c.ref === view.ref)?.advice;
+    if (!advice) continue;
+    const missing = Array.isArray(advice.unavailable) ? advice.unavailable : [];
+    failedFor[view.ref] = missing.map(named);
+    // A connected source that didn't fail was read: "nothing found" from it means something.
+    checkedFor[view.ref] = Object.keys(PLAN_ISSUERS).filter(k => !missing.includes(k)).map(k => ({ source: PLAN_ISSUERS[k], at: null }));
+    for (const it of Array.isArray(advice.items) ? advice.items : []) {
+      if (typeof it?.headline !== 'string' || !it.headline.trim() || !ISO_TIME.test(it.issuedAt ?? '') || !ISO_TIME.test(it.expiresAt ?? '')) continue;
+      const order = it.kind === 'AUTHORITY';
+      const key = `${it.issuer}:${it.reference ?? it.headline}`;
+      const item = found.get(key) ?? {
+        id: key, conflict: false, refs: [], for: [], sample: false,
+        title: it.headline.replace(/\s+/g, ' ').trim().slice(0, 160),
+        source: fill(t.source, { issuer: named(it.issuer), time: clock12(at(it.issuedAt).time) }),
+        until: fill(t.until, { time: (at(it.expiresAt).date === plan.day ? '' : `${at(it.expiresAt).date.slice(8)}/${at(it.expiresAt).date.slice(5, 7)} `) + clock12(at(it.expiresAt).time) }),
+        badge: t.badges.official, url: /^https:\/\//.test(it.url ?? '') ? it.url : null,
+        issuer: PLAN_ISSUERS[it.issuer] ?? it.issuer, reason: order ? null : it.kind === 'TRAFFIC' ? 'roadClosed' : null,
+        kind: 'official', at: at(it.issuedAt).time, lines: [], actions: [],
+      };
+      item.for.push(view.ref);
+      // The plan's CHECK_BOTH_SOURCES is the backend's own comparison with this child's school answer.
+      if (order && advice.status === 'CHECK_BOTH_SOURCES' && ATTENDS.has(view.tone)) { item.conflict = true; item.refs.push(view.ref); }
+      found.set(key, item);
+    }
+  }
+  const items = [...found.values()].map(item => {
+    const names = views.filter(v => item.refs.includes(v.ref)).map(v => v.name);
+    const action = item.conflict ? fill(t.conflict, { names: names.join(t.and) }) : item.reason === 'roadClosed' ? t.topics.roadClosed.action : t.checkSchool;
+    return { ...item, lines: [action], actions: [action] };
+  }).sort((a, b) => Number(b.conflict) - Number(a.conflict));
+  return {
+    items, more: [], hidden: 0, sample: false, failedFor, checkedFor,
+    failed: [...new Set(Object.values(failedFor).flat())],
+    checked: [...new Map(Object.values(checkedFor).flat().map(c => [c.source, c])).values()],
+  };
+}
+
 // Hidden ids last for the rest of that day on the school's clock, then come back.
 export function hiddenToday(stored, now) {
   if (!validNow(now) || !stored || typeof stored !== 'object' || !Array.isArray(stored.ids)) return [];

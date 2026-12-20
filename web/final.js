@@ -53,21 +53,24 @@ export function describeFinal(views, advice, { stale = false, planAdvice = {} } 
   const t = copy.final;
   return Object.fromEntries(views.map(view => {
     if (stale || !advice) return [view.ref, { tone: 'unchecked', line: t.stale }];
+    const sample = advice.sample !== false; // the replay's feeds; the plan's own advice is not a sample
     // Only an order whose class scope covers this child (#96 review).
     const conflict = ATTENDS.has(view.tone) ? advice.items.find(a => a.conflict && a.refs?.includes(view.ref)) : null;
-    if (conflict) return [view.ref, { tone: 'conflict', line: fill(t.conflict, { title: conflict.title, source: conflict.source, stamp: view.stamp }) }];
-    if (ATTENDS.has(view.tone) && planAdvice[view.ref]?.status === 'CHECK_BOTH_SOURCES') return [view.ref, { tone: 'conflict', line: fill(t.planConflict, { stamp: view.stamp }) }];
-    // A failed or old feed is named; it never reads as all clear.
-    if (advice.failed.length) return [view.ref, { tone: 'unchecked', line: fill(t.unchecked, { names: advice.failed.join(copy.advice.and) }) }];
-    const n = advice.items.length + advice.more.length;
-    return [view.ref, n ? { tone: 'headsUp', line: fill(n === 1 ? t.headsUp : t.headsUps, { n }) } : { tone: 'calm', line: t.calm }];
+    if (conflict) return [view.ref, { tone: 'conflict', sample, line: fill(t.conflict, { title: conflict.title, source: conflict.source, stamp: view.stamp }) }];
+    if (ATTENDS.has(view.tone) && planAdvice[view.ref]?.status === 'CHECK_BOTH_SOURCES') return [view.ref, { tone: 'conflict', sample: false, line: fill(t.planConflict, { stamp: view.stamp }) }];
+    // A failed or old feed is named, for this child; it never reads as all clear.
+    const failed = advice.failedFor?.[view.ref] ?? advice.failed;
+    if (failed.length) return [view.ref, { tone: 'unchecked', sample, line: fill(t.unchecked, { names: failed.join(copy.advice.and) }) }];
+    const n = [...advice.items, ...advice.more].filter(i => !i.for || i.for.includes(view.ref)).length;
+    const [one, many, calm] = sample ? [t.headsUp, t.headsUps, t.calm] : [t.headsUpPlan, t.headsUpsPlan, t.calmPlan];
+    return [view.ref, n ? { tone: 'headsUp', sample, line: fill(n === 1 ? one : many, { n }) } : { tone: 'calm', sample, line: calm }];
   }));
 }
 
 // The child page's line, under the school's answer.
 export const renderFinal = final => final && h('section', { class: `final is-${final.tone}`, role: final.tone === 'conflict' ? 'alert' : null, 'aria-label': copy.final.label },
   h('h3', {}, copy.final.label),
-  h('p', {}, final.line, ' ', h('span', { class: 'chip is-sample' }, copy.final.sample)));
+  h('p', {}, final.line, final.sample !== false && ' ', final.sample !== false && h('span', { class: 'chip is-sample' }, copy.final.sample)));
 
 // The You page panel: alert kinds, quiet hours, widget add-ons. Every change saves at once.
 export function renderPrefs(onChange = () => {}, local = false) {

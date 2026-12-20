@@ -34,6 +34,7 @@ export const context = {
   schoolStale: 'The last plan saved on this device. It couldn’t be checked again.',
   directiveConflict: 'An official order differs from the school’s answer. Check both sources before you go.',
   directiveNone: 'No order for this day.',
+  travelHeld: 'Travel advice is held back until the school and the official order agree.',
   notFromSchool: 'Not from your school. The school’s notice still sets the answer.',
   homeDay: 'No trip on this day, so it doesn’t change anything.',
   weatherNone: 'No warning in effect.',

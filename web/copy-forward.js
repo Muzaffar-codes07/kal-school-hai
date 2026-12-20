@@ -34,6 +34,7 @@ export const forward = {
     none: 'The school’s notice of {date}. Nothing in it is for your children’s classes on {day}.',
     unknown: 'This file isn’t on the school’s list of published notices, so it can’t be checked. It may be edited, or from somewhere else.',
     altered: 'It has the same name as the school’s notice of {date}, but the file is different.',
+    noDigests: 'The school’s list doesn’t have verified fingerprints for all its notices yet, so this file can’t be compared. Check with the school.',
     offline: 'The plan couldn’t be checked just now, so a forward can’t be compared with it.',
     noIndex: 'The school’s list of notices isn’t up to date for this plan.',
     otherDay: 'The school’s notice of {date}. It is about {dates}; this app has the plan for {day} only.',

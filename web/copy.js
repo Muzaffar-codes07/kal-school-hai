@@ -240,7 +240,8 @@ export const widget = {
   label: 'School day',
   open: 'Open {name}’s plan',
   basis: 'From notices up to {asOf}',
-  nextUp: 'next school day below',
+  nextUp: 'the next school day’s plan isn’t out yet',
+  reported: '{time}, {source}',
   changed: 'Changed',
   todo: '{count} to do before school',
   // The widget's short list (#74): the parent's own reminders show as a count, never their text.

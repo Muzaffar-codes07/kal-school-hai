@@ -12,7 +12,7 @@ import { h, icon } from './dom.js';
 import { renderCalendar, resetCalendar } from './calendar.js';
 import { fetchJson } from './api.js';
 import { store, storedMap } from './store.js';
-import { describeDayPhase, describePrepare, describeWidgetTodo, relativeDay, renderPrepare } from './prepare.js';
+import { describeDayPhase, describePrepare, describeWidgetTodo, clock12, relativeDay, renderPrepare, schoolClock } from './prepare.js';
 import { sample, sampleAdvice, sampleFeeds, sampleNoticeIndex, sampleSources, sampleStatus } from './sample.js';
 import { describeDayStatus } from './status.js';
 import { renderForward } from './forward.js';
@@ -75,7 +75,9 @@ function widgetFor(plan, views) {
   for (const kid of widget.children) {
     kid.final = finals[kid.ref].tone === 'conflict' || addons.news ? finals[kid.ref] : null;
     kid.status = status[kid.ref] ?? null;
-    if (kid.status?.next) kid.phase = null; // a confirmed dismissal says it better than the timetable
+    // After a confirmed dismissal, this day's timetable line and to-do list are done with. The
+    // next day's list needs that day's plan, which this replay doesn't have.
+    if (kid.status?.next) { kid.phase = null; kid.todo = null; }
   }
   const rel = relativeDay(plan.day, nowForPhase());
   if (rel) widget.date = `${rel} · ${widget.date}`;
@@ -90,7 +92,7 @@ const finalsFor = (plan, views) => describeFinal(views, adviceFor(plan, views), 
 // scheduled end is already the phase line, so it isn't said twice.
 const statusOf = (plan, views) => Object.fromEntries(views.map(v => {
   const s = describeDayStatus(v, { day: plan.day, children: [] }, { now: nowForPhase(), events: sampleStatus, stale });
-  return [v.ref, s.key === 'unknown' || s.key === 'scheduledEnd' ? null : s];
+  return [v.ref, s.key === 'unknown' || s.key === 'scheduledEnd' ? null : { ...s, time: clock12(schoolClock(new Date(s.at)).time) }];
 }));
 // No phase from a plan that couldn't be checked again (#73).
 const phasesOf = (plan, views) => stale ? {} : Object.fromEntries(views.map(v => [v.ref, describeDayPhase(v, sample[v.ref], plan.day, nowForPhase())?.text ?? null]));

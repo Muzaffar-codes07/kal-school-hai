@@ -2,9 +2,9 @@
 // Re-exported by copy.js as copy.final.
 export const final = {
   label: 'Could anything change this?',
-  calm: 'Nothing official changes this.',
-  headsUp: 'Nothing official changes this. {n} area heads-up to read.',
-  headsUps: 'Nothing official changes this. {n} area heads-ups to read.',
+  calm: 'No disagreeing official order in these sample feeds. The school’s answer is the one to follow.',
+  headsUp: 'No disagreeing official order in these sample feeds. {n} area heads-up to read.',
+  headsUps: 'No disagreeing official order in these sample feeds. {n} area heads-ups to read.',
   conflict: '{title} ({source}). The school still says “{stamp}”. Check both sources.',
   unchecked: 'Couldn’t check {names}. That isn’t an all clear.',
   stale: 'News not checked: this plan couldn’t be checked again.',

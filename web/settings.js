@@ -29,7 +29,7 @@ export function renderProfile(profile, ctx) {
   );
 }
 
-// Names and answers on the widget page: on unless the parent hides them (#76).
+// Names and answers on the widget page: off until the parent shows them (#76).
 function renderPrivacySetting() {
   const on = widgetDetail();
   const box = h('section', { class: 'panel', 'aria-labelledby': 'p-privacy' },

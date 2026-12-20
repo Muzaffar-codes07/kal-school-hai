@@ -19,14 +19,14 @@ const story = (id, headline, extra = {}) => ({ id, headline, at: '07:20', scope:
 const final = (alerts, { feeds = [], list = views, stale = false, at = now } = {}) =>
   describeFinal(list, describeAdvice(alerts, list, { day, now: at, feeds, sources: sampleSources, stale }), { stale });
 
-test('no news: the school’s answer stands, and the line says nothing official changes it', () => {
+test('no news: the school’s answer stands, and the line claims no more than the sample feeds show', () => {
   assert.deepEqual(final([]), { K: { tone: 'calm', line: copy.final.calm }, M: { tone: 'calm', line: copy.final.calm } });
 });
 
 test('heads-ups that don’t touch the school’s answer are counted, never read as a change', () => {
   const out = final(sampleAdvice);
   assert.equal(out.K.tone, 'headsUp');
-  assert.match(out.K.line, /^Nothing official changes this\. \d area heads-ups? to read\.$/);
+  assert.match(out.K.line, /^No disagreeing official order in these sample feeds\. \d area heads-ups? to read\.$/);
 });
 
 test('one official order that disagrees: shown with its source, and the school’s answer is quoted unchanged', () => {

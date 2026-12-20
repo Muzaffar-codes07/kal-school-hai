@@ -130,7 +130,7 @@ def test_every_family_instruction_is_mapped_and_matches_what_the_replay_expects(
     assert set(EXPECTED["clauses"]) == set(mapping)
     for clause in family:
         row = mapping[clause["clause_id"]]
-        support = row["support_at_c82e568"]
+        support = row["support_at_77ae90e"]
         assert row["printed_instruction"] == clause["verified_quote"]
         assert (support != "NONE") == bool(EXPECTED["clauses"][clause["clause_id"]])
         assert bool(row["missing_field"]) == (support != "FULL"), clause["clause_id"]
@@ -153,6 +153,30 @@ def test_every_parent_wording_has_both_languages():
     for row in rows("wording"):
         assert row["say_en"] and re.search(r"[\u0900-\u097f]", row["say_hi"]), row["wording_id"]
         assert bool(row["never_say_en"]) == bool(row["never_say_hi"]), row["wording_id"]
+
+
+def test_one_office_has_one_id_and_one_web_address():
+    # The API ties an issuer to a single address. A second one would be dropped without a word.
+    offices: dict[str, set[str]] = {}
+    for source in SOURCES.values():
+        assert bool(source["issuer_id"]) == source["source_type"].startswith("authority")
+        if source["issuer_id"]:
+            host = source["official_url"].split("/")[2]
+            offices.setdefault(source["issuer_id"], set()).add(host)
+    assert SOURCES["D1056"]["issuer_id"] == SOURCES["D56"]["issuer_id"]
+    assert all(len(hosts) == 1 for hosts in offices.values()), offices
+
+
+def test_a_replacement_stays_unlinked_until_a_person_confirms_it():
+    clauses = {c["clause_id"]: c for c in CLAUSES}
+    for row in rows("replacements"):
+        old, new = SOURCES[row["old_source"]], SOURCES[row["new_source"]]
+        assert old["issuer_id"] == new["issuer_id"] == row["issuer_id"]
+        assert old["printed_issue_date"] < new["printed_issue_date"]
+        for clause_id in f"{row['old_says']},{row['new_says']}".split(","):
+            assert clauses[clause_id]["grade_or_group"] == row["classes"]
+        assert row["for"] and row["against"]
+        assert (row["state"], row["second_reviewer"]) == ("NOT_LINKED", "PENDING")
 
 
 def test_no_new_school_is_written_into_the_code():

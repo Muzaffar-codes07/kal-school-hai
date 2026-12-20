@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { documentOf, linesOf, loadApi, loadRegister, openCampus, ordersOf } from './adapter.mjs';
+import { documentOf, linesOf, loadApi, loadRegister, openCampus } from './adapter.mjs';
 
 const api = await loadApi(resolve(process.env.KSH_V2_CHECKOUT ?? fileURLToPath(new URL('../..', import.meta.url))));
 const skip = !api && !process.env.KSH_REQUIRE_REPLAY && 'the winter contract is in #100';
@@ -26,23 +26,26 @@ const withNotice = change => ask('sanskriti', '2025-12-16', 4, { notice: 'S14', 
 const broken = {
   'fetched more than a day ago': each(() => ({ fetchedAt: '2025-12-14T12:00:00Z', issuedAt: '2025-12-14T12:00:00Z' })),
   'past its own expiry': each(() => ({ expiresAt: '2025-12-16T00:45:00Z' })),
-  'withdrawn': each(() => ({ status: 'WITHDRAWN' })),
   'for another day': feed => ({ ...feed, day: '2025-12-15' }),
   'under an older policy': feed => ({ ...feed, policyVersion: 'winter-old' }),
   'down': () => { throw new Error('feed is down'); },
+};
+// Read properly, and it holds no order for that day.
+const nothing = {
+  'withdrawn': each(() => ({ status: 'WITHDRAWN' })),
   'empty': feed => ({ ...feed, records: [] }),
 };
-for (const [state, change] of Object.entries(broken)) {
+for (const [state, change] of Object.entries({ ...broken, ...nothing })) {
   it(`orders ${state}: no order is shown, and the school's own answer stays`, async () => {
-    // Only a feed that fails outright is named. One that is late or expired still looks like a day nobody covers.
-    const failed = state === 'down' ? { orderCheck: 'UNAVAILABLE' } : {};
+    // "We couldn't check" must not look like "nobody covers this day".
+    const failed = state in broken ? { orderCheck: 'UNAVAILABLE' } : {};
     assert.deepEqual({ ...await alone(change), unavailable: 0 }, { http: 422, error: 'UNSUPPORTED_DAY', ...failed, unavailable: 0 });
     const got = await withNotice(change);
     assert.equal(got.action, 'HYBRID');
     assert.deepEqual(got.orders, []);
     assert.equal(got.authority, null);
     // The answer says the order source couldn't be used, so a screen must not say "no orders".
-    assert.deepEqual(got.unavailable, ['D1056']);
+    assert.deepEqual(got.unavailable, ['delhi-doe']);
     assert.equal(got.advice, 'UNKNOWN');
   });
 }
@@ -64,10 +67,10 @@ const january = (grade, change = () => ({})) => ask('fictional-delhi-campus', '2
   feed: each(change) });
 
 it('the replaced order is withdrawn: only the new one counts', async () => {
-  const got = await january(3, r => (r.issuer === 'D1056' ? { status: 'WITHDRAWN' } : {}));
+  const got = await january(3, r => (r.id.startsWith('D1056') ? { status: 'WITHDRAWN' } : {}));
   assert.equal(got.authority, 'HYBRID');
   // A withdrawn record still reads as a source that could not be used, so the feed should drop it.
-  assert.deepEqual([got.advice, got.unavailable], ['PARTIAL', ['D1056']]);
+  assert.deepEqual([got.advice, got.unavailable], ['PARTIAL', ['delhi-doe']]);
   assert.deepEqual(got.orders, ['D56-02 REQUIRE_HYBRID ONLINE_WHERE_FEASIBLE delhi 2026-01-20..']);
 });
 
@@ -78,7 +81,7 @@ it('the replaced order is left in: the parent is told to check, never given one 
   assert.equal(got.orders.length, 3);
 });
 
-it('the same holds when both come from one issuer', async () => {
+it('a newer date alone replaces nothing', async () => {
   const got = await ask('fictional-delhi-campus', '2025-12-16', 4, { feed: feed => ({ ...feed,
     records: [...feed.records, { ...feed.records[0], id: 'D1056-new', effects: ['REQUIRE_HYBRID'] }] }) });
   assert.equal(got.authority, 'CHECK_BOTH_SOURCES');
@@ -90,12 +93,10 @@ it('a replacement for some classes does not touch the others', async () => {
   assert.deepEqual([ten.authority, ten.orders], ['IN_PERSON', ['D56-03 IN_PERSON delhi 2026-01-20..']]);
 });
 
-// Made up: both circulars under one issuer, and a link that 56 does not print. A person would have to confirm it.
-const linked = (grade, change = () => ({})) => ask('fictional-delhi-campus', '2026-01-21', grade, { orders: ['D56'], feed: feed => {
-  const { origin } = new URL(feed.records[0].url);
-  const old = ordersOf(register, 'D1056', '2026-01-21').map(r => ({ ...r, issuer: 'D56', url: origin + new URL(r.url).pathname }));
-  const records = [...old, ...feed.records.map(r => (r.id === 'D56-02' ? { ...r, supersedes: old.map(o => o.id) } : r))];
-  return { ...feed, records: records.map(r => ({ ...r, ...change(r) })) };
+// Made up: a link that 56 does not print. replacements.csv says what a person would have to confirm first.
+const linked = (grade, change = () => ({}), more = () => []) => ask('fictional-delhi-campus', '2026-01-21', grade, { orders: ['D1056', 'D56'], feed: feed => {
+  const records = feed.records.map(r => (r.id === 'D56-02' ? { ...r, supersedes: ['D1056-01', 'D1056-02'] } : r));
+  return { ...feed, records: [...records.map(r => ({ ...r, ...change(r) })), ...more(records)] };
 } });
 
 it('a named replacement ends the older order, for its own classes only', async () => {
@@ -112,16 +113,20 @@ it('a press release does not replace a signed order', async () => {
   assert.equal(got.authority, 'CHECK_BOTH_SOURCES');
 });
 
-it('today: a replacement that is withdrawn or expired brings the older order back', async () => {
+it('a replacement that is withdrawn or expired does not bring the older order back', async () => {
   for (const change of [{ status: 'WITHDRAWN' }, { expiresAt: '2026-01-21T00:45:00Z' }]) {
-    const got = await linked(3, r => (r.id === 'D56-02' ? change : {}));
-    // Not what we would choose: only PARTIAL hints at it. See API_PROPOSAL.md.
-    assert.deepEqual([got.authority, got.advice], ['ONLINE', 'PARTIAL']);
+    const ended = r => (r.id === 'D56-02' ? change : {});
+    const three = await linked(3, ended), seven = await linked(7, ended);
+    assert.deepEqual([three.authority, three.advice, three.orders, three.travel], ['CHECK_SCHOOL', 'UNKNOWN', [], false]);
+    assert.deepEqual([seven.authority, seven.orders], ['IN_PERSON', ['D56-01 IN_PERSON delhi 2026-01-20..']]);
+    // A third order that names the ended one settles it again.
+    const third = records => [{ ...records.find(r => r.id === 'D56-02'), id: 'THIRD', supersedes: ['D56-02'], issuedAt: '2026-01-20T18:00:00Z', effects: ['IN_PERSON'], qualifier: undefined }];
+    assert.equal((await linked(3, ended, third)).authority, 'IN_PERSON');
   }
 });
 
 it('two different versions under one id: neither is used', async () => {
   const got = await withNotice(feed => ({ ...feed, records: [...feed.records, ...feed.records.map(r => ({ ...r, effects: ['VACATION'] }))] }));
   assert.deepEqual(got.orders, []);
-  assert.deepEqual(got.unavailable, ['D1056']);
+  assert.deepEqual(got.unavailable, ['delhi-doe']);
 });

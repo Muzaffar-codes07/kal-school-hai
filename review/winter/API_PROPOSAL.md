@@ -1,6 +1,6 @@
 # The winter API (#100): what was agreed, and what is still open
 
-Checked against #100 at `c82e568`. Vedanshu owns the contract. Nothing on that branch was changed from here.
+Checked against #100 at `77ae90e`. Vedanshu owns the contract. Nothing on that branch was changed from here.
 
 ## Agreed and fixed
 
@@ -14,30 +14,31 @@ Vedanshu accepted these four on 20 December and built them in `c82e568`. The rep
 | "To be announced" lasted one day | PRB-TBA-18 | `ROUTINE_PENDING` can cover several days, up to a limit a person chose |
 | A press release looked like a signed order | PRB-KAR-TYPE | `sourceType`. Left out when nobody has confirmed it |
 
-Also new there: `supersedes` for an order that replaces another, and `orderCheck: UNAVAILABLE` when the feed is
-down and nothing else covers the day.
+Three more, found while checking `c82e568` and fixed in `77ae90e`:
 
-## Found while checking `c82e568`
+| Was wrong | Now | Test |
+|---|---|---|
+| A feed that was too old, expired or for another day looked like a day nobody covers | `orderCheck: UNAVAILABLE`. A feed that was read and holds no order still gives the plain answer | `feed.test.mjs`, first group |
+| A later notice extended the break, and the phone still said "Hostel return: 13 February" | "Check with school", with both notices cited and no date. Day pupils don't get the hostel line | `replay.test.mjs`, "an extended break" |
+| A replaced order came back when its replacement was withdrawn or expired | `CHECK_SCHOOL`, no order shown, for the classes concerned only | `feed.test.mjs`, "does not bring the older order back" |
 
-The last two are pinned as "today" tests, and the first inside the test for each broken feed, so a fix will show up as a failing line here.
-
-| | What happens | Test | Suggestion |
-|---|---|---|---|
-| 1 | The school has no notice, and the order feed is too old, expired or for another day. The parent gets the same answer as for a day nobody covers. Only a feed that fails outright is named | `feed.test.mjs`, first group | Give `orderCheck: UNAVAILABLE` whenever the feed can't be used. Keep the plain answer for a fresh feed with no order |
-| 2 | A later notice extends the break. The answer is `NO_CLASS`, but the phone still says "Hostel return: 13 February" or "New session: 17 February" | `replay.test.mjs`, "an extended break" | Show "check with the school" in place of the old date. Don't just drop it: boarders can be due back on the last day of a break |
-| 3 | Order B replaces order A. B is then withdrawn or expires, and A comes back as the answer, marked only `PARTIAL` | `feed.test.mjs`, "brings the older order back" | `CHECK_SCHOOL`, until someone decides which one holds |
-
-A smaller one: with `sourceType` left out, a press release can replace the older order. Only one marked
-`SIGNED_ORDER` is protected.
+The last one needs the ended replacement to stay in the feed. If both records are dropped, nothing shows that the
+old order had ended.
 
 ## Questions
 
-1. **Delhi circulars 1056 and 56.** Same office, both with a signature on the PDF. 56 does not say that it replaces
-   1056. Linking them is our reading, so nothing is linked here and parents would get `CHECK_BOTH_SOURCES`. Who
-   confirms such a link, and where is that written down?
+1. **Delhi circulars 1056 and 56.** Same office and file number, but 56 does not name 1056. `replacements.csv` has
+   what speaks for and against a link. Nothing is linked, so parents would get `CHECK_BOTH_SOURCES` for Nursery to V.
+   Who confirms it? Not B alone: we wrote the rows.
 2. **School notices with no end date** (Jaipur, Sanskriti) still stop at a limit we chose. Agreed for now, since the
    answer doesn't show that date. After it the parent gets "day not covered".
-3. **The smaller gaps below:** now, later or never?
+3. **One web address per issuer.** Delhi puts its circulars on `edudel.nic.in` and on `www.edudel.nic.in`. With one
+   stable issuer, the API drops an order from the other address. Circular 1056 is the same file on both, so the
+   register now uses `www` for both circulars. Whoever writes the live feed has to do the same.
+4. **An order that is there but can't be used,** because of its address or because one id has two versions. If the
+   school has no notice, the parent still gets the plain "not covered" answer, without `orderCheck`. Nothing wrong
+   is shown. Should this say `UNAVAILABLE` too?
+5. **The smaller gaps below:** now, later or never?
 
 ## Where each kind of instruction stands
 

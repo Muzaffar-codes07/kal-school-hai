@@ -13,9 +13,10 @@ orders needed for #65. Test data only. Nothing here is published, and nothing he
 | `known-gaps.json` | Differences we accept for now, each with an owner. One that no longer happens fails the replay |
 | `results.csv` | What the code answered. Written by `replay.mjs`, never by hand. It proves nothing by itself |
 | `feed.test.mjs` | What parents see when the order feed is late, down, withdrawn or replaced |
+| `replacements.csv` | Orders that may replace an older one, with what speaks for and against it. None is linked until a person confirms it |
 | `coverage.csv` | Which scenarios and checks cover each instruction. Generated |
 | `second-review.csv` | Every scenario with its quotes and the answer we expect, and empty columns for an independent reader. Generated until someone fills it in |
-| `API_PROPOSAL.md` | What was agreed with Vedanshu for #100, three things found since, and what is still open |
+| `API_PROPOSAL.md` | What was agreed with Vedanshu for #100, and what is still open |
 | `mapping.csv` | Each of the 42 family instructions against the v2 API: what it fits, what is missing, a proposed shape and the risk |
 | `wording.csv` | What to say to a parent, in English and Hindi, and what never to say |
 
@@ -43,7 +44,7 @@ To check the quotes against the originals, which are not in git, put them in one
 cd src/ingest && KSH_WINTER_ORIGINALS=<folder> uv run pytest tests/test_winter_handoff.py
 ```
 
-## Result on `c82e568` (#100), 20 December 2026
+## Result on `77ae90e` (#100), 20 December 2026
 
 | | Cases | Right action | Right to withhold | Wrong confident | Whole answer as expected |
 |---|---|---|---|---|---|
@@ -64,7 +65,9 @@ parent: 17 fit fully and 23 in part.
 | "The break does not apply to X and XII" | LDK1-02 | Not said by itself. X and XII are left out of the break and told to check the remedial timetable |
 | No end date on a school notice | RJ1, S14, B092-16 | We send a limit a person chose. After it the answer is "day not covered" |
 
-Three more things found while checking are in `API_PROPOSAL.md`.
+Three more faults found here are fixed in `77ae90e`: an order feed that couldn't be read looked like an uncovered
+day, an ended replacement brought the old order back, and a longer break left the old hostel return date on the
+phone. `feed.test.mjs` and `replay.test.mjs` now hold the new behaviour.
 
 Siblings asked about in one request get the same answers as when asked alone (23 children). Later notices that
 change one class, or only the morning bus, leave everything else as it was.

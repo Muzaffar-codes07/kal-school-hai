@@ -1,4 +1,4 @@
-clause_id,source_id,applies_to,printed_instruction,support_at_c06fc72,support_at_c82e568,existing_api_field,missing_field,proposed_representation,risk,contract_state
+clause_id,source_id,applies_to,printed_instruction,support_at_c06fc72,support_at_77ae90e,existing_api_field,missing_field,proposed_representation,risk,contract_state
 B092-01,B092,"PS,PP",Classes PS and PP will observe extended Winter vacation on 15th and 16th of January 2024,FULL,FULL,lessons=HOLIDAY,,"{""topic"": ""lessons"", ""value"": ""HOLIDAY""}",Low. Both dates are printed,IN_100_NOT_MERGED
 B092-02,B092,I-V,Classes I to V will have online classes on 15th and 16th January 2024 from 9.00 am to 12.00 noon,FULL,FULL,lessons=ONLINE,,"{""topic"": ""lessons"", ""value"": ""ONLINE""}",Low. Both dates are printed,IN_100_NOT_MERGED
 B092-03,B092,I-V,Classes I to V will have online classes on 15th and 16th January 2024 from 9.00 am to 12.00 noon,FULL,FULL,hours.START,,"{""topic"": ""hours"", ""slot"": ""START"", ""value"": ""09:00""}","These are online hours. Shown alone they read like campus hours, so show them next to ""online""",IN_100_NOT_MERGED

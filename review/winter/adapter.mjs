@@ -105,6 +105,7 @@ export function entry(document, url, digest, issued, facts, extra = {}) {
 }
 
 // One order record per printed instruction. The scope goes with it, so the API does the filtering.
+// One office keeps one issuer id across its circulars.
 export function ordersOf(register, sourceId, day) {
   const s = sourceOf(register, sourceId);
   return register.clauses.filter(c => c.source_id === sourceId && ORDER[`${c.topic} ${c.value}`]).map(c => {
@@ -112,7 +113,7 @@ export function ordersOf(register, sourceId, day) {
     const dated = c.effective_from ? c : register.clauses.find(d => d.effective_from && d.verified_quote === c.verified_quote) ?? c;
     const { grades, excluded } = classes(c.grade_or_group);
     return {
-      id: c.clause_id, issuer: sourceId, status: 'ACTIVE', day, area: s.area, institutionTypes: listOf(s.institution_types),
+      id: c.clause_id, issuer: s.issuer_id, status: 'ACTIVE', day, area: s.area, institutionTypes: listOf(s.institution_types),
       grades, ...(excluded.length ? { excludedGrades: excluded } : {}), from: dated.effective_from,
       // An order with no printed end says so. Only the feed can end it.
       ...(dated.effective_through ? { through: dated.effective_through } : { openEnded: true }),
@@ -129,11 +130,11 @@ export function ordersOf(register, sourceId, day) {
 export async function openCampus(api, register, campusId, day, { documents = [], orderSource, orderSources = orderSource ? [orderSource] : [], feed = f => f } = {}) {
   const campus = register.campuses.find(c => c.campus_id === campusId);
   if (!campus) throw new Error(`${campusId} is not in campuses.csv`);
+  const offices = new Map(orderSources.map(id => sourceOf(register, id)).map(s => [s.issuer_id, new URL(s.official_url).origin]));
   const policy = {
     schoolId: campusId, version: 'winter-test', area: campus.area, institutionType: campus.institution_type, grades: ALL,
     examKinds: ['UNIT'], reviewers: ['test-reviewer'], timeZone: 'Asia/Kolkata', documents,
-    providers: orderSources.map(id => ({ issuer: id, kind: 'AUTHORITY', maxAgeSeconds: 86400,
-      origin: new URL(sourceOf(register, id).official_url).origin,
+    providers: [...offices].map(([issuer, origin]) => ({ issuer, origin, kind: 'AUTHORITY', maxAgeSeconds: 86400,
       effects: api.authorityEffects.filter(e => !e.startsWith('CAMPUS_')) })),
   };
   const store = api.createMemoryStore();

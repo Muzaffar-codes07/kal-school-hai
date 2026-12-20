@@ -129,17 +129,20 @@ it('a known gap that closes must be taken off the list', async () => {
   assert.match(await mutate(r => { r.gaps.cases['NOI-1a'] = { extra: { hours: ['END 15:00 <B092-10>'] } }; }), /NOI-1a: known gap is gone/);
 });
 
-it('today: an extended break leaves the old return date and session start on the phone', async () => {
+it('an extended break asks the family to confirm the old return date and session start', async () => {
   const register = loadRegister(), school = 'dav-new-shimla', calendar = documentOf(register, 'HP3', school);
   const lesson = calendar.facts.find(f => f.topic === 'lessons');
   const issued = '2025-02-10', longer = { ...lesson, id: 'LONGER-1', issued, value: 'HOLIDAY', from: issued, through: '2025-02-28' };
   const notice = entry('LONGER', 'https://synthetic.example.org/notice', 'a'.repeat(64), issued, [longer]);
-  for (const [day, line] of [['2025-02-13', 'Hostel return: 2025-02-13 <HP3-01>'], ['2025-02-17', 'New session: 2025-02-17 <HP3-04>']]) {
+  const hostel = 'Check with school: Confirm the hostel return date before travelling. <HP3-01,LONGER-1>';
+  const session = 'Check with school: Confirm the new session date. <HP3-04,LONGER-1>';
+  for (const [day, boarder, dayPupil] of [['2025-02-13', [hostel], []], ['2025-02-17', [session], [session]]]) {
     const campus = await openCampus(api, register, school, day, { documents: [calendar, notice] });
     for (const doc of [calendar, notice]) assert.equal((await campus.publish(doc)).http, 200);
-    const got = linesOf(api, await campus.plan(10, 'YES'), 'BOARDER');
-    // A boarder could travel back for nothing. We would ask the parent to check. See API_PROPOSAL.md.
-    assert.deepEqual([got.action, got.device], ['NO_CLASS', [line]]);
+    const answer = await campus.plan(10, 'YES'), got = linesOf(api, answer, 'BOARDER');
+    // Both notices are cited, and no old date is given as the day to travel.
+    assert.deepEqual([got.action, got.device, linesOf(api, answer, 'DAY').device], ['NO_CLASS', boarder, dayPupil]);
+    assert.ok(got.events.length && got.events.every(e => e.startsWith('CHECK_SCHOOL') && !e.includes(day)), got.events.join());
   }
 });
 

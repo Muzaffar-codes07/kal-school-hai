@@ -1,83 +1,145 @@
 // replaceChildren() prints false, null and undefined as text, unlike h(), which drops them.
 // So no direct argument may be a bare condition (`a && h(...)`, `a ? h(...) : null`): wrap the
-// arguments as `...[ ... ].filter(Boolean)`. A ternary falling back to '' is fine. This has put "undefined" and "false" on screen before.
+// arguments as `...[ ... ].filter(Boolean)`. A ternary falling back to '' is fine. This has put
+// "undefined" and "false" on screen before. The scanner is checked on known cases first.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 
-const dir = new URL('./', import.meta.url);
-const sources = readdirSync(dir).filter(f => f.endsWith('.js'));
+const KEYWORDS = new Set(['return', 'typeof', 'case', 'do', 'else', 'in', 'of', 'new', 'delete', 'void', 'throw', 'yield', 'await']);
 
-// The text of each argument passed directly to a replaceChildren( call, skipping strings,
-// template literals and comments, with the line it starts on.
-function callArgs(src, from) {
-  const args = [];
-  let depth = 0, start = from, i = from;
-  const closers = { '(': ')', '[': ']', '{': '}' };
-  const stack = [];
-  while (i < src.length) {
-    const c = src[i];
-    if (c === '/' && src[i + 1] === '/') { i = src.indexOf('\n', i); continue; }
-    if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i) + 2; continue; }
-    if (c === "'" || c === '"') { i++; while (src[i] !== c) i += src[i] === '\\' ? 2 : 1; i++; continue; }
-    if (c === '`') { // a template literal, with ${ } nesting
-      i++;
-      while (src[i] !== '`') {
-        if (src[i] === '\\') { i += 2; continue; }
-        if (src[i] === '$' && src[i + 1] === '{') { let d = 1; i += 2; while (d) { if (src[i] === '{') d++; else if (src[i] === '}') d--; i++; } continue; }
-        i++;
-      }
-      i++; continue;
-    }
-    if (closers[c]) { stack.push(closers[c]); i++; continue; }
-    if (c === ')' || c === ']' || c === '}') {
-      assert.equal(c, stack.pop(), `unbalanced ${c} at offset ${i}`);
-      i++;
-      if (stack.length === 0) { args.push(src.slice(start, i - 1)); return args; }
-      continue;
-    }
-    if (c === ',' && stack.length === 1) { args.push(src.slice(start, i)); start = i + 1; }
+// A small JavaScript lexer: just enough to find a call's arguments. Every loop stops at the end
+// of the text with an error, so a mistake fails the test instead of hanging it.
+function skipString(src, i) { // src[i] is ' or "
+  const q = src[i++];
+  while (src[i] !== q) { if (i >= src.length || src[i] === '\n') throw new Error(`unterminated string at ${i}`); i += src[i] === '\\' ? 2 : 1; }
+  return i + 1;
+}
+function skipTemplate(src, i) { // src[i] is `
+  i++;
+  for (;;) {
+    if (i >= src.length) throw new Error('unterminated template');
+    if (src[i] === '\\') { i += 2; continue; }
+    if (src[i] === '`') return i + 1;
+    if (src[i] === '$' && src[i + 1] === '{') { i = scan(src, i + 2, '}').end; continue; }
     i++;
   }
-  throw new Error(`no closing parenthesis for the call at offset ${from}`);
+}
+function skipRegex(src, i) { // src[i] is /
+  let inClass = false;
+  for (i++; ; i++) {
+    if (i >= src.length || src[i] === '\n') throw new Error(`unterminated regex at ${i}`);
+    if (src[i] === '\\') { i++; continue; }
+    if (src[i] === '[') inClass = true;
+    else if (src[i] === ']') inClass = false;
+    else if (src[i] === '/' && !inClass) break;
+  }
+  i++;
+  while (/[a-z]/.test(src[i] ?? '')) i++;
+  return i;
+}
+// A '/' starts a regex where a value is expected: after an operator, an opening bracket, or a keyword.
+function regexAt(src, i) {
+  let j = i - 1;
+  while (j >= 0 && /\s/.test(src[j])) j--;
+  if (j < 0 || '(,=:[!&|?{};+-*%<>~^'.includes(src[j])) return true;
+  const word = src.slice(0, j + 1).match(/[A-Za-z_$]+$/)?.[0];
+  return Boolean(word && KEYWORDS.has(word));
+}
+// From i, up to the `closer` that ends this level. Returns the end, and each top-level argument:
+// its raw text and its bare text (only what sits directly at this level; strings as "").
+function scan(src, i, closer) {
+  const stack = [];
+  const args = [{ raw: '', bare: '' }];
+  const pairs = { '(': ')', '[': ']', '{': '}' };
+  for (;;) {
+    if (i >= src.length) throw new Error(`no closing ${closer}`);
+    const c = src[i];
+    const top = stack.length === 0;
+    let next;
+    if (c === '/' && src[i + 1] === '/') { next = src.indexOf('\n', i); if (next < 0) next = src.length; }
+    else if (c === '/' && src[i + 1] === '*') { next = src.indexOf('*/', i + 2); if (next < 0) throw new Error('unterminated comment'); next += 2; }
+    else if (c === "'" || c === '"') next = skipString(src, i);
+    else if (c === '`') next = skipTemplate(src, i);
+    else if (c === '/' && regexAt(src, i)) next = skipRegex(src, i);
+    if (next !== undefined) {
+      const arg = args.at(-1);
+      arg.raw += src.slice(i, next);
+      if (top && c !== '/') arg.bare += '""';
+      i = next;
+      continue;
+    }
+    if (top && c === closer) return { end: i + 1, args: args.filter(a => a.raw.trim()) };
+    if (pairs[c]) stack.push(pairs[c]);
+    else if (c === ')' || c === ']' || c === '}') { if (stack.pop() !== c) throw new Error(`unbalanced ${c} at ${i}`); }
+    if (top && c === ',') args.push({ raw: '', bare: '' });
+    else { args.at(-1).raw += c; if (top && !pairs[c]) args.at(-1).bare += c; }
+    i++;
+  }
 }
 
-// The parts of an argument outside any brackets, strings and templates are what matters.
-const topLevel = arg => {
-  let out = '', d = 0;
-  for (let i = 0; i < arg.length; i++) {
-    const c = arg[i];
-    if (c === "'" || c === '"' || c === '`') { const q = c; i++; while (i < arg.length && arg[i] !== q) i += arg[i] === '\\' ? 2 : 1; continue; }
-    if ('([{'.includes(c)) d++;
-    else if (')]}'.includes(c)) d--;
-    else if (d === 0) out += c;
-  }
-  return out;
-};
-
-test('no replaceChildren() call can print false, null or undefined', () => {
-  const problems = [];
-  let calls = 0;
-  for (const file of sources) {
-    const src = readFileSync(new URL(file, dir), 'utf8');
-    for (const match of src.matchAll(/\.replaceChildren\(/g)) {
-      calls++;
-      const at = match.index + match[0].length - 1;
-      const line = src.slice(0, at).split('\n').length;
-      const args = callArgs(src, at).map(a => a.trim()).filter(Boolean);
-      for (const arg of args) {
-        if (arg.startsWith('...')) {
-          // A spread array must be filtered; a spread of a call (a helper's list) is the helper's job.
-          if (arg.startsWith('...[') && !/\]\s*\.filter\(Boolean\)$/.test(arg)) problems.push(`${file}:${line} spreads an unfiltered array`);
-          continue;
-        }
-        const bare = topLevel(arg);
-        // `a && x` and `a || x` can pass false or null; a ternary only if a branch is one of them.
-        const risky = /&&|\|\|/.test(bare) || (bare.includes('?') && /[?:]\s*(null|undefined|false)\b/.test(bare));
-        if (risky) problems.push(`${file}:${line} passes a condition directly: ${arg.split('\n')[0].slice(0, 70)}`);
+// Every direct argument of every .replaceChildren( call in `src` that could print a value.
+function problems(src, file = 'snippet') {
+  const found = [];
+  for (const match of src.matchAll(/\.replaceChildren\(/g)) {
+    const open = match.index + match[0].length; // just after the (
+    const line = src.slice(0, open).split('\n').length;
+    for (const { raw, bare } of scan(src, open, ')').args) {
+      const text = raw.trim();
+      const flat = bare.replace(/\?\./g, '.').trim();
+      if (text.startsWith('...')) {
+        if (text.startsWith('...[') && !/\]\s*\.filter\(Boolean\)$/.test(text)) found.push(`${file}:${line} spreads an unfiltered array`);
+        continue;
       }
+      const risky = /&&|\|\||\?\?/.test(flat)
+        || (flat.includes('?') && /[?:]\s*(null|undefined|false)\b/.test(flat))
+        || /^(null|undefined|false)$/.test(flat);
+      if (risky) found.push(`${file}:${line} passes a condition directly: ${text.split('\n')[0].slice(0, 70)}`);
     }
   }
+  return found;
+}
+
+test('the scanner flags each known bad case, and only those', () => {
+  const bad = [
+    'el.replaceChildren(false && h("p"))', // the first argument
+    'el.replaceChildren(...[null])',
+    'el.replaceChildren(h("p"), ok ? h("a") : null)',
+    'el.replaceChildren(x ?? null)',
+    'el.replaceChildren(undefined)',
+    // The two that reached the screen.
+    "content.replaceChildren(\n  renderChild(child),\n  at.day && at.day !== plan.day && h('p', { class: 'x' }, fill(t, { link: `${a}` })),\n  renderCalendar(plan));",
+    "body.replaceChildren(\n  h('p', {}, s.title),\n  s.url && h('a', { href: s.url }, copy.open, h('span', {}, ' ↗')),\n);",
+    // Text that would confuse a naive scanner: a regex with brackets and quotes, a nested
+    // template holding a quoted closing brace, a comment with a parenthesis.
+    "el.replaceChildren(h('p', {}, s.replace(/[(')\"]/g, '')), cond && x)",
+    "el.replaceChildren(h('p', {}, `${f(`}`)} and '}' ${\"}\"}`), a && b)",
+    "el.replaceChildren(/* ( */ h('p'), a || b)",
+  ];
+  for (const src of bad) assert.equal(problems(src).length, 1, src);
+  const good = [
+    'el.replaceChildren(...[a && b, c ? d : null].filter(Boolean))',
+    'el.replaceChildren(h("div", {}, a && b), c)',
+    "el.replaceChildren(x ? 'a' : '', y ? h('b') : h('c'))",
+    'el.replaceChildren(a?.b, ...list.map(f))',
+    'el.replaceChildren()',
+  ];
+  for (const src of good) assert.deepEqual(problems(src), [], src);
+  // Broken text fails loudly rather than hanging.
+  assert.throws(() => problems("el.replaceChildren(a, 'oops"));
+  assert.throws(() => problems('el.replaceChildren(a, `oops'));
+  assert.throws(() => problems('el.replaceChildren(a, b'));
+});
+
+test('no replaceChildren() call in web/ can print false, null or undefined', () => {
+  const dir = new URL('./', import.meta.url);
+  const found = [];
+  let calls = 0;
+  for (const file of readdirSync(dir).filter(f => f.endsWith('.js'))) {
+    const src = readFileSync(new URL(file, dir), 'utf8');
+    calls += [...src.matchAll(/\.replaceChildren\(/g)].length;
+    found.push(...problems(src, file));
+  }
   assert.ok(calls > 20, `found only ${calls} calls; is the scanner reading the files?`);
-  assert.deepEqual(problems, []);
+  assert.deepEqual(found, []);
 });

@@ -161,6 +161,26 @@ test('Clear, and a finished hand-off, start a clean letter', async () => {
   }
 });
 
+test('closing the share sheet, or a share that fails, keeps the letter and its mark', async () => {
+  const share = navigator.share;
+  try {
+    for (const lang of ['en', 'hi']) for (const name of ['AbortError', 'NotAllowedError']) {
+      const page = open(lang);
+      page.tap(FOG[lang]);
+      const letter = page.letter.value;
+      navigator.share = async () => { throw Object.assign(new Error('no'), { name }); };
+      await page.press(copy.share);
+      assert.equal(page.letter.value, letter);
+      assert.equal(page.mark.hidden, false);
+      const status = page.form.all(e => e.className === 'draft-status')[0].textContent;
+      assert.equal(status === copy.failed, name !== 'AbortError', name);
+      navigator.share = share;
+      await page.press(copy.share);
+      assert.ok(shared.startsWith(`${MARK[lang]}\n\n`), `${lang}: second try`);
+    }
+  } finally { navigator.share = share; }
+});
+
 test('a suggestion that does not fit is not cut short: nothing is added, and the page says so', () => {
   for (const lang of ['en', 'hi']) {
     const { items } = suggestReasons(after.children[0], { name: 'Kabir', asOf: after.asOf, lang });

@@ -25,6 +25,8 @@ import { useReplayFamily } from './setup.js';
 import { alertsOn, detailKey, renderProfile, widgetDetail } from './settings.js';
 import { dated, renderGenericWidget, renderTasks, renderUnknownWidget, renderWidget } from './widget.js';
 import { sourceLines, whyButton } from './why.js';
+import { applySeason } from './season.js';
+import { renderAreaMap } from './map.js';
 
 const $ = id => document.getElementById(id);
 const view = $('view');
@@ -246,6 +248,7 @@ function render({ fresh = false, focus = false } = {}) {
   refresh.hidden = false;
   renderMeta(header, fresh);
   document.body.dataset.page = at.page;
+  applySeason(plan.day); // decorative only (#62)
   if (widgetOnly) {
     const widget = widgetFor(plan, views);
     content.replaceChildren(widgetDetail() ? renderWidget(widget, childHref) : renderGenericWidget(describeGenericWidget(widget, { stale: stale ? ageOf(checkedAt) : null, closed: views.some(v => v.closed) })));
@@ -261,6 +264,7 @@ function render({ fresh = false, focus = false } = {}) {
       at.day && at.day !== plan.day && h('p', { class: 'stale-link', role: 'status' }, fill(copy.widget.staleLink, { link: formatDate(at.day, 'short'), day: formatDate(plan.day, 'short') })),
       renderPrepare(child, sample[child.ref], { day: plan.day, keys: prepKeys, site: school.site, trip: tripOf(plan, views, child.ref), now: nowForPhase(), stale }),
       renderDrafts(pupils[index], plan.day, { child: plan.children.find(c => c.ref === child.ref), asOf: plan.asOf }),
+      renderAreaMap(school.name),
       renderCalendar(plan, views, child.ref, why),
     ].filter(Boolean));
     markShown(child);

@@ -525,3 +525,20 @@ body[data-page='you'] .meta-row { display: none; }
 .prefs .time { display: inline-flex; align-items: center; gap: 0.5rem; }
 .prefs .time input { font: inherit; padding: 0.35rem 0.6rem; border-radius: 12px; border: 2px solid var(--ink-2); background: var(--surface); color: var(--ink); }
 .prefs fieldset > p.small { margin-top: 0.5rem; }
+
+/* Season-based look (#62). Decorative only: text, links and status stamps keep their colours.
+   Chosen from the plan's date and the school's area, never the device's location. */
+:root[data-season='winter'] { --canvas: #eef0f2; }
+:root[data-season='winter'] body { background: linear-gradient(180deg, #e2e7ec 0, var(--canvas) 24rem) no-repeat, var(--canvas); }
+@media (prefers-color-scheme: dark) {
+  :root[data-season='winter'] { --canvas: #0e1013; }
+  :root[data-season='winter'] body { background: linear-gradient(180deg, #161b21 0, var(--canvas) 24rem) no-repeat, var(--canvas); }
+}
+
+/* Map of the school's area (#63): nothing loads until the parent asks. */
+.area { min-width: 0; }
+.area-list { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.25rem; }
+.area-map-slot { width: 100%; display: grid; gap: 0.5rem; }
+.area-map { width: 100%; aspect-ratio: 4 / 3; border: 0; border-radius: 16px; background: var(--panel); }
+.map-ask { display: grid; gap: 0.5rem; }
+.map-credit a { color: var(--ink-2); }

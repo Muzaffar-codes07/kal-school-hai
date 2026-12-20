@@ -22,8 +22,8 @@ export const actions = {
 };
 
 export const reasons = {
-  ON_SITE_LESSONS_AND_MOVED_TEST: 'Lessons are on campus. The rescheduled test is today. Check that it includes {name}’s class.',
-  MOVED_TEST_TODAY: 'The rescheduled test is today. Check the timetable for the time and venue.',
+  ON_SITE_LESSONS_AND_MOVED_TEST: 'Lessons are on campus. The rescheduled test is on this day. Check that it includes {name}’s class.',
+  MOVED_TEST_TODAY: 'The rescheduled test is on this day. Check the timetable for the time and venue.',
   ON_SITE_LESSONS: 'Lessons for this class are back on campus.',
   // The notices only say "hybrid mode"; they never say "online where available" (B, #5).
   ONLINE_WHERE_AVAILABLE: 'Lessons are in hybrid mode.',
@@ -102,6 +102,11 @@ export const header = {
   basisNoDate: 'Plan revision {revision}', // asOf is null when no cited notice applies (contracts/v1.md)
   checked: 'Checked at {time}',
   checkedSame: 'Same plan · checked {time}',
+  // A plan that couldn't be checked again says how old it is (#59).
+  stale: 'Last checked {time} · {age}',
+  age: { now: 'just now', min: '{n} min ago', hour: '{n} h ago', day: '{n} days ago' },
+  today: 'Today',
+  tomorrow: 'Tomorrow',
 };
 
 export const errors = {
@@ -206,6 +211,11 @@ export const ui = {
   service: 'Plan service: {host}',
   requestId: 'Request ID {id}',
   refreshFailed: 'Could not check for updates. Showing the plan checked at {time}.',
+  // Opened offline with a plan kept from an earlier check: shown, and flagged (#58, #71).
+  staleCopy: 'Couldn’t check. This is the plan as last checked {when}, {age}. It may have changed since.',
+  // Opened offline with nothing kept: every child is Unknown, never a guess (#58).
+  unknownStamp: 'Unknown',
+  unknownLine: 'Couldn’t check the plan, so nothing is assumed.',
   olderPlan: 'The latest check returned an older plan. Still showing the plan already on this page. Reload to check again.',
 };
 
@@ -337,7 +347,7 @@ export const profile = {
   intro: 'The plan is worked out from these details. The family is fictional, for the replay.',
   introOwn: 'The plan is worked out from these details, which you set up on this device.',
   school: 'School',
-  lessons: 'Lessons that day',
+  lessons: 'Lessons on {day}',
   test: '{kind} on {date}',
   answers: { YES: 'Yes', NO: 'No', UNKNOWN: 'Not sure' },
 };

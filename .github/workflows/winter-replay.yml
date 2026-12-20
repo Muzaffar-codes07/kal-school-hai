@@ -1,0 +1,57 @@
+# Runs the winter notices against the winter contract, afresh. The reviewed commit of #117 is pinned here.
+# It is in main now: once this branch is too, `npm test` runs the same checks and this can go.
+name: winter replay
+on:
+  pull_request:
+    paths: ['review/winter/**', '.github/workflows/winter-replay.yml']
+permissions:
+  contents: read
+env:
+  # The reviewed commit of #117 that both jobs test.
+  CONTRACT: b7b37c204aeccbbf8ddcce87a43796e2617507e3
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ env.CONTRACT }}
+          path: contract
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+        working-directory: contract
+      - run: node --test review/winter/replay.test.mjs review/winter/feed.test.mjs review/winter/mappings.test.mjs
+        env:
+          KSH_V2_CHECKOUT: contract
+          KSH_REQUIRE_REPLAY: '1'
+  # The same commit's own storage tests, v2 and v1, on an in-memory DynamoDB Local. No AWS account is used.
+  storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      dynamodb:
+        image: amazon/dynamodb-local:2.5.2
+        ports: ['8000:8000']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ env.CONTRACT }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - name: Wait for DynamoDB Local
+        run: for i in $(seq 30); do curl -s -o /dev/null http://127.0.0.1:8000 && exit 0; sleep 1; done; exit 1
+      - run: node --test src/api/v2.test.mjs src/api/v2-local.test.mjs contracts/acceptance/transactions.mjs
+        env:
+          AWS_TESTS: '0'
+          KSH_LOCAL_DDB_PORT: '8000'
+          KSH_LOCAL_PORT: '8000'

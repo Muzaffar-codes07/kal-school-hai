@@ -27,7 +27,7 @@ test('no news: the school’s answer stands, and the line claims no more than th
 test('heads-ups that don’t touch the school’s answer are counted, never read as a change', () => {
   const out = final(sampleAdvice);
   assert.equal(out.K.tone, 'headsUp');
-  assert.match(out.K.line, /^No disagreeing official order in these sample feeds\. \d area heads-ups? to read\.$/);
+  assert.match(out.K.line, /^No disagreeing official order in these sample feeds\. \d area heads-ups? for the whole family to read\.$/);
 });
 
 test('one official order that disagrees: shown with its source, and the school’s answer is quoted unchanged', () => {

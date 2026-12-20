@@ -191,3 +191,18 @@ test('trusted campus identity is checked separately from the school and academic
   const scoped = { ...index, notices: index.notices.map(n => n.document === 'S20' ? { ...n, campusId: null } : n) };
   assert.equal(check(fp('S20'), '', { index: scoped }).answer, 'unable');
 });
+
+// Vedanshu's follow-up on #96: a reviewed notice without an issue date never gets a made-up one.
+test('a notice with no issue date says so, and is never called replaced', () => {
+  const undated = { ...index, notices: index.notices.map(n => (n.document === 'S20' ? { ...n, issued: null } : n)) };
+  const current = check(fp('S20'), 'x.pdf', { index: undated });
+  assert.equal(current.answer, 'current');
+  assert.equal(nbsp(current.detail), 'The school’s notice (issue date unavailable). What it says for Wed, 21 Jan is in your plan.');
+  assert.doesNotMatch(current.detail, /notice of \./);
+  // Same name, different file: no date is invented either.
+  const altered = check(fp('someone else’s edit'), 'JAN 20_School _Offline Class Advisory.pdf', { index: undated });
+  assert.match(nbsp(altered.detail), /same name as the school’s notice \(issue date unavailable\), but the file is different/);
+  // An undated older notice can't be shown to be replaced: open, not replaced.
+  const old = { ...index, notices: index.notices.map(n => (n.document === 'S18' ? { ...n, issued: null } : n)) };
+  assert.notEqual(check(fp('S18'), 'x.pdf', { index: old }).answer, 'replaced');
+});

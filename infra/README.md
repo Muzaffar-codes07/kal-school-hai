@@ -97,3 +97,23 @@ aws logs filter-log-events --log-group-name "$GROUP" --filter-pattern '"<request
 In Git Bash on Windows, run `export MSYS_NO_PATHCONV=1` first.
 
 To delete everything: `sam delete --stack-name kal-school-hai --region ap-southeast-2`.
+
+## v2 test stack
+
+**Not deployed, and not checked on AWS yet.** `v2-template.json` is a separate stack for the [v2 contract](../contracts/v2/AWS.md). It has its own table and shares nothing with `template.yaml`. It is JSON so that `npm test` can read it without a YAML package.
+
+| Role | May do |
+|---|---|
+| API | Read policies, feeds, schools, receipts and the marker. Write schools and receipts |
+| Policy admin, no route | Write `POLICY#` and check the marker |
+| Order, road and news writers | Write `ORDER#`, `TRAFFIC#` or `PUBLIC#`, each only its own |
+| Notice assistant, no route | Call the chosen Bedrock model. No table |
+
+```sh
+sam validate --lint --template infra/v2-template.json
+sam build -t infra/v2-template.json
+sam deploy --stack-name <new stack> --region ap-southeast-2 --capabilities CAPABILITY_IAM --resolve-s3
+KSH_V2_TABLE=<TableName> node infra/init-v2.mjs <schoolId>
+```
+
+Still to verify with real identities: each writer is refused on the other partitions, the policy admin on `SCHOOL#`, unsigned calls on the three reviewer routes, and every v2 route while the marker is missing.

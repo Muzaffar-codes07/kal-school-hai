@@ -48,8 +48,21 @@ export function nightBefore(child, options = {}) {
   const section = tonight(child, options);
   const lines = [];
   const add = (label, text, evidence) => lines.push({ label, text, evidence });
-  const conflict = child.advice.status === 'CHECK_BOTH_SOURCES';
-  if (conflict) add('Check both sources', 'Contact the school before planning travel.', []);
+  if (child.advice.status === 'CHECK_BOTH_SOURCES') {
+    add('Check both sources', 'Contact the school before planning travel.', []);
+    return lines;
+  }
+  const exception = child.advice.items.find(i => i.kind === 'AUTHORITY' && i.effects?.includes('BREAK_EXEMPT'));
+  if (exception) lines.push({ label: 'Break exception', text: 'This break excludes your class. Check the timetable.',
+    source: exception.url, issuer: exception.issuer, sourceType: exception.sourceType, orderId: exception.id });
+  // A schedule change is informational even when the class timetable is missing.
+  const bus = child.transport;
+  const pending = ['CHECK_TIMETABLE', 'CHECK_SCHOOL'].includes(child.action)
+    && child.reason !== 'CONFLICTING_INSTRUCTIONS' && !child.advice.authorityAction;
+  if (bus?.state === 'KNOWN' && bus.value === 'FOLLOWS_NEW_HOURS' && bus.evidence.length
+    && (pending || child.advice.showTravel)) {
+    add('Bus schedule', 'Buses follow the revised school hours. Stop times are unknown.', bus.evidence);
+  }
   for (const it of child.events ?? []) {
     if (!it.evidence.length || (it.value === 'HOSTEL_RETURN' && options.boarding === 'DAY')) continue;
     if (it.state === 'CHECK_SCHOOL') {
@@ -76,7 +89,7 @@ export function nightBefore(child, options = {}) {
     for (const it of group.items) add(group.label, it.activity + ' • ' + it.value, it.evidence);
   }
   const going = campusActions.has(child.action) || (child.action === 'HYBRID' && options.attending === true);
-  if (!going || conflict || !child.advice.showTravel || !['TO_SCHOOL', 'FROM_SCHOOL'].includes(direction)) return lines;
+  if (!going || !child.advice.showTravel || !['TO_SCHOOL', 'FROM_SCHOOL'].includes(direction)) return lines;
   const trip = child.journey.find(j => j.direction === direction);
   if (trip) add(direction === 'TO_SCHOOL' ? 'To school' : 'Going home',
     trip.state === 'KNOWN' ? trip.value : 'Check with the transport desk.', trip.evidence);

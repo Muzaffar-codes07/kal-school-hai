@@ -1,0 +1,17 @@
+{
+  "status": "PENDING_REVIEW",
+  "document": "S20",
+  "sourceDigest": "a6949b5f7f6312fcbc10f660bfe266d840ab9dadafb6a55883ab20fe1005a905",
+  "from": "2026-01-21",
+  "through": "2026-01-22",
+  "grades": [1, 2, 3, 4, 5, 6, 7, 8, 9, 11],
+  "activity": "School day",
+  "audience": "CAMPUS",
+  "obligation": "REQUIRED",
+  "items": [
+    { "id": "S20-F07", "page": 1, "anchor": "p1-b07", "item": "mask", "value": "Wear an N95 mask throughout school hours." },
+    { "id": "S20-F08", "page": 1, "anchor": "p1-b07", "item": "rfid", "value": "Wear RFID throughout school hours." },
+    { "id": "S20-F09", "page": 1, "anchor": "p1-b09", "item": "uniform", "value": "Wear the winter uniform." },
+    { "id": "S20-F10", "page": 1, "anchor": "p1-b10", "item": "tiffin", "value": "Bring a packed tiffin from home." }
+  ]
+}

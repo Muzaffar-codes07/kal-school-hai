@@ -1,4 +1,4 @@
-import { activeClauses, resolve } from './resolve.mjs';
+import { activeClauses, resolve, scope } from './resolve.mjs';
 
 // A correction replaces only the same document. A different document remains
 // available for days, grades and topics outside the correction's scope.
@@ -19,14 +19,17 @@ export function preview(snapshot, notice) {
   const grades = new Set(), topics = new Set(), conflicts = new Map();
   for (const c of notice.clauses) {
     topics.add(c.topic);
+    const scoped = { ...snapshot, clauses: snapshot.clauses.filter(other => scope(other) === scope(c)) };
     for (const grade of c.grades) {
       grades.add(grade);
       for (const originalDate of c.originalDates ?? [null]) {
         for (let day = c.from; day <= c.through; day = nextDay(day)) {
-          const fact = resolve(activeClauses(snapshot, day), c.topic, grade, { kind: c.examKind, originalDate });
-          if (fact.state !== 'CONFLICT') continue;
-          const entry = { day, grade, topic: c.topic, originalDate, evidence: fact.evidence };
-          conflicts.set(JSON.stringify(entry), entry);
+          const fact = resolve(activeClauses(scoped, day), c.topic, grade, { kind: c.examKind, originalDate });
+          if (fact.state === 'CONFLICT') {
+            const entry = { day, grade, topic: c.topic, originalDate, evidence: fact.evidence };
+            conflicts.set(JSON.stringify(entry), entry);
+          }
+          if (day === c.through) break;
         }
       }
     }

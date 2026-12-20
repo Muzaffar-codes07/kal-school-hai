@@ -4,7 +4,7 @@ import { plan } from '../domain/plan.mjs';
 import { errorResponse, requireThat } from './errors.mjs';
 import { matches, validateFamily } from './validation.mjs';
 
-const root = '/v1/schools/{schoolId}';
+const replayRoot = '/v1/schools/{schoolId}';
 function parseBody(event) {
   requireThat(typeof event.body === 'string', 'BAD_JSON');
   const bytes = Buffer.from(event.body, event.isBase64Encoded ? 'base64' : 'utf8');
@@ -32,13 +32,21 @@ async function evidence(store, { schoolId, revision, clauseId }) {
     && citation?.clauseId === clauseId && record.clauses.some(c =>
       c.id === clauseId && c.approved === true && c.schoolId === schoolId), 'EVIDENCE_NOT_FOUND');
   const { document, url, issued, page, anchor, summary } = citation;
-  return { clauseId, document, url, issued, page, anchor, summary };
+  return { clauseId, document, url, issued, page, anchor, summary,
+    ...(citation.policyVersion ? { policyVersion: citation.policyVersion, sourceDigest: citation.sourceDigest } : {}) };
 }
 
 async function route(store, event, config) {
   const params = event.pathParameters ?? {};
   const { schoolId } = params;
-  requireThat(schoolId === 'sanskriti', 'SCHOOL_NOT_FOUND');
+  const root = config.root;
+  if (config.campus) {
+    requireThat(matches(schoolId, /^[A-Za-z0-9_-]{1,32}$/), 'SCHOOL_NOT_FOUND');
+    config = await config.campus(schoolId);
+    requireThat(config, 'SCHOOL_NOT_FOUND');
+  } else {
+    requireThat(schoolId === 'sanskriti', 'SCHOOL_NOT_FOUND');
+  }
   switch (event.routeKey) {
     case 'GET ' + root + '/status': {
       const { revision } = await readHead(store, schoolId);
@@ -46,10 +54,11 @@ async function route(store, event, config) {
     }
     case 'POST ' + root + '/plans/resolve': {
       const body = parseBody(event);
-      validateFamily(body);
-      const result = plan(await readHead(store, schoolId), { ...body, schoolId });
+      validateFamily(body, config.policy);
+      const head = await readHead(store, schoolId);
+      const result = plan(head, { ...body, schoolId });
       requireThat(result, 'UNSUPPORTED_DAY');
-      return [200, result];
+      return [200, config.enrich ? await config.enrich(result, head, body) : result];
     }
     case 'GET ' + root + '/revisions/{revision}/evidence/{clauseId}':
       return [200, await evidence(store, params)];
@@ -66,7 +75,7 @@ function configFor({
   reviewers = (process.env.KSH_REVIEWER_ARNS ?? '').split(',').map(s => s.trim()).filter(Boolean),
   sources = replaySources,
 } = {}) {
-  return { reviewers: new Set(reviewers), sources };
+  return { root: replayRoot, reviewers: new Set(reviewers), sources };
 }
 
 // Hook for the infrastructure wrapper in #36. It owns formatting and logging.
@@ -77,7 +86,7 @@ export async function answer(store, event) {
 
 // Standalone Gateway v2 entry point for the replay and handler tests.
 export function createHandler(store, options = {}) {
-  const config = configFor(options);
+  const config = options.campus ? { root: '/v2/schools/{schoolId}', campus: options.campus } : configFor(options);
   const audit = options.audit ?? (entry => console.info(JSON.stringify(entry)));
   return async (event, context) => {
     const [statusCode, body, cause] = await route(store, event, config).catch(errorResponse);
@@ -87,7 +96,7 @@ export function createHandler(store, options = {}) {
     if (requestId) headers['x-request-id'] = requestId;
     if (statusCode >= 500) {
       audit({ requestId, status: statusCode, error: body.error, cause });
-    } else if (requestId && statusCode === 200 && event.routeKey === 'POST ' + root + '/plans/resolve') {
+    } else if (requestId && statusCode === 200 && event.routeKey === 'POST ' + config.root + '/plans/resolve') {
       audit({ requestId, schoolId: body.schoolId, revision: body.revision });
     }
     return { statusCode, headers, body: JSON.stringify(body) };

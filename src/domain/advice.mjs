@@ -1,0 +1,149 @@
+import { activeClauses, resolve, scope } from './resolve.mjs';
+
+// Use the same publication and issue-date precedence as lessons. Never fall
+// back to an older checklist when a winning instruction loses its citation.
+function instructions(head, active, grade) {
+  const groups = new Map();
+  for (const c of active) {
+    if (!['preparation', 'journey', 'hours'].includes(c.topic) || !c.grades.includes(grade)) continue;
+    const key = scope(c);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(c);
+  }
+  const result = { preparation: [], journey: [], hours: [] };
+  for (const key of [...groups.keys()].sort()) {
+    const group = groups.get(key);
+    const { topic, activity, item, direction, slot } = group[0];
+    const fact = resolve(group, topic, grade);
+    const winner = group.find(c => c.id === fact.evidence[0]);
+    const target = topic === 'preparation' ? { activity, item } : topic === 'hours' ? { slot } : { direction };
+    if (fact.evidence.some(id => head.evidence[id]?.clauseId !== id)) {
+      result[topic].push({ ...target, state: 'UNKNOWN', value: null, evidence: [] });
+      continue;
+    }
+    if (fact.state === 'KNOWN') {
+      if (topic === 'preparation') {
+        if (winner.obligation === 'WITHDRAWN') continue;
+        Object.assign(target, { obligation: winner.obligation, audience: winner.audience });
+      }
+      if (topic === 'journey') target.service = winner.service;
+    }
+    result[topic].push({ ...target, ...fact });
+  }
+  return result;
+}
+
+function schoolAction(child, pupil) {
+  const mode = child.lessons.value;
+  if (child.restriction.state === 'CONFLICT' || child.restriction.value === 'CAMPUS_CLOSED') return child;
+  if (mode === 'HOLIDAY') {
+    if (['GO_FOR_TEST', 'CHECK_TIMETABLE'].includes(child.action) || child.exam.state === 'CONFLICT') {
+      return { ...child, action: 'CHECK_SCHOOL', reason: 'CONFLICTING_INSTRUCTIONS' };
+    }
+    return { ...child, action: 'NO_CLASS', reason: 'SCHOOL_HOLIDAY' };
+  }
+  if (mode === 'ONLINE' && pupil.lessonScheduled === 'YES' && child.reason === 'NO_CONFIRMED_PLAN') {
+    return { ...child, action: 'ONLINE', reason: 'REMOTE_LESSONS' };
+  }
+  return child;
+}
+
+// Feed timestamps use complete UTC instants. A target date is never inferred
+// from the hour on a clock. Re-fetches cannot extend an advisory's expiry.
+function instant(s) {
+  if (typeof s !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(s)) return NaN;
+  const t = Date.parse(s);
+  return Number.isFinite(t) && new Date(t).toISOString().replace('.000Z', 'Z') === s ? t : NaN;
+}
+
+function signal(provider, input, now, calendar) {
+  const { issuer, kind, origin } = provider;
+  const { fetchedAt, issuedAt, expiresAt, headline, url, effect, direction } = input;
+  const fetched = instant(fetchedAt);
+  if (input.status !== 'ACTIVE' || !(instant(issuedAt) <= fetched && fetched <= now && now < instant(expiresAt))
+    || !Number.isSafeInteger(provider.maxAgeSeconds) || now - fetched >= provider.maxAgeSeconds * 1000
+    || typeof headline !== 'string' || !headline.trim() || headline.length > 240
+    || !['NEWS', 'AUTHORITY', 'WEATHER', 'TRAFFIC'].includes(kind)
+    || typeof url !== 'string' || !URL.canParse(url)) return null;
+  const u = new URL(url);
+  if (u.protocol !== 'https:' || u.origin !== origin || u.username || u.password) return null;
+  const refreshBy = new Date(Math.min(instant(expiresAt), fetched + provider.maxAgeSeconds * 1000)).toISOString();
+  const item = { issuer, kind, issuedAt, fetchedAt, expiresAt, refreshBy, headline, url };
+
+  if (kind === 'AUTHORITY') {
+    if (!provider.effects.includes(effect)) return null;
+    item.effect = effect;
+  }
+  // Only a public traffic advisory can describe a driving diversion. No home,
+  // private route, or school-bus stop is needed for this comparison.
+  if (kind === 'TRAFFIC') {
+    const { verifiedAt, startsAt, road, reference } = input;
+    if (!['TO_SCHOOL', 'FROM_SCHOOL'].includes(direction)
+      || !(fetched <= instant(verifiedAt) && instant(verifiedAt) <= now)
+      || !(instant(startsAt) < instant(expiresAt))
+      || calendar.format(instant(startsAt)) > input.day
+      || calendar.format(instant(expiresAt) - 1) < input.day
+      || ![road, reference].every(v => typeof v === 'string' && v.trim() && v.length <= 120)) return null;
+    Object.assign(item, { direction, road, reference, verifiedAt, startsAt });
+  }
+  return item;
+}
+
+function areaAdvice(policy, feeds, child, grade, day, now, calendar) {
+  const items = [], unavailable = [];
+  for (const provider of policy.providers) {
+    const feed = provider.kind === 'TRAFFIC' ? feeds.traffic
+      : provider.kind === 'AUTHORITY' ? feeds.orders : feeds.general;
+    const records = feed?.schoolId === policy.schoolId && feed.policyVersion === policy.version
+      && feed.day === day && feed.area === policy.area
+      && Array.isArray(feed.records) ? feed.records : [];
+    const scoped = records.filter(r => r?.issuer === provider.issuer && r.day === day
+      && (r.status === 'RETRACTED' || (Array.isArray(r.grades) && r.grades.includes(grade))));
+    if (!scoped.length) unavailable.push(provider.issuer);
+    // One current version per story. A duplicate or retracted record
+    // invalidates that story instead of reviving its previous version.
+    const byId = new Map();
+    for (const r of scoped) {
+      const previous = byId.get(r.id);
+      if (previous === undefined) byId.set(r.id, r);
+      else if (JSON.stringify(previous) !== JSON.stringify(r)) byId.set(r.id, null);
+    }
+    for (const record of byId.values()) {
+      if (typeof record?.id !== 'string' || !record.id) {
+        unavailable.push(provider.issuer);
+        continue;
+      }
+      const item = signal(provider, record, now, calendar);
+      if (item) items.push(item);
+      else unavailable.push(provider.issuer);
+    }
+  }
+  const orders = new Set(items.map(it => it.effect).filter(Boolean));
+  const campus = ['GO_FOR_CLASS', 'GO_FOR_TEST', 'HYBRID'].includes(child.action);
+  const conflict = orders.size > 1 || (campus && orders.has('CAMPUS_CLOSED'))
+    || (child.restriction.value === 'CAMPUS_CLOSED' && orders.has('CAMPUS_OPEN'));
+  const showTravel = campus && !conflict;
+  const visible = items.filter(it => it.kind !== 'TRAFFIC' || showTravel);
+  visible.sort((a, b) => Number(Boolean(b.effect)) - Number(Boolean(a.effect)) || b.issuedAt.localeCompare(a.issuedAt));
+  return {
+    status: conflict ? 'CHECK_BOTH_SOURCES' : !visible.length ? 'UNKNOWN' : unavailable.length ? 'PARTIAL' : 'AVAILABLE',
+    showTravel, items: visible, unavailable: [...new Set(unavailable)],
+  };
+}
+
+export function enrichPlan(result, head, body, policy, feed, now, calendar) {
+  const active = activeClauses(head, result.day);
+  const children = result.children.map((original, i) => {
+    const pupil = body.children[i];
+    const child = schoolAction(original, pupil);
+    const extras = instructions(head, active, pupil.grade);
+    const advice = areaAdvice(policy, feed, child, pupil.grade, result.day, now.getTime(), calendar);
+    // Hybrid attendance and participation are decided privately on-device.
+    if (!['GO_FOR_CLASS', 'GO_FOR_TEST', 'HYBRID'].includes(child.action)) {
+      extras.preparation = [];
+      extras.journey = [];
+    }
+    return { ...child, ...extras, advice };
+  });
+  return { ...result, children };
+}

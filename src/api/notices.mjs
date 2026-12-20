@@ -3,13 +3,13 @@ import { requireThat } from './errors.mjs';
 import { publish, publicationRequest } from './publish.mjs';
 import { matches, validateCommand, validateNotice } from './validation.mjs';
 
-export async function review(store, event, readBody, { reviewers, sources }) {
+export async function review(store, event, readBody, { reviewers, sources, policy, validate = validateNotice, keyPrefix = '' }) {
   const { schoolId, noticeId } = event.pathParameters;
   const reviewer = event.requestContext?.authorizer?.iam?.userArn;
   requireThat(typeof reviewer === 'string' && reviewer.length > 0 && reviewers.has(reviewer), 'REVIEWER_REQUIRED');
-  if (event.routeKey === 'POST /v1/schools/{schoolId}/notices') {
+  if (event.routeKey.endsWith('/notices')) {
     const notice = readBody();
-    validateNotice(notice, schoolId, sources);
+    validate(notice, schoolId, sources);
     return [201, await store.saveDraft(schoolId, notice, notice.document)];
   }
 
@@ -20,7 +20,7 @@ export async function review(store, event, readBody, { reviewers, sources }) {
     const body = readBody();
     const key = Object.entries(event.headers ?? {}).find(([k]) => k.toLowerCase() === 'idempotency-key')?.[1];
     validateCommand(body, key);
-    request = publicationRequest(schoolId, noticeId, body, key);
+    request = publicationRequest(schoolId, noticeId, body, keyPrefix + key);
     // Only an authorized reviewer can retrieve a prior command's receipt.
     // The draft may have since been replaced, or the head may have advanced.
     const saved = await store.readReceipt(request);
@@ -31,7 +31,16 @@ export async function review(store, event, readBody, { reviewers, sources }) {
   requireThat(draft, 'DRAFT_NOT_FOUND');
   const { notice, draftVersion, status } = draft;
   requireThat(head.schoolId === schoolId && draft.noticeId === noticeId && notice.document === noticeId, 'INVALID_NOTICE');
-  const evidence = validateNotice(notice, schoolId, sources);
+  if (policy) requireThat(notice.policyVersion === policy.version, 'STALE_POLICY');
+  const evidence = validate(notice, schoolId, sources);
+  if (publishing && policy) {
+    requireThat(typeof store.commitCampus === 'function', 'STORE_UNAVAILABLE');
+    const guarded = {
+      readReceipt: request => store.readReceipt(request),
+      commitRevision: command => store.commitCampus(command, notice, policy),
+    };
+    return [200, await publish(guarded, head, draft, request, reviewer, evidence)];
+  }
   if (publishing) return [200, await publish(store, head, draft, request, reviewer, evidence)];
 
   return [200, {

@@ -1,0 +1,28 @@
+{
+  "schoolId": "sample-campus",
+  "day": "2027-01-08",
+  "area": "sample-zone",
+  "records": [
+    {
+      "id": "bridge",
+      "issuer": "roads",
+      "grades": [
+        7,
+        8
+      ],
+      "status": "ACTIVE",
+      "issuedAt": "2027-01-07T14:00:00Z",
+      "fetchedAt": "2027-01-07T14:01:00Z",
+      "expiresAt": "2027-01-08T04:00:00Z",
+      "direction": "TO_SCHOOL",
+      "headline": "Market Bridge will close for repairs. Follow the signed diversion via Library Road.",
+      "url": "https://roads.example.org/bridge",
+      "day": "2027-01-08",
+      "reference": "TRA-208",
+      "road": "Market Bridge",
+      "verifiedAt": "2027-01-07T14:02:00Z",
+      "startsAt": "2027-01-08T01:30:00Z"
+    }
+  ],
+  "policyVersion": "winter-a"
+}

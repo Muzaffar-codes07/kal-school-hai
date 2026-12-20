@@ -1,0 +1,24 @@
+{
+  "schoolId": "sample-campus",
+  "day": "2027-01-08",
+  "area": "sample-zone",
+  "records": [
+    {
+      "id": "closure",
+      "issuer": "district",
+      "grades": [
+        7,
+        8
+      ],
+      "status": "ACTIVE",
+      "issuedAt": "2027-01-07T14:00:00Z",
+      "fetchedAt": "2027-01-07T14:01:00Z",
+      "expiresAt": "2027-01-08T18:30:00Z",
+      "headline": "District order closes campuses for grades VII and VIII.",
+      "url": "https://district.example.org/order",
+      "day": "2027-01-08",
+      "effect": "CAMPUS_CLOSED"
+    }
+  ],
+  "policyVersion": "winter-a"
+}

@@ -1,5 +1,10 @@
 export const topics = ['lessons', 'exam', 'transport', 'request', 'restriction', 'onlineAttendance'];
 
+// Instructions about two items, school times or directions cannot replace one another.
+export function scope(c) {
+  return JSON.stringify([c.topic, c.activity, c.item, c.direction, c.slot]);
+}
+
 // Only comparable instructions can replace each other. An older instruction
 // outside the new grade, date or exam scope still applies to its own slice.
 export function resolve(clauses, topic, grade, exam) {
@@ -16,7 +21,9 @@ export function resolve(clauses, topic, grade, exam) {
   if (!winners.length) return { state: 'UNKNOWN', value: null, evidence: [] };
   const evidence = winners.map(c => c.id).sort();
   const { value, newDate } = winners[0];
-  if (value === 'HOLD' || winners.some(c => c.value !== value || c.newDate !== newDate)) {
+  if (value === 'HOLD' || winners.some(c => c.value !== value || c.newDate !== newDate
+    || c.obligation !== winners[0].obligation || c.audience !== winners[0].audience
+    || c.service !== winners[0].service)) {
     return { state: 'CONFLICT', value: null, evidence };
   }
   return { state: 'KNOWN', value, evidence, ...(newDate ? { newDate } : {}) };

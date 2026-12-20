@@ -216,6 +216,8 @@ export const ui = {
   // Opened offline with nothing kept: every child is Unknown, never a guess (#58).
   unknownStamp: 'Unknown',
   unknownLine: 'Couldn’t check the plan, so nothing is assumed.',
+  // On each child's card when the plan couldn't be checked again (#71).
+  staleCard: 'Last checked {age}. It may have changed.',
   olderPlan: 'The latest check returned an older plan. Still showing the plan already on this page. Reload to check again.',
 };
 
@@ -239,6 +241,7 @@ export const widget = {
   more: '+{count} more',
   sample: 'Sample',
   list: 'Before school for {name}',
+  was: '{to} Was: {from}',
   staleLink: 'That link was for {link}. This is the plan for {day}.',
 };
 
@@ -312,6 +315,8 @@ export const privacy = {
   hide: 'Hide names and answers',
   update: 'Update for your family · tap to view',
   ready: 'Your family’s plan · tap to view',
+  stale: 'Couldn’t check · last checked {age} · tap to open',
+  closed: 'Closure notice · tap to view',
   device: 'This device',
   deviceExplain: 'Your reminders, ticks and settings are kept only in this browser.',
   clear: 'Clear this device',

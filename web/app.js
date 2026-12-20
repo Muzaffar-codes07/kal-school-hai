@@ -6,7 +6,7 @@ import { isReplayFamily, pupils, request, school } from './family.js';
 import * as copy from './copy.js';
 import {
   describeChild, describeError, describeHeader, describeNotifications, describeProfile, describeTasks,
-  ageOf, describeGenericWidget, describeWidget, deviceAlert, diffPlans, fill, formatDate, hueOf, isSettled, validatePlan,
+  ageOf, changeId, describeGenericWidget, describeWidget, deviceAlert, diffPlans, fill, formatDate, hueOf, isSettled, mergeMarks, validatePlan,
 } from './view.js';
 import { h, icon } from './dom.js';
 import { renderCalendar, resetCalendar } from './calendar.js';
@@ -15,7 +15,7 @@ import { store, storedMap } from './store.js';
 import { describeDayPhase, describePrepare, describeWidgetTodo, relativeDay, renderPrepare } from './prepare.js';
 import { sample } from './sample.js';
 import { renderSetup, useReplayFamily } from './setup.js';
-import { renderGenericWidget, renderUnknownWidget, renderWidget } from './widget.js';
+import { dated, renderGenericWidget, renderTasks, renderUnknownWidget, renderWidget } from './widget.js';
 import { sourceLines, whyButton } from './why.js';
 
 const $ = id => document.getElementById(id);
@@ -43,7 +43,9 @@ const scope = `${API_BASE}:${school.id}:${request.day}`;
 const seenKey = `ksh:seen:${scope}`; // the last plan shown, so a later visit can say what changed
 const readKey = `ksh:read:${scope}`; // the revision whose notifications were opened
 const lastKey = `ksh:last:${scope}`; // { plan, at }: the last good plan, shown flagged when offline (#58, #71)
-const shownKey = `ksh:shown:${scope}`; // { [ref]: revision } whose change a child's page has shown (#75)
+const shownKey = `ksh:shown:${scope}`; // { [ref]: [change ids] } a child's page has shown (#75)
+const marksKey = `ksh:marks:${scope}`; // { [ref]: { revision, items } } changes not yet opened (#75)
+const changesKey = `ksh:changes:${scope}`; // the latest "what changed", so a reload keeps it
 const alertsKey = 'ksh:alerts'; // device alerts turned on
 const shownMap = () => storedMap(shownKey);
 // Hidden by default (#76): the widget page and alerts show names and answers only once the
@@ -62,13 +64,14 @@ function nowForPhase() {
 // The widget's rows, dated "Today · …" or "Tomorrow · …" only on that exact date (#59), and
 // flagged with its age when it couldn't be checked again.
 function widgetFor(plan, views) {
-  const widget = describeWidget(plan, views, shownMap(), todoLists(plan, views), phasesOf(plan, views));
+  const widget = describeWidget(plan, views, shownMap(), todoLists(plan, views), phasesOf(plan, views), storedMap(marksKey));
   const rel = relativeDay(plan.day, nowForPhase());
   if (rel) widget.date = `${rel} · ${widget.date}`;
   if (stale) widget.basis = `${widget.basis} · ${fill(copy.header.stale, { time: clock(checkedAt), age: ageOf(checkedAt) })}`;
   return widget;
 }
-const phasesOf = (plan, views) => Object.fromEntries(views.map(v => [v.ref, describeDayPhase(v, sample[v.ref], plan.day, nowForPhase())?.text ?? null]));
+// No phase from a plan that couldn't be checked again (#73).
+const phasesOf = (plan, views) => stale ? {} : Object.fromEntries(views.map(v => [v.ref, describeDayPhase(v, sample[v.ref], plan.day, nowForPhase())?.text ?? null]));
 const todoLists = (plan, views) => Object.fromEntries(views.map(v => [v.ref,
   describeWidgetTodo(describePrepare(v, sample[v.ref], { day: plan.day, ticks: storedMap(prepKeys.ticks), mine: storedMap(prepKeys.mine)[v.ref] }))]));
 
@@ -101,8 +104,11 @@ async function load() {
     const fresh = !shown || plan.revision !== shown.revision;
     if (fresh) resetCalendar();
     const diff = diffPlans(shown ?? store.get(seenKey), plan, pupils);
-    if (diff) changes = diff;
-    else if (changes?.toRevision !== plan.revision) changes = null;
+    if (diff) {
+      changes = diff;
+      store.set(changesKey, diff);
+      store.set(marksKey, mergeMarks(storedMap(marksKey), diff));
+    } else if (changes?.toRevision !== plan.revision) changes = keptChanges(plan);
     shown = plan;
     shownRequestId = requestId;
     checkedAt = new Date();
@@ -127,6 +133,12 @@ async function load() {
   }
 }
 
+// A reload of the same revision, or the kept plan offline, keeps what changed; anything else starts clean.
+const keptChanges = plan => {
+  const kept = store.get(changesKey);
+  return kept?.toRevision === plan.revision && Array.isArray(kept.children) ? kept : null;
+};
+
 // Opened offline: the last plan this device checked, flagged with its age. Never shown as fresh.
 function showKept() {
   const kept = store.get(lastKey);
@@ -135,6 +147,7 @@ function showKept() {
   try { plan = validatePlan(kept?.plan, request, school.id); } catch { return false; }
   if (Number.isNaN(at.getTime())) return false;
   shown = plan;
+  changes = keptChanges(plan);
   checkedAt = at;
   stale = true;
   render();
@@ -188,7 +201,7 @@ function render({ fresh = false, focus = false } = {}) {
   document.body.dataset.page = at.page;
   if (widgetOnly) {
     const widget = widgetFor(plan, views);
-    content.replaceChildren(widgetDetail() ? renderWidget(widget, childHref) : renderGenericWidget(describeGenericWidget(widget)));
+    content.replaceChildren(widgetDetail() ? renderWidget(widget, childHref) : renderGenericWidget(describeGenericWidget(widget, { stale: stale ? ageOf(checkedAt) : null, closed: views.some(v => v.closed) })));
   } else if (at.page === 'child') {
     const index = pupils.findIndex(p => p.ref === at.ref);
     const child = views[index];
@@ -199,7 +212,7 @@ function render({ fresh = false, focus = false } = {}) {
       at.day && at.day !== plan.day && h('p', { class: 'stale-link', role: 'status' }, fill(copy.widget.staleLink, { link: formatDate(at.day, 'short'), day: formatDate(plan.day, 'short') })),
       renderPrepare(child, sample[child.ref], { day: plan.day, keys: prepKeys, site: school.site }),
       renderCalendar(plan, views, child.ref, why));
-    markShown(child, plan.revision);
+    markShown(child);
   } else if (at.page === 'you') {
     setTitle(copy.profile.heading, isReplayFamily ? copy.profile.intro : copy.profile.introOwn);
     content.replaceChildren(renderProfile(describeProfile(pupils, school, request.day)));
@@ -207,7 +220,7 @@ function render({ fresh = false, focus = false } = {}) {
     const rel = relativeDay(plan.day, nowForPhase());
     setTitle(rel ? `${rel} · ${header.day}` : header.day, school.name);
     // Phone and narrow screens: what to act on comes before the calendar. Wide screens place them by grid area.
-    content.replaceChildren(renderWidget(widgetFor(plan, views), childHref), renderTasks(tasks, plan.revision, formatDate(plan.day, 'short')), renderCalendar(plan, views, null, why));
+    content.replaceChildren(renderWidget(widgetFor(plan, views), childHref), renderTasks(tasks, formatDate(plan.day, 'short'), childHref, why), renderCalendar(plan, views, null, why));
   }
   // Opened from the widget's list: go to Before school once, not on every redraw.
   if (at.section === 'prepare' && landed !== location.hash) {
@@ -221,10 +234,17 @@ function render({ fresh = false, focus = false } = {}) {
 
 // The widget's change mark clears once this child's page has been on screen at this revision.
 // Another child's page, or an older revision, leaves it (#75).
-function markShown(child, revision) {
-  if (document.hidden || !child.facts.some(fact => fact.changed)) return;
+// This child's changes are on screen: clear its mark, and remember which flagged changes
+// were shown so a later revision carrying the same change doesn't mark it again (#75).
+// Another child's mark, and a change that arrives later, stay.
+function markShown(child) {
+  if (document.hidden) return;
+  const marks = storedMap(marksKey);
+  if (marks[child.ref]) store.set(marksKey, Object.fromEntries(Object.entries(marks).filter(([ref]) => ref !== child.ref)));
+  const ids = child.facts.filter(fact => fact.changed).map(fact => changeId(child.ref, fact));
   const seen = shownMap();
-  if (seen[child.ref] !== revision) store.set(shownKey, { ...seen, [child.ref]: revision });
+  const had = Array.isArray(seen[child.ref]) ? seen[child.ref] : [];
+  if (ids.some(id => !had.includes(id))) store.set(shownKey, { ...seen, [child.ref]: [...new Set([...had, ...ids])] });
 }
 
 function renderMeta(header, fresh) {
@@ -260,26 +280,7 @@ function renderPeople(at) {
   );
 }
 
-// Everything to act on or check, for everyone, in one list. Alerts first.
 // Every surface names the day it is about (#59).
-const dated = (text, date) => [text, ' ', h('span', { class: 'h-date' }, date)];
-
-function renderTasks(tasks, revision, date) {
-  return h('section', { class: 'tasks', 'aria-labelledby': 'tasks-title' },
-    h('h2', { id: 'tasks-title' }, ...dated(copy.tasks.heading, date)),
-    tasks.length === 0
-      ? h('p', { class: 'muted' }, copy.tasks.none)
-      : h('ul', {}, tasks.map(task => h('li', { class: `task hue-${task.hue}` },
-        h('div', { class: 'task-head' },
-          h('span', { class: `chip${task.kind === 'alert' ? ' is-alert' : ''}` }, task.kind === 'alert' ? copy.tasks.alert : copy.tasks.todo),
-          h('a', { class: 'task-who', href: childHref(task.ref) }, `${task.name} · ${task.label}`),
-        ),
-        h('p', {}, task.text),
-        task.fact?.evidence.length > 0 && whyButton(task.name, task.fact, revision),
-      ))),
-  );
-}
-
 // The bell counts what is new for this plan until it is opened.
 function renderBell(notes, revision, date) {
   const unread = store.get(readKey) === revision ? 0 : notes.items.length;
@@ -321,6 +322,7 @@ function renderChild(child, revision, index, fresh, updated = new Set()) {
   return h('article', { id: `card-${child.ref}`, class: `card hue-${hueOf(index)}${fresh ? ' fresh' : ''}`, 'aria-labelledby': 'view-title' },
     h('span', { class: 'card-badge', 'aria-hidden': 'true' }, icon(child.tone, 20)),
     h('p', { class: 'stamp-row' }, h('span', { class: `stamp big${isSettled(child) ? '' : ' is-open'}` }, child.stamp), tag('action')),
+    stale && h('p', { class: 'stale-card' }, fill(copy.ui.staleCard, { age: ageOf(checkedAt) })),
     h('p', { class: 'reason' }, child.reason),
     child.next && h('p', { class: 'next' }, child.next),
     h('dl', { class: 'facts' }, child.facts.map(fact => h('div', {
@@ -468,7 +470,7 @@ for (const button of document.querySelectorAll('[data-close]')) button.addEventL
 for (const dialog of [$('why'), inbox]) dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
 window.addEventListener('hashchange', () => { resetCalendar(); if (shown) render({ focus: true }); });
 // A child's page seen, or a tick made, in another tab updates a widget left open here.
-window.addEventListener('storage', event => { if ([shownKey, prepKeys.ticks, prepKeys.mine, detailKey, null].includes(event.key) && shown && (widgetOnly || route().page === 'family')) render(); });
+window.addEventListener('storage', event => { if ([shownKey, marksKey, prepKeys.ticks, prepKeys.mine, detailKey, null].includes(event.key) && shown && (widgetOnly || route().page === 'family')) render(); });
 document.addEventListener('visibilitychange', () => {
   const at = route();
   if (!document.hidden && shown && !widgetOnly && at.page === 'child') {

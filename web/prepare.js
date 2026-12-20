@@ -58,7 +58,9 @@ export function relativeDay(day, now) {
 }
 
 export function describeDayPhase(view, extra, day, now) {
-  if (!(now instanceof Date) || Number.isNaN(now.getTime()) || view.tone === 'check') return null;
+  // No phase from a closure or notices that disagree (#73); stale data is left out by the caller.
+  if (!(now instanceof Date) || Number.isNaN(now.getTime()) || view.tone === 'check' || view.closed) return null;
+  if (view.facts?.some(fact => fact.state === 'disputed')) return null;
   const { start, end } = extra?.times ?? {};
   if (!clock12(start) || !clock12(end) || start >= end) return null;
   const at = schoolClock(now);

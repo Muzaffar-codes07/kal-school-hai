@@ -164,3 +164,24 @@ test('"Today" and "Tomorrow" only for exactly that date in school time (#59)', (
   assert.equal(relativeDay('2026-01-21', new Date()), null); // the replay day is in the past
   assert.equal(relativeDay('nope', new Date()), null);
 });
+
+// ---- #73: the widget follows each child's school day, and never more than the schedule ----
+test('corrections, weekends, closures and disputes: the phase follows the latest facts or stays silent (#73)', () => {
+  const at = (t, d = day) => new Date(`${d}T${t}:00+05:30`);
+  const withTimes = (start, end) => ({ ...sample.K, times: { start, end } });
+  // An early correction (later start, published before school): the new start time counts.
+  assert.equal(describeDayPhase(kabir, withTimes('08:30', '14:40'), day, at('08:00')).text, 'Before school · starts 8:30\u00a0am');
+  // A late correction (dismissal extended after the scheduled end): back to the school day.
+  assert.equal(describeDayPhase(kabir, sample.K, day, at('14:50')).phase, 'after');
+  assert.equal(describeDayPhase(kabir, withTimes('07:50', '15:30'), day, at('14:50')).text, 'School day · scheduled to end 3:30\u00a0pm');
+  // A weekend: the plan is for Wednesday, so Saturday shows no phase.
+  assert.equal(describeDayPhase(kabir, sample.K, day, at('10:00', '2026-01-24')), null);
+  // No known next school day: after the end the line names no next day.
+  assert.doesNotMatch(describeDayPhase(kabir, sample.K, day, at('18:00')).text, /next|tomorrow|monday|thursday/i);
+  // A published closure, or notices that disagree: no phase at all.
+  assert.equal(describeDayPhase({ ...kabir, closed: true }, sample.K, day, at('09:00')), null);
+  const disputed = { ...kabir, facts: kabir.facts.map(f => (f.key === 'lessons' ? { ...f, state: 'disputed' } : f)) };
+  assert.equal(describeDayPhase(disputed, sample.K, day, at('09:00')), null);
+  // An unknown start time: nothing inferred.
+  assert.equal(describeDayPhase(kabir, { times: { end: '14:40' } }, day, at('09:00')), null);
+});

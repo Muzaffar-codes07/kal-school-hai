@@ -47,4 +47,4 @@ them a printed fact is missing. This is a development set, not a blind test.
 ## Still open
 
 - Two more schools for a blind test, after the parser is frozen. Someone other than B writes the expected answers.
-- The other 27 leads in the handoff register have not been checked against their originals.
+- 26 of the 34 leads in the handoff register have not been checked against their originals.

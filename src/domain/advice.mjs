@@ -1,3 +1,4 @@
+import { compareOrders, scopeOrder } from './orders.mjs';
 import { activeClauses, resolve, scope } from './resolve.mjs';
 
 // Use the same publication and issue-date precedence as lessons. Never fall
@@ -5,7 +6,7 @@ import { activeClauses, resolve, scope } from './resolve.mjs';
 function instructions(head, active, grade) {
   const groups = new Map();
   for (const c of active) {
-    if (!['preparation', 'journey', 'hours'].includes(c.topic) || !c.grades.includes(grade)) continue;
+    if (!['preparation', 'journey', 'hours', 'event'].includes(c.topic) || !c.grades.includes(grade)) continue;
     const key = scope(c);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(c);
@@ -16,7 +17,14 @@ function instructions(head, active, grade) {
     const { topic, activity, item, direction, slot } = group[0];
     const fact = resolve(group, topic, grade);
     const winner = group.find(c => c.id === fact.evidence[0]);
+    if (topic === 'event') {
+      if (fact.state === 'KNOWN' && fact.evidence.every(id => head.evidence[id]?.clauseId === id)) {
+        (result.events ??= []).push({ ...fact, day: winner.from, audience: winner.audience });
+      }
+      continue;
+    }
     const target = topic === 'preparation' ? { activity, item } : topic === 'hours' ? { slot } : { direction };
+    if (topic === 'hours' && winner.audience) target.audience = winner.audience;
     if (fact.evidence.some(id => head.evidence[id]?.clauseId !== id)) {
       result[topic].push({ ...target, state: 'UNKNOWN', value: null, evidence: [] });
       continue;
@@ -26,6 +34,7 @@ function instructions(head, active, grade) {
         if (winner.obligation === 'WITHDRAWN') continue;
         Object.assign(target, { obligation: winner.obligation, audience: winner.audience });
       }
+      if (topic === 'hours' && winner.force) target.force = winner.force;
       if (topic === 'journey') target.service = winner.service;
     }
     result[topic].push({ ...target, ...fact });
@@ -56,9 +65,9 @@ function instant(s) {
   return Number.isFinite(t) && new Date(t).toISOString().replace('.000Z', 'Z') === s ? t : NaN;
 }
 
-function signal(provider, input, now, calendar) {
+function signal(provider, input, now, calendar, policy, grade) {
   const { issuer, kind, origin } = provider;
-  const { fetchedAt, issuedAt, expiresAt, headline, url, effect, direction } = input;
+  const { fetchedAt, issuedAt, expiresAt, headline, url, direction } = input;
   const fetched = instant(fetchedAt);
   if (input.status !== 'ACTIVE' || !(instant(issuedAt) <= fetched && fetched <= now && now < instant(expiresAt))
     || !Number.isSafeInteger(provider.maxAgeSeconds) || now - fetched >= provider.maxAgeSeconds * 1000
@@ -71,8 +80,9 @@ function signal(provider, input, now, calendar) {
   const item = { issuer, kind, issuedAt, fetchedAt, expiresAt, refreshBy, headline, url };
 
   if (kind === 'AUTHORITY') {
-    if (!provider.effects.includes(effect)) return null;
-    item.effect = effect;
+    const order = scopeOrder(policy, provider, input, grade);
+    if (!order) return null;
+    Object.assign(item, order);
   }
   // Only a public traffic advisory can describe a driving diversion. No home,
   // private route, or school-bus stop is needed for this comparison.
@@ -97,9 +107,8 @@ function areaAdvice(policy, feeds, child, grade, day, now, calendar) {
     const records = feed?.schoolId === policy.schoolId && feed.policyVersion === policy.version
       && feed.day === day && feed.area === policy.area
       && Array.isArray(feed.records) ? feed.records : [];
-    const scoped = records.filter(r => r?.issuer === provider.issuer && r.day === day
-      && (r.status === 'RETRACTED' || (Array.isArray(r.grades) && r.grades.includes(grade))));
-    if (!scoped.length) unavailable.push(provider.issuer);
+    const scoped = records.filter(r => r?.issuer === provider.issuer && r.day === day);
+    const before = items.length;
     // One current version per story. A duplicate or retracted record
     // invalidates that story instead of reviving its previous version.
     const byId = new Map();
@@ -113,20 +122,20 @@ function areaAdvice(policy, feeds, child, grade, day, now, calendar) {
         unavailable.push(provider.issuer);
         continue;
       }
-      const item = signal(provider, record, now, calendar);
+      if (!Array.isArray(record.grades) || !record.grades.includes(grade)) continue;
+      if (provider.kind === 'AUTHORITY' && Array.isArray(record.excludedGrades) && record.excludedGrades.includes(grade)) continue;
+      const item = signal(provider, record, now, calendar, policy, grade);
       if (item) items.push(item);
       else unavailable.push(provider.issuer);
     }
+    if (items.length === before) unavailable.push(provider.issuer);
   }
-  const orders = new Set(items.map(it => it.effect).filter(Boolean));
-  const campus = ['GO_FOR_CLASS', 'GO_FOR_TEST', 'HYBRID'].includes(child.action);
-  const conflict = orders.size > 1 || (campus && orders.has('CAMPUS_CLOSED'))
-    || (child.restriction.value === 'CAMPUS_CLOSED' && orders.has('CAMPUS_OPEN'));
-  const showTravel = campus && !conflict;
+  const { conflict, showTravel, authorityAction } = compareOrders(items, child);
   const visible = items.filter(it => it.kind !== 'TRAFFIC' || showTravel);
-  visible.sort((a, b) => Number(Boolean(b.effect)) - Number(Boolean(a.effect)) || b.issuedAt.localeCompare(a.issuedAt));
+  visible.sort((a, b) => Number(b.kind === 'AUTHORITY') - Number(a.kind === 'AUTHORITY') || b.issuedAt.localeCompare(a.issuedAt));
   return {
     status: conflict ? 'CHECK_BOTH_SOURCES' : !visible.length ? 'UNKNOWN' : unavailable.length ? 'PARTIAL' : 'AVAILABLE',
+    ...(authorityAction ? { authorityAction } : {}),
     showTravel, items: visible, unavailable: [...new Set(unavailable)],
   };
 }
@@ -140,10 +149,16 @@ export function enrichPlan(result, head, body, policy, feed, now, calendar) {
     const advice = areaAdvice(policy, feed, child, pupil.grade, result.day, now.getTime(), calendar);
     // Hybrid attendance and participation are decided privately on-device.
     if (!['GO_FOR_CLASS', 'GO_FOR_TEST', 'HYBRID'].includes(child.action)) {
+      if (['CHECK_SCHOOL', 'CHECK_TIMETABLE'].includes(child.action)
+        && !['NO_CLASS', 'ONLINE'].includes(advice.authorityAction)) {
+        const conditional = extras.preparation.filter(it => it.audience === 'CAMPUS');
+        if (conditional.length) extras.conditionalPreparation = conditional.map(it => ({ ...it, condition: 'IF_ATTENDING_CAMPUS' }));
+      }
       extras.preparation = [];
       extras.journey = [];
     }
     return { ...child, ...extras, advice };
   });
+  if (!active.length && !children.some(c => c.advice.authorityAction)) return null;
   return { ...result, children };
 }

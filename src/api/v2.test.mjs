@@ -451,3 +451,142 @@ test('trusted registry materialises 100 decisions across 25 new schools and reje
     }
   }
 });
+
+async function districtSetup() {
+  const state = await setup();
+  const { policy, orders, notice } = state;
+  Object.assign(orders, load('district'));
+  policy.version = notice.policyVersion = orders.policyVersion;
+  policy.institutionType = 'PRIVATE';
+  policy.providers[0].effects = ['VACATION', 'REMEDIAL_CONTINUES', 'STOP_IN_PERSON',
+    'REQUIRE_ONLINE', 'IN_PERSON', 'REQUIRE_HYBRID'];
+  return state;
+}
+
+test('district-only coverage keeps the empty school revision and separates remedial exceptions', async () => {
+  const { call, orders, policy } = await districtSetup();
+  const body = load('request');
+  body.children[1].grade = 8;
+  const { code, data } = await call(resolve, body);
+  assert.equal(code, 200);
+  assert.equal(data.revision, 0);
+  assert.equal(data.asOf, null);
+  assert.deepEqual(data.children.map(c => [c.action, c.advice.authorityAction, c.advice.showTravel]),
+    [['CHECK_SCHOOL', 'NO_CLASS', false], ['CHECK_SCHOOL', 'CHECK_TIMETABLE', false]]);
+  assert.deepEqual(data.children.map(c => c.advice.items.map(i => i.id)), [['winter-break'], ['remedial']]);
+  body.children.pop();
+  const [record] = orders.records;
+  for (const edit of [{ area: 'other' }, { institutionTypes: ['OTHER'] }, { grades: [8] },
+    { excludedGrades: [7] }, { from: '2027-01-09' }, { through: '2027-01-07' }, { from: '2026-02-29' },
+    { expiresAt: '2027-01-07T14:05:00Z' }, { effects: ['UNKNOWN'] }, { status: 'RETRACTED' },
+    { effects: ['REQUIRE_ONLINE'], qualifier: 'ONLINE_WHERE_FEASIBLE' }]) {
+    orders.records = [{ ...record, ...edit }];
+    const r = await call(resolve, body);
+    assert.deepEqual([r.code, r.data.error], [422, 'UNSUPPORTED_DAY'], JSON.stringify(edit));
+  }
+  orders.records = [record, { ...record, grades: [8] }];
+  assert.equal((await call(resolve, body)).code, 422);
+  orders.records = [record];
+  delete policy.institutionType;
+  assert.equal((await call(resolve, body)).code, 422);
+});
+
+test('official modes retain source detail, compatible effects agree and opposing instructions stop travel', async () => {
+  const { call, orders, notice } = await districtSetup();
+  const [r] = orders.records;
+  const read = async () => (await call(resolve, load('request'))).data.children[0];
+  r.effects = ['STOP_IN_PERSON', 'REQUIRE_ONLINE'];
+  assert.equal((await read()).advice.authorityAction, 'ONLINE');
+  await submit(call, notice);
+  const child = await read();
+  assert.equal(child.action, 'GO_FOR_CLASS');
+  assert.equal(child.advice.status, 'CHECK_BOTH_SOURCES');
+  assert.equal(child.advice.showTravel, false);
+  assert.deepEqual(child.advice.items[0].effects, r.effects);
+  assert.equal(child.advice.authorityAction, 'ONLINE');
+  assert.deepEqual(tonight(child).groups, []);
+  r.effects = ['IN_PERSON'];
+  assert.equal((await read()).advice.showTravel, true);
+  r.effects = ['REQUIRE_HYBRID'];
+  r.qualifier = 'ONLINE_WHERE_FEASIBLE';
+  assert.equal((await read()).advice.items[0].qualifier, r.qualifier);
+  orders.records.push({ ...r, id: 'second', effects: ['IN_PERSON'], qualifier: undefined });
+  assert.equal((await read()).advice.authorityAction, 'CHECK_BOTH_SOURCES');
+});
+
+function registerFacts(policy, notice, facts) {
+  const doc = policy.documents[0];
+  notice.clauses = facts;
+  doc.facts = structuredClone(facts);
+  doc.blocks = [{ page: 1, anchor: 'Lessons', topics: [...new Set(facts.map(f => f.topic))], summary: 'Fixture' }];
+}
+
+test('undated calendar has day-only coverage and boarding stays on the device', async () => {
+  const { call, notice, policy } = await setup();
+  notice.issued = policy.documents[0].issued = null;
+  const c = { ...notice.clauses[0], issued: null };
+  const event = { ...c, topic: 'event', value: 'HOSTEL_RETURN', audience: 'BOARDERS' };
+  registerFacts(policy, notice, [{ ...event, through: '2027-01-09' }]);
+  assert.equal((await call('notices', notice)).data.error, 'INVALID_NOTICE');
+  registerFacts(policy, notice, [event, { ...c, id: 'event-day-open', from: '2027-01-09', through: '2027-01-09' }]);
+  await submit(call, notice);
+  const body = load('request');
+  const { children: [child, sibling], asOf } = (await call(resolve, body)).data;
+  assert.equal(asOf, null);
+  assert.equal(child.action, 'CHECK_SCHOOL');
+  assert.deepEqual(nightBefore(child, { boarding: 'BOARDER' }), [
+    { label: 'Hostel return', text: body.day, evidence: [event.id] },
+  ]);
+  assert.deepEqual(nightBefore(child, { boarding: 'DAY' }), []);
+  assert.equal(nightBefore(child)[0].label, 'Confirm boarding status');
+  assert.deepEqual(nightBefore(sibling, { boarding: 'BOARDER' }), []);
+  assert.equal((await call(resolve, { ...body, boarding: 'BOARDER' })).code, 422);
+  assert.equal((await call(resolve, { ...body, day: '2027-01-09' })).data.children[0].action, 'GO_FOR_CLASS');
+  assert.equal((await call(resolve, { ...body, day: '2027-01-10' })).code, 422);
+});
+
+test('hours obey reviewed weekdays and period. A request and conditional uniform cannot establish attendance', async () => {
+  const { call, notice, policy } = await setup();
+  const base = { ...notice.clauses[0], through: '2027-01-10', weekdays: [1, 2, 3, 4, 5] };
+  const report = { ...base, topic: 'hours', slot: 'REPORT', value: '08:25', force: 'REQUEST', audience: 'FAMILY_DROP_OFF' };
+  const gate = { ...report, id: 'event-day-gate', slot: 'GATE', value: '08:30', force: 'STATED', audience: 'CAMPUS' };
+  const uniform = { ...base, id: 'event-day-kit', topic: 'preparation', item: 'uniform', activity: 'School day',
+    value: 'Winter uniform', obligation: 'REQUIRED', audience: 'CAMPUS' };
+  registerFacts(policy, notice, [report]);
+  assert.equal((await call('notices', notice)).data.error, 'INVALID_NOTICE');
+  policy.documents[0].academicPeriod = { from: '2026-09-01', through: '2027-03-31' };
+  for (const edit of [{ weekdays: [0] }, { through: '2027-04-01' }, { force: 'URGENT' }]) {
+    registerFacts(policy, notice, [{ ...report, ...edit }]);
+    assert.equal((await call('notices', notice)).data.error, 'INVALID_NOTICE');
+  }
+  registerFacts(policy, notice, [report, gate, uniform, { ...gate, id: 'event-day-end', slot: 'END',
+    weekdays: [6], value: '12:30' }]);
+  await submit(call, notice);
+  const read = day => call(resolve, { ...load('request'), day });
+  const child = (await read(base.from)).data.children[0];
+  assert.equal(child.action, 'CHECK_SCHOOL');
+  assert.deepEqual(child.hours.map(h => [h.value, h.force, h.audience]),
+    [['08:30', 'STATED', 'CAMPUS'], ['08:25', 'REQUEST', 'FAMILY_DROP_OFF']]);
+  assert.deepEqual(tonight(child).groups, []);
+  assert.deepEqual(nightBefore(child), [
+    { label: 'If attending campus', text: 'Required • Winter uniform', evidence: [uniform.id] },
+  ]);
+  assert.deepEqual((await read('2027-01-09')).data.children[0].hours.map(h => h.value), ['12:30']);
+  assert.equal((await read('2027-01-10')).code, 422);
+  assert.equal((await read('2028-01-07')).code, 422);
+});
+
+test('lesson end and family pickup are independent. Only a change of force for the same audience conflicts', async () => {
+  const { call, notice, policy } = await setup();
+  const lesson = { ...notice.clauses[0], topic: 'hours', slot: 'END', value: '15:00', force: 'STATED', audience: 'CAMPUS' };
+  const pickup = { ...lesson, id: 'event-day-pickup', force: 'RULE', audience: 'FAMILY_PICK_UP' };
+  registerFacts(policy, notice, [lesson, pickup, { ...pickup, id: 'event-day-alt', force: 'REQUEST' }]);
+  assert.equal((await call('notices', notice)).code, 201);
+  const draft = await call('notices/{noticeId}');
+  assert.equal(draft.data.preview.conflicts.length, 2);
+  assert.equal((await call(publish, command(notice))).code, 200);
+  const { hours } = (await call(resolve, load('request'))).data.children[0];
+  assert.equal(hours.length, 2);
+  assert.equal(hours.find(h => h.audience === 'CAMPUS').value, '15:00');
+  assert.deepEqual(hours.find(h => h.state === 'CONFLICT').evidence, ['event-day-alt', 'event-day-pickup']);
+});

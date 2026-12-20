@@ -2,7 +2,7 @@
 
 The opt-in Lambda uses the shared store layout and family resolver. A separate v2 transaction adds policy and draft content checks. The v1 deployment, Python exporter and parent app still use the original replay. Nothing here deploys or publishes to the team stack.
 
-See the [integration verdict and response examples](HANDOFF.md) and [AWS approval workflow](AWS.md).
+See the [winter replay schema](WINTER.md), [integration verdict and response examples](HANDOFF.md) and [AWS approval workflow](AWS.md).
 
 ## Try it
 

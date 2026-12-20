@@ -1,0 +1,26 @@
+{
+  "schoolId": "sample-campus",
+  "day": "2027-01-08",
+  "area": "sample-zone",
+  "policyVersion": "winter-b",
+  "records": [
+    {
+      "id": "winter-break", "issuer": "district", "status": "ACTIVE",
+      "area": "sample-zone", "institutionTypes": ["PRIVATE", "GOVERNMENT"],
+      "day": "2027-01-08", "from": "2027-01-01", "through": "2027-01-10",
+      "grades": [7, 8], "excludedGrades": [8], "effects": ["VACATION"],
+      "issuedAt": "2026-12-29T14:00:00Z", "fetchedAt": "2027-01-07T14:01:00Z",
+      "expiresAt": "2027-01-10T18:30:00Z", "headline": "District winter break except grade VIII.",
+      "url": "https://district.example.org/break"
+    },
+    {
+      "id": "remedial", "issuer": "district", "status": "ACTIVE",
+      "area": "sample-zone", "institutionTypes": ["PRIVATE", "GOVERNMENT"],
+      "day": "2027-01-08", "from": "2027-01-01", "through": "2027-01-10",
+      "grades": [8], "effects": ["REMEDIAL_CONTINUES"],
+      "issuedAt": "2026-12-29T14:00:00Z", "fetchedAt": "2027-01-07T14:01:00Z",
+      "expiresAt": "2027-01-10T18:30:00Z", "headline": "Grade VIII remedial classes follow the existing timetable.",
+      "url": "https://district.example.org/break"
+    }
+  ]
+}

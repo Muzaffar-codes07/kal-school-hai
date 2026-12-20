@@ -8,6 +8,7 @@ const campusActions = new Set(['GO_FOR_CLASS', 'GO_FOR_TEST']);
 export function tonight(child, { participation = {}, attending = false, stale = false } = {}) {
   const result = { groups: [], confirm: [], disputed: [], status: 'UNKNOWN' };
   if (stale) return result;
+  if (child.advice?.status === 'CHECK_BOTH_SOURCES') return { ...result, status: 'CHECK_ATTENDANCE' };
   if (child.action === 'HYBRID' && attending !== true) return { ...result, status: 'CHECK_ATTENDANCE' };
   if (!campusActions.has(child.action) && child.action !== 'HYBRID') {
     return { ...result, status: ['ONLINE', 'NO_CLASS'].includes(child.action) ? 'NO_CAMPUS' : 'UNKNOWN' };
@@ -49,6 +50,20 @@ export function nightBefore(child, options = {}) {
   const add = (label, text, evidence) => lines.push({ label, text, evidence });
   const conflict = child.advice.status === 'CHECK_BOTH_SOURCES';
   if (conflict) add('Check both sources', 'Contact the school before planning travel.', []);
+  for (const it of child.events ?? []) {
+    if (it.state !== 'KNOWN' || !it.evidence.length) continue;
+    if (it.value === 'HOSTEL_RETURN' && options.boarding !== 'DAY') {
+      if (options.boarding === 'BOARDER') add('Hostel return', it.day, it.evidence);
+      else add('Confirm boarding status', 'Does the hostel notice apply?', it.evidence);
+    }
+    if (it.value === 'ROUTINE_PENDING') add('Check with school', 'Next routine pending.', it.evidence);
+    if (it.value === 'SESSION_START') add('New session', it.day, it.evidence);
+  }
+  for (const it of child.conditionalPreparation ?? []) {
+    if (it.condition === 'IF_ATTENDING_CAMPUS' && it.state === 'KNOWN' && it.evidence.length) {
+      add('If attending campus', labels[it.obligation] + ' • ' + it.value, it.evidence);
+    }
+  }
   for (const it of section.disputed) add('Check with school', it.activity, it.evidence);
   for (const it of section.confirm) add('Confirm participation', it.activity, it.evidence);
   for (const group of section.groups) {

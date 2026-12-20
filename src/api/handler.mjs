@@ -56,9 +56,10 @@ async function route(store, event, config) {
       const body = parseBody(event);
       validateFamily(body, config.policy);
       const head = await readHead(store, schoolId);
-      const result = plan(head, { ...body, schoolId });
+      const school = plan(head, { ...body, schoolId }, { allowEmpty: Boolean(config.enrich) });
+      const result = config.enrich ? await config.enrich(school, head, body) : school;
       requireThat(result, 'UNSUPPORTED_DAY');
-      return [200, config.enrich ? await config.enrich(result, head, body) : result];
+      return [200, result];
     }
     case 'GET ' + root + '/revisions/{revision}/evidence/{clauseId}':
       return [200, await evidence(store, params)];

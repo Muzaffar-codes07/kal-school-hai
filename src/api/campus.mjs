@@ -3,6 +3,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { requireThat } from './errors.mjs';
 import { day, exact, matches } from './validation.mjs';
+import { authorityEffects } from '../domain/orders.mjs';
 import { enrichPlan } from '../domain/advice.mjs';
 
 const token = v => matches(v, /^[a-zA-Z0-9_-]{1,32}$/);
@@ -22,7 +23,15 @@ const common = ['id', 'schoolId', 'issuer', 'series', 'issued', 'from', 'through
 
 function validateTopic(c, policy) {
   const fields = [...common];
-  if (c.topic === 'preparation') {
+  if (Object.hasOwn(c, 'weekdays')) {
+    fields.push('weekdays');
+    check(unique(c.weekdays, n => Number.isInteger(n) && n >= 1 && n <= 7));
+  }
+  if (c.topic === 'event') {
+    fields.push('audience');
+    check(c.from === c.through && (c.value === 'HOSTEL_RETURN' ? c.audience === 'BOARDERS'
+      : ['ROUTINE_PENDING', 'SESSION_START'].includes(c.value) && c.audience === 'CAMPUS'));
+  } else if (c.topic === 'preparation') {
     fields.push('activity', 'item', 'audience', 'obligation');
     check(text(c.activity) && token(c.item) && text(c.value)
       && ['CAMPUS', 'PARTICIPANTS'].includes(c.audience)
@@ -33,6 +42,11 @@ function validateTopic(c, policy) {
       && ['CANCELLED', 'DETOUR', 'DELAY', 'REPLACEMENT', 'RESTORED'].includes(c.service));
   } else if (c.topic === 'hours') {
     fields.push('slot');
+    if (Object.hasOwn(c, 'force') || Object.hasOwn(c, 'audience')) {
+      fields.push('force', 'audience');
+      check(['RULE', 'REQUEST', 'STATED'].includes(c.force)
+        && ['CAMPUS', 'FAMILY_DROP_OFF', 'FAMILY_PICK_UP'].includes(c.audience));
+    }
     check(['GATE', 'REPORT', 'START', 'END'].includes(c.slot)
       && matches(c.value, /^(?:[01]\d|2[0-3]):[0-5]\d$/));
   } else {
@@ -56,12 +70,17 @@ export function validateCampusNotice(notice, schoolId, policy) {
   const source = policy.documents.find(d => d.document === notice.document);
   check(source && notice.sourceUrl === source.url && text(source.url) && URL.canParse(source.url)
     && new URL(source.url).protocol === 'https:' && !new URL(source.url).username && !new URL(source.url).password
-    && day(notice.issued) && notice.issued === source.issued && notice.sourceDigest === source.digest
+    && (day(notice.issued) || notice.issued === null) && notice.issued === source.issued && notice.sourceDigest === source.digest
     && matches(source.digest, /^[a-f0-9]{64}$/) && Array.isArray(source.blocks));
   // Only the trusted registry can supply this independent, human-reviewed set.
   // A matching PDF digest and topic alone say nothing about the actual claim.
   check(Array.isArray(source.facts) && source.facts.length === notice.clauses.length
     && source.facts.every(f => f && typeof f.id === 'string'));
+  const period = source.academicPeriod;
+  if (period !== undefined) {
+    check(exact(period, ['from', 'through']) && day(period.from) && day(period.through)
+      && period.from <= period.through && Date.parse(period.through) - Date.parse(period.from) <= 365 * 86400000);
+  }
   const approved = new Map(source.facts.map(f => [f.id, f]));
   check(approved.size === source.facts.length);
   const evidence = Object.create(null);
@@ -74,6 +93,9 @@ export function validateCampusNotice(notice, schoolId, policy) {
       && day(c.from) && day(c.through) && c.from <= c.through
       && Date.parse(c.through) - Date.parse(c.from) <= 365 * 86400000
       && Number.isSafeInteger(c.page) && c.page > 0 && text(c.anchor));
+    if (c.issued === null) check(c.from === c.through);
+    if (c.weekdays !== undefined) check(period);
+    if (period) check(period.from <= c.from && c.through <= period.through);
     validateTopic(c, policy);
     check(isDeepStrictEqual(c, approved.get(c.id)));
     const block = source.blocks.find(b => b.page === c.page && b.anchor === c.anchor);
@@ -100,12 +122,13 @@ export function checkPolicy(policy) {
   try {
     if (text(policy.timeZone)) calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: policy.timeZone });
   } catch { /* Invalid school time zone. */ }
-  requireThat(calendar && token(policy.area) && Array.isArray(policy.providers)
+  requireThat(calendar && token(policy.area)
+    && (policy.institutionType === undefined || token(policy.institutionType)) && Array.isArray(policy.providers)
     && policy.providers.every(p => p && token(p.issuer)
       && ['AUTHORITY', 'NEWS', 'WEATHER', 'TRAFFIC'].includes(p.kind)
       && text(p.origin) && URL.canParse(p.origin) && new URL(p.origin).origin === p.origin
       && p.origin.startsWith('https://')
-      && (p.kind !== 'AUTHORITY' || unique(p.effects, v => ['CAMPUS_OPEN', 'CAMPUS_CLOSED'].includes(v)))
+      && (p.kind !== 'AUTHORITY' || unique(p.effects, v => authorityEffects.includes(v)))
       && Number.isSafeInteger(p.maxAgeSeconds) && p.maxAgeSeconds > 0)
     && new Set(policy.providers.map(p => p.issuer)).size === policy.providers.length, 'STORE_UNAVAILABLE');
   return calendar;

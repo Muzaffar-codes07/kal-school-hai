@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as copy from './copy.js';
 import { pupils } from './family.js';
-import { describeChild } from './view.js';
-import { sampleAdvice } from './sample.js';
-import { MAX_ITEMS, describeAdvice, hiddenToday } from './advice.js';
+import { describeChild, describeWidget, diffPlans } from './view.js';
+import { sampleAdvice, sampleFeeds, sampleSources } from './sample.js';
+import { MAX_ITEMS, collectFeeds, describeAdvice, hiddenToday } from './advice.js';
 
 const after = JSON.parse(readFileSync(new URL('../contracts/responses/after.json', import.meta.url), 'utf8'));
+const before = JSON.parse(readFileSync(new URL('../contracts/responses/before.json', import.meta.url), 'utf8'));
 const views = pupils.map(p => describeChild(after.children.find(c => c.ref === p.ref), p));
 const day = after.day; // 2026-01-21
 const at = time => new Date(`${day}T${time}:00+05:30`);
@@ -64,7 +65,7 @@ test('at most three, and a conflicting official order always shows, first', () =
   const withOrder = describeAdvice([...many, order], views, { day, now: replayNow });
   assert.equal(withOrder.items[0].id, 'order');
   assert.equal(withOrder.items[0].conflict, true);
-  assert.equal(withOrder.items[0].lines[0], 'The school’s answer for Kabir and Mira says otherwise. Ask the school before you go.');
+  assert.equal(withOrder.items[0].lines[0], 'The school’s answer for Kabir and Mira says otherwise. Check both sources before you go.');
   // Even after the parent hid everything else, and even if the order's id is in the hidden list.
   const hiddenAll = describeAdvice([...many, order], views, { day, now: replayNow, hidden: ['fog', 'cold', 'rain', 'air', 'order'] });
   assert.deepEqual(hiddenAll.items.map(i => i.id), ['order']);
@@ -105,4 +106,80 @@ test('hiding lasts for the rest of that day only', () => {
   const shown = describeAdvice(sampleAdvice, views, { day, now: at('08:00'), hidden: hiddenToday(stored, at('09:00')) });
   assert.deepEqual(shown.items.map(i => i.id), ['cold']);
   assert.equal(shown.hidden, 2);
+});
+
+// ---- #65: news and official alerts, from allow-listed feeds only ----
+const sources = { ...sampleSources, districtAdmin: { ...sampleSources.districtAdmin, hosts: ['orders.example.gov.in'] }, cityNews: { ...sampleSources.cityNews, hosts: ['news.example.com'] } };
+const news = (items, extra = {}) => ({ source: 'cityNews', fetchedAt: '07:40', items, ...extra });
+const official = (items, extra = {}) => ({ source: 'districtAdmin', fetchedAt: '07:35', items, ...extra });
+const story = (id, headline, extra = {}) => ({ id, headline, at: '07:20', scope: 'city', ...extra });
+const fed = (feeds, opts = {}) => describeAdvice([], views, { day, now: replayNow, feeds, sources, ...opts });
+
+test('every news or official item names its issuer, time, scope, expiry and kind; others are ignored', () => {
+  const advice = fed([news([story('n1', 'Fog slows morning traffic', { url: 'https://news.example.com/fog' })]), official([story('o1', 'Odd-even rule for cars', { scope: 'district', until: '20:00' })])]);
+  assert.deepEqual(advice.items.map(i => [i.title, i.badge, i.source, i.until]), [
+    ['Fog slows morning traffic', 'News, not from your school', 'city news desk, 7:20\u00a0am · Whole city', 'until 1:20\u00a0pm'], // the source's 6 h expiry
+    ['Odd-even rule for cars', 'Official', 'district administration, 7:20\u00a0am · This district', 'until 8:00\u00a0pm'], // its own expiry
+  ]);
+  assert.deepEqual(advice.items.map(i => i.lines), [['Not from your school. Check with the school.'], ['Not from your school. Check with the school.']]);
+  assert.equal(advice.items[0].url, 'https://news.example.com/fog');
+  // Links only over https to the source's own site.
+  for (const url of ['http://news.example.com/fog', 'https://elsewhere.example.net/x', 'javascript:alert(1)', 'not a url']) {
+    assert.equal(fed([news([story('n1', 'Fog', { url })])]).items[0].url, null, url);
+  }
+  // A source not on the allow-list is ignored entirely; items without a scope, headline or time too.
+  assert.deepEqual(fed([{ source: 'someBlog', fetchedAt: '07:40', items: [story('b1', 'Schools shut!')] }]).items, []);
+  assert.deepEqual(fed([{ source: 'someBlog', fetchedAt: '07:40', items: [] }]).failed, []);
+  assert.deepEqual(fed([news([story('a', 'No scope', { scope: 'planet' }), story('b', '  '), story('c', 'No time', { at: 'early' }), { id: 'd' }])]).items, []);
+  // The sample feed shows its one news item, marked as news, beside the sample alerts.
+  const sample = describeAdvice(sampleAdvice, views, { day, now: replayNow, feeds: sampleFeeds, sources: sampleSources });
+  assert.equal([...sample.items, ...sample.more].filter(i => i.badge === 'News, not from your school').length, 1);
+});
+
+test('a closure headline leaves the plan, its evidence and the school-change alerts identical', () => {
+  const planBefore = JSON.stringify(after);
+  const viewsBefore = JSON.stringify(views);
+  const widgetBefore = JSON.stringify(describeWidget(after, views));
+  const diffBefore = JSON.stringify(diffPlans(before, after, pupils));
+  // From the news, even with an effect code: a plain heads-up, never a conflict.
+  const headline = fed([news([story('n9', 'All schools to stay shut tomorrow', { effect: 'schoolsClosed' })])]);
+  assert.equal(headline.items[0].conflict, false);
+  assert.equal(headline.items[0].badge, 'News, not from your school');
+  // From an official source: shown first and prominently, "check both sources", never hidden.
+  const order = fed([news([story('n1', 'Fog'), story('n2', 'Rain'), story('n3', 'Cold')]), official([story('o1', 'Order: schools closed on 21 Jan', { effect: 'schoolsClosed' })])], { hidden: ['districtAdmin:o1'] });
+  assert.equal(order.items[0].id, 'districtAdmin:o1');
+  assert.equal(order.items[0].conflict, true);
+  assert.equal(order.items[0].lines[0], 'The school’s answer for Kabir and Mira says otherwise. Check both sources before you go.');
+  assert.equal(order.items.length, MAX_ITEMS);
+  // Nothing about the school changed.
+  assert.equal(JSON.stringify(after), planBefore);
+  assert.equal(JSON.stringify(views), viewsBefore);
+  assert.equal(JSON.stringify(describeWidget(after, views)), widgetBefore);
+  assert.equal(JSON.stringify(diffPlans(before, after, pupils)), diffBefore);
+  assert.deepEqual(after.children.map(c => c.lessons.evidence), JSON.parse(planBefore).children.map(c => c.lessons.evidence));
+});
+
+test('retracted, repeated, late and failed feeds', () => {
+  // A retraction removes its item, but only its own source can retract it.
+  const retracted = fed([news([story('n1', 'Bridge closed'), { id: 'n2', retracts: 'n1', at: '08:00' }]), official([story('o1', 'Bridge closed for repairs')])]);
+  assert.deepEqual(retracted.items.map(i => i.id), ['districtAdmin:o1']);
+  assert.deepEqual(fed([news([story('n1', 'Bridge closed')]), official([{ id: 'x', retracts: 'n1', at: '08:00' }])]).items.map(i => i.id), ['cityNews:n1']);
+  // The same story from two sources shows once, the official one; the same item twice, the newest.
+  const twice = fed([news([story('n1', 'Metro line shut!')]), official([story('o1', 'Metro line shut')])]);
+  assert.deepEqual(twice.items.map(i => i.id), ['districtAdmin:o1']);
+  assert.deepEqual(fed([news([story('n1', 'Metro line shut', { at: '07:00' }), story('n1b', 'Metro  line shut.', { at: '07:30' })])]).items.map(i => i.source), ['city news desk, 7:30\u00a0am · Whole city']);
+  // A late feed, older than its source allows on the day itself, is named, not read as calm.
+  const at = time => new Date(`${day}T${time}:00+05:30`);
+  const late = fed([news([story('n1', 'Fog')], { fetchedAt: '07:00' })], { now: at('09:30') });
+  assert.deepEqual(late.items, []);
+  assert.deepEqual(late.failed, ['city news desk']);
+  assert.deepEqual(fed([news([story('n1', 'Fog')], { fetchedAt: '07:00' })], { now: at('08:30') }).items.length, 1, 'still within 2 h');
+  assert.equal(fed([news([story('n1', 'Fog')], { fetchedAt: '07:00' })]).items.length, 1, 'a replay day is not judged by today’s clock');
+  // A failed or unreadable feed is named too; the other feeds still show.
+  const failed = fed([news([], { failed: true }), official([story('o1', 'Odd-even rule')]), { source: 'cityNews', fetchedAt: '07:40', items: 'oops' }]);
+  assert.deepEqual(failed.failed, ['city news desk']);
+  assert.deepEqual(failed.items.map(i => i.id), ['districtAdmin:o1']);
+  // An item that expired on the day itself is gone; one item with nothing else still shows the section.
+  assert.deepEqual(fed([news([story('n1', 'Fog', { until: '08:00' })])], { now: at('08:00') }).items, []);
+  assert.deepEqual(collectFeeds(null, { day }), { alerts: [], failed: [] });
 });

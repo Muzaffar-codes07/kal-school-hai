@@ -23,3 +23,16 @@ export const sampleAdvice = [
   { id: 'cold', reason: 'cold', issuer: 'weatherService', at: '06:00', until: '18:00' },
   { id: 'road', reason: 'roadClosed', issuer: 'trafficPolice', at: '07:30', until: '12:00', kind: 'late' },
 ];
+
+// News and official feeds (#65), SAMPLE until #68: generic sources, no links, nothing real.
+// sampleSources is the allow-list: kind, expiry (ttl) and how old a feed may be (maxAge), in
+// minutes, and the hosts a link may point to. Code alerts above count as official.
+export const sampleSources = {
+  weatherService: { kind: 'official' }, trafficPolice: { kind: 'official' }, airBoard: { kind: 'official' },
+  districtAdmin: { kind: 'official', ttl: 720, maxAge: 180, hosts: [] },
+  cityNews: { kind: 'news', ttl: 360, maxAge: 120, hosts: [] },
+};
+export const sampleFeeds = [
+  { source: 'districtAdmin', fetchedAt: '07:35', items: [] },
+  { source: 'cityNews', fetchedAt: '07:40', items: [{ id: 'n1', headline: 'Fog slows morning traffic on main roads', at: '07:20', scope: 'city' }] },
+];

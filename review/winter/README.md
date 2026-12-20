@@ -55,7 +55,8 @@ cd src/ingest && KSH_WINTER_ORIGINALS=<folder> uv run pytest tests/test_winter_h
 | `PROBE` | 24 | 4 | 20 | 0 | 24 |
 
 "Whole answer" means every time, direction, class, order, date and citation, and what the phone shows. Nothing may
-be extra. These are development cases written by the same person who read the notices, **not a blind test**.
+be extra. These are development cases. Claude Code read the notices and
+wrote the expected answers, so this is **not a blind test**.
 
 All 42 family instructions reach a parent: 18 fit fully and 24 in part. It was 40 until #117 added the last two:
 
@@ -71,7 +72,7 @@ All 42 family instructions reach a parent: 18 fit fully and 24 in part. It was 4
 | Gap | Where | Effect |
 |---|---|---|
 | Bus times | RJ1-07 | None are printed. The parent is told to expect a change, not when |
-| No end date on a school notice | RJ1, S14, B092-16 | We send a limit a person chose. After it the answer is "day not covered" |
+| No end date on a school notice | RJ1, S14, B092-16 | We send a limit we chose, which a person still has to confirm. After it the answer is "day not covered" |
 
 Three more faults found here are fixed in `77ae90e`: an order feed that couldn't be read looked like an uncovered
 day, an ended replacement brought the old order back, and a longer break left the old hostel return date on the

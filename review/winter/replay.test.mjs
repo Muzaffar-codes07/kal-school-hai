@@ -146,6 +146,31 @@ it('an extended break asks the family to confirm the old return date and session
   }
 });
 
+// Vedanshu's test. The two ways must not be swapped, and a child at home has no bus.
+it('each way shows its own bus delay, only to a child who travels, and a later notice changes one way', async () => {
+  const register = loadRegister();
+  const { campus_id: school, target_day: day } = register.scenarios.find(s => s.case_id === 'NOI-1c');
+  const original = documentOf(register, 'B092', school), trip = original.facts.find(f => f.id === 'B092-11');
+  const change = entry('SYNBUS', 'https://synthetic.example.org/notice', 'a'.repeat(64), day, [
+    { ...trip, id: 'SYNBUS-1', issued: day, from: day, through: day, value: '20 minutes later than the usual schedule' }]);
+  const campus = await openCampus(api, register, school, day, { documents: [original, change] });
+  for (const [doc, offset, cite] of [[original, 70, 'B092-11'], [change, 20, 'SYNBUS-1']]) {
+    assert.equal((await campus.publish(doc)).http, 200);
+    const answer = await campus.family([[9, 'YES'], [4, 'YES']]);
+    assert.equal(answer.http, 200);
+    const [commuter, online] = answer.data.children;
+    assert.deepEqual([commuter.action, online.action], ['GO_FOR_CLASS', 'ONLINE']);
+    for (const [direction, label, minutes, id] of [['TO_SCHOOL', 'To school', offset, cite], ['FROM_SCHOOL', 'Going home', 40, 'B092-12']]) {
+      const options = { direction, now: new Date(`${day}T01:00:00Z`) };
+      assert.deepEqual(api.nightBefore(commuter, options), [{ label, text: `${minutes} minutes later than the usual schedule`, evidence: [id] }]);
+      assert.deepEqual(api.nightBefore(online, options), []);
+      // Also when bus lines are still in the plan of a child who stays at home.
+      assert.deepEqual(api.nightBefore({ ...commuter, action: 'ONLINE' }, options), []);
+      assert.ok(!api.nightBefore(commuter, { ...options, stale: true }).some(line => line.text.includes('minutes')));
+    }
+  }
+});
+
 it('dropping any one instruction that reaches a parent is noticed', async () => {
   const ids = Object.entries(loadRegister().expected.clauses).filter(([, v]) => v).map(([id]) => id);
   assert.equal(ids.length, 40);

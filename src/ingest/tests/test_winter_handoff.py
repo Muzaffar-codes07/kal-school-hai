@@ -130,7 +130,7 @@ def test_every_family_instruction_is_mapped_and_matches_what_the_replay_expects(
     assert set(EXPECTED["clauses"]) == set(mapping)
     for clause in family:
         row = mapping[clause["clause_id"]]
-        support = row["support_at_77ae90e"]
+        support = row["support_at_cd2a2af"]
         assert row["printed_instruction"] == clause["verified_quote"]
         assert (support != "NONE") == bool(EXPECTED["clauses"][clause["clause_id"]])
         assert bool(row["missing_field"]) == (support != "FULL"), clause["clause_id"]

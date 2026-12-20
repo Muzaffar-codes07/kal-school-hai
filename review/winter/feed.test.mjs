@@ -29,6 +29,11 @@ const broken = {
   'for another day': feed => ({ ...feed, day: '2025-12-15' }),
   'under an older policy': feed => ({ ...feed, policyVersion: 'winter-old' }),
   'down': () => { throw new Error('feed is down'); },
+  'empty, last checked more than a day ago': feed => ({ ...feed, records: [], checkedAt: { 'delhi-doe': '2025-12-14T12:00:00Z' } }),
+  'empty, with no time of a check': ({ checkedAt, ...feed }) => ({ ...feed, records: [] }),
+  // Delhi also publishes on www.edudel.nic.in. The register accepts one address for each office.
+  'from an address that is not registered': each(r => ({ url: r.url.replace('://', '://other.') })),
+  'with an instruction we do not know': each(() => ({ effects: ['HALF_DAY'] })),
 };
 // Read properly, and it holds no order for that day.
 const nothing = {
@@ -44,8 +49,8 @@ for (const [state, change] of Object.entries({ ...broken, ...nothing })) {
     assert.equal(got.action, 'HYBRID');
     assert.deepEqual(got.orders, []);
     assert.equal(got.authority, null);
-    // The answer says the order source couldn't be used, so a screen must not say "no orders".
-    assert.deepEqual(got.unavailable, ['delhi-doe']);
+    // Only a failed check names the office. Then a screen must not say "no orders".
+    assert.deepEqual(got.unavailable, state in broken ? ['delhi-doe'] : []);
     assert.equal(got.advice, 'UNKNOWN');
   });
 }
@@ -55,11 +60,11 @@ it('the same feed in good order does show the orders', async () => {
   assert.equal((await withNotice()).advice, 'CHECK_BOTH_SOURCES');
 });
 
-it('one order withdrawn and one kept: only the kept one is used, and the gap is named', async () => {
+it('one order withdrawn and one kept: only the kept one is used', async () => {
   const got = await alone(each(r => (r.id === 'D1056-02' ? { status: 'WITHDRAWN' } : {})));
   assert.deepEqual(got.orders, ['D1056-01 STOP_IN_PERSON delhi 2025-12-15..']);
   assert.equal(got.authority, 'CHECK_SCHOOL');
-  assert.equal(got.advice, 'PARTIAL');
+  assert.equal(got.advice, 'AVAILABLE');
 });
 
 // 20 January 2026: circular 56 says hybrid for classes up to V. 1056 said online "till further orders". Neither names the other.
@@ -69,8 +74,8 @@ const january = (grade, change = () => ({})) => ask('fictional-delhi-campus', '2
 it('the replaced order is withdrawn: only the new one counts', async () => {
   const got = await january(3, r => (r.id.startsWith('D1056') ? { status: 'WITHDRAWN' } : {}));
   assert.equal(got.authority, 'HYBRID');
-  // A withdrawn record still reads as a source that could not be used, so the feed should drop it.
-  assert.deepEqual([got.advice, got.unavailable], ['PARTIAL', ['delhi-doe']]);
+  // A withdrawn order was read properly, so nothing is missing.
+  assert.deepEqual([got.advice, got.unavailable], ['AVAILABLE', []]);
   assert.deepEqual(got.orders, ['D56-02 REQUIRE_HYBRID ONLINE_WHERE_FEASIBLE delhi 2026-01-20..']);
 });
 
@@ -123,6 +128,14 @@ it('a replacement that is withdrawn or expired does not bring the older order ba
     const third = records => [{ ...records.find(r => r.id === 'D56-02'), id: 'THIRD', supersedes: ['D56-02'], issuedAt: '2026-01-20T18:00:00Z', effects: ['IN_PERSON'], qualifier: undefined }];
     assert.equal((await linked(3, ended, third)).authority, 'IN_PERSON');
   }
+});
+
+// Circular 1056 for Class IV beside Sanskriti's own notice of 14 December, and a made-up successor that has ended.
+it('the order that counts has ended: the school\'s own plan is not shown as settled', async () => {
+  const got = await withNotice(feed => ({ ...feed, records: [...feed.records, { ...feed.records[0], id: 'NEXT', status: 'WITHDRAWN',
+    supersedes: feed.records.map(r => r.id), issuedAt: '2025-12-15T18:00:00Z', effects: ['IN_PERSON'] }] }));
+  assert.deepEqual([got.action, got.advice, got.authority, got.travel, got.orders], ['HYBRID', 'CHECK_BOTH_SOURCES', 'CHECK_SCHOOL', false, []]);
+  assert.deepEqual(got.device, ['Check both sources: Contact the school before planning travel.']);
 });
 
 it('two different versions under one id: neither is used', async () => {

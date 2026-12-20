@@ -143,7 +143,9 @@ export async function openCampus(api, register, campusId, day, { documents = [],
   const handler = api.createCampusHandler(seam, {
     readPolicy: async id => (id === campusId ? policy : null), clock: () => new Date(`${day}T01:00:00Z`), audit() {},
     // The feed is present for every school that names this source, also where it must not apply.
+    // Each office was checked half an hour before the question, whether or not it had an order.
     readOrders: async () => orderSources.length && feed({ schoolId: campusId, day, area: policy.area, policyVersion: policy.version,
+      checkedAt: Object.fromEntries([...offices.keys()].map(issuer => [issuer, `${day}T00:30:00Z`])),
       records: orderSources.flatMap(id => ordersOf(register, id, day)) }),
   });
   const call = async (method, route, params = {}, body, key) => {

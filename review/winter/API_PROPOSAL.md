@@ -1,6 +1,6 @@
 # The winter API (#100): what was agreed, and what is still open
 
-Checked against #100 at `77ae90e`. Vedanshu owns the contract. Nothing on that branch was changed from here.
+Checked against #100 at `cd2a2af`. Vedanshu owns the contract. B wrote `cd2a2af` after Muzaffar's review, and Vedanshu hasn't reviewed it yet.
 
 ## Agreed and fixed
 
@@ -22,7 +22,16 @@ Three more, found while checking `c82e568` and fixed in `77ae90e`:
 | A later notice extended the break, and the phone still said "Hostel return: 13 February" | "Check with school", with both notices cited and no date. Day pupils don't get the hostel line | `replay.test.mjs`, "an extended break" |
 | A replaced order came back when its replacement was withdrawn or expired | `CHECK_SCHOOL`, no order shown, for the classes concerned only | `feed.test.mjs`, "does not bring the older order back" |
 
-The last one needs the ended replacement to stay in the feed. If both records are dropped, nothing shows that the
+Fixed in `cd2a2af`, from Muzaffar's review and question 4 of the last version:
+
+| Was wrong | Now | Test |
+|---|---|---|
+| An old empty order feed counted as a check | `checkedAt` for each office. Too old, missing or in the future is `UNAVAILABLE` | `feed.test.mjs`, "empty, last checked" |
+| An order that can't be used gave the plain "not covered" | `UNAVAILABLE`, or the office is named beside the school's answer | `feed.test.mjs`, "not registered", "do not know" |
+| A feed that was read and holds nothing still named the office as unavailable | Not named | `feed.test.mjs`, "withdrawn", "empty" |
+| The replacing order had ended, and the school's plan was still shown as settled | `CHECK_BOTH_SOURCES`, and the phone says to contact the school | `feed.test.mjs`, "the order that counts" |
+
+A replacement that has ended still has to stay in the feed. If both records are dropped, nothing shows that the
 old order had ended.
 
 ## Questions
@@ -34,11 +43,9 @@ old order had ended.
    answer doesn't show that date. After it the parent gets "day not covered".
 3. **One web address per issuer.** Delhi puts its circulars on `edudel.nic.in` and on `www.edudel.nic.in`. With one
    stable issuer, the API drops an order from the other address. Circular 1056 is the same file on both, so the
-   register now uses `www` for both circulars. Whoever writes the live feed has to do the same.
-4. **An order that is there but can't be used,** because of its address or because one id has two versions. If the
-   school has no notice, the parent still gets the plain "not covered" answer, without `orderCheck`. Nothing wrong
-   is shown. Should this say `UNAVAILABLE` too?
-5. **The smaller gaps below:** now, later or never?
+   register now uses `www` for both circulars. Whoever writes the live feed has to do the same. An order from the
+   other address is now reported as a failed check.
+4. **The smaller gaps below:** now, later or never?
 
 ## Where each kind of instruction stands
 

@@ -44,7 +44,7 @@ To check the quotes against the originals, which are not in git, put them in one
 cd src/ingest && KSH_WINTER_ORIGINALS=<folder> uv run pytest tests/test_winter_handoff.py
 ```
 
-## Result on `77ae90e` (#100), 20 December 2026
+## Result on `cd2a2af` (#100), 20 December 2026
 
 | | Cases | Right action | Right to withhold | Wrong confident | Whole answer as expected |
 |---|---|---|---|---|---|
@@ -68,6 +68,9 @@ parent: 17 fit fully and 23 in part.
 Three more faults found here are fixed in `77ae90e`: an order feed that couldn't be read looked like an uncovered
 day, an ended replacement brought the old order back, and a longer break left the old hostel return date on the
 phone. `feed.test.mjs` and `replay.test.mjs` now hold the new behaviour.
+
+`cd2a2af` also separates "checked, no orders" from "couldn't check". The adapter therefore sends the time of the last
+check for each office. No case, quote or expected answer changed.
 
 Siblings asked about in one request get the same answers as when asked alone (23 children). Later notices that
 change one class, or only the morning bus, leave everything else as it was.

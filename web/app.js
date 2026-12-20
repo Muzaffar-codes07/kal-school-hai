@@ -14,6 +14,7 @@ import { fetchJson } from './api.js';
 import { store, storedMap } from './store.js';
 import { describeDayPhase, describePrepare, describeWidgetTodo, relativeDay, renderPrepare } from './prepare.js';
 import { sample } from './sample.js';
+import { renderDrafts } from './drafts.js';
 import { renderSetup, useReplayFamily } from './setup.js';
 import { dated, renderGenericWidget, renderTasks, renderUnknownWidget, renderWidget } from './widget.js';
 import { sourceLines, whyButton } from './why.js';
@@ -211,6 +212,7 @@ function render({ fresh = false, focus = false } = {}) {
       renderChild(child, plan.revision, index, fresh, updated),
       at.day && at.day !== plan.day && h('p', { class: 'stale-link', role: 'status' }, fill(copy.widget.staleLink, { link: formatDate(at.day, 'short'), day: formatDate(plan.day, 'short') })),
       renderPrepare(child, sample[child.ref], { day: plan.day, keys: prepKeys, site: school.site }),
+      renderDrafts(pupils[index], plan.day),
       renderCalendar(plan, views, child.ref, why));
     markShown(child);
   } else if (at.page === 'you') {

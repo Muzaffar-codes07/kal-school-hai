@@ -204,7 +204,7 @@ export function renderDrafts(pupil, day, { child = null, asOf = null } = {}) {
 
 // Voice for the reason (#64): only where the browser has speech recognition, only after the
 // parent has read where their voice may go, and always into the editable reason box.
-function renderVoice(reason, lang, changed, status) {
+export function renderVoice(reason, lang, changed, status) {
   const Speech = speechApi();
   if (!Speech) return null; // typing works everywhere
   const c = copy.drafts;
@@ -215,19 +215,23 @@ function renderVoice(reason, lang, changed, status) {
     h('div', { class: 'actions' },
       h('button', { type: 'button', class: 'btn small', onclick: () => { store.set(VOICE_KEY, true); note.hidden = true; start(); } }, c.voiceOk),
       h('button', { type: 'button', class: 'btn ghost small', onclick: () => { note.hidden = true; reason.focus(); } }, c.voiceNo)));
-  const stop = () => { rec?.stop(); };
+  // Stop cancels: abort() drops anything not yet delivered, and a late event from an old
+  // session is ignored, so a reason the parent has cleared is never filled again.
+  const stop = () => { const old = rec; rec = null; button.textContent = c.speak; status.textContent = ''; old?.abort(); };
   const start = () => {
-    rec = new Speech();
-    rec.lang = lang() === 'hi' ? 'hi-IN' : 'en-IN';
-    rec.interimResults = false;
-    rec.onresult = event => {
+    const mine = new Speech();
+    rec = mine;
+    mine.lang = lang() === 'hi' ? 'hi-IN' : 'en-IN';
+    mine.interimResults = false;
+    mine.onresult = event => {
+      if (rec !== mine) return;
       const said = [...event.results].map(r => r[0]?.transcript ?? '').join(' ');
       reason.value = [reason.value, said].map(s => s.trim()).filter(Boolean).join(' ').slice(0, MAX_REASON);
       changed();
     };
-    rec.onerror = () => { status.textContent = c.voiceFailed; };
-    rec.onend = () => { rec = null; button.textContent = c.speak; };
-    rec.start();
+    mine.onerror = () => { if (rec === mine) status.textContent = c.voiceFailed; };
+    mine.onend = () => { if (rec !== mine) return; rec = null; button.textContent = c.speak; };
+    mine.start();
     button.textContent = c.stop;
     status.textContent = c.listening;
   };

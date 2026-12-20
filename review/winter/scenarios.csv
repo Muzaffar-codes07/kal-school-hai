@@ -16,7 +16,7 @@ SHI-2a,SCHOOL,HP3,dav-new-shimla,2025-02-14,Day pupil,X,,YES,GO_FOR_CLASS,,Any s
 SHI-2b,SCHOOL,HP3,dav-new-shimla,2025-02-14,Younger sibling,IX,adjacent class,YES,WITHHOLD,,School is open for everyone,"HP3-02, 04"
 JAI-1,SCHOOL,RJ1,ryan-edunation-jaipur,2023-12-02,Pupil,V,"Saturday. The circular gives hours, not proof of a working day",YES,WITHHOLD,START=08:30;END=12:30;REPORT=08:25;GATE=08:30;uniform=yes,14:30 finish. A bus arrival time,"RJ1-03, 04, 08 to 10"
 JAI-2,SCHOOL,RJ1,ryan-edunation-jaipur,2023-11-30,Pupil,V,Thursday,YES,WITHHOLD,START=08:30;END=14:30;REPORT=08:25;GATE=08:30;uniform=yes,12:30 finish,"RJ1-01, 02, 08 to 10"
-JAI-3,SCHOOL,RJ1,ryan-edunation-jaipur,2023-12-02,Younger sibling,PrePrimary,"Saturday, no hours printed for Pre Primary",YES,WITHHOLD,REPORT=08:25;GATE=08:30,12:30 finish on Saturday,"RJ1-05, 06"
+JAI-3,SCHOOL,RJ1,ryan-edunation-jaipur,2023-12-02,Younger sibling,PrePrimary,"Saturday, no hours printed for Pre Primary",YES,WITHHOLD,REPORT=08:25;GATE=08:30;uniform=yes,12:30 finish on Saturday,"RJ1-05, 06, 08 to 10"
 DEL-1a,ORDER_CONFLICT,S14+D1056,sanskriti,2025-12-16,Younger sibling,IV,school notice older than the order,YES,HYBRID,advice=CHECK_BOTH_SOURCES,Holiday. School closed,"S14-01, D1056-01"
 DEL-1b,ORDER_CONFLICT,S14+D1056,sanskriti,2025-12-16,Older sibling,VIII,class outside the order,YES,HYBRID,advice=NO_CONFLICT,The order applies to Class VIII,"S14-01, D1056-01"
 GRD-1,CORRECTION_THEN_OLD,B092+synthetic,bbps-noida,2024-01-15,Sibling 3,IX,"synthetic correction arrives first, the older notice last",YES,ONLINE,,The older campus instruction,Later issue date wins

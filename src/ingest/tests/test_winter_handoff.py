@@ -99,6 +99,17 @@ def test_results_cover_every_scenario_with_no_wrong_confident_answer():
         assert result["verdict"] != "WRONG_CONFIDENT"
 
 
+def test_printed_facts_that_go_missing_are_listed_not_hidden():
+    # Open gaps in #100. When the API carries one, rerun replay.mjs and shorten this list.
+    missing = {case: row["missing_facts"] for case, row in RESULTS.items() if row["missing_facts"]}
+    assert missing == {
+        "SHI-1a": "HOSTEL_RETURN=yes",
+        "JAI-1": "uniform=yes",
+        "JAI-2": "uniform=yes",
+        "JAI-3": "uniform=yes",
+    }
+
+
 def test_every_parent_wording_has_both_languages():
     for row in rows("wording"):
         assert row["say_en"] and re.search(r"[\u0900-\u097f]", row["say_hi"]), row["wording_id"]

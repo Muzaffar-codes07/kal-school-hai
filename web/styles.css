@@ -385,6 +385,8 @@ body[data-page='you'] .meta-row { display: none; }
 .saved-note { font-weight: 600; }
 @media (prefers-color-scheme: dark) { .choice input { accent-color: #fff; } }
 .kid-phase { grid-column: 2; font-size: 0.88rem; font-weight: 600; }
+.kid-next { grid-column: 2; font-size: 0.88rem; line-height: 1.4; }
+.kid-next-note { display: block; color: var(--ink-2); }
 .kid-status { grid-column: 2; font-size: 0.88rem; font-weight: 600; }
 .kid-status.is-unknown { font-weight: 400; color: var(--ink-2); }
 .kid-final { grid-column: 2; font-size: 0.88rem; line-height: 1.35; }
@@ -418,7 +420,7 @@ body[data-page='you'] .meta-row { display: none; }
   .widget-head { flex-wrap: wrap; }
   .kid { grid-template-columns: 1fr; padding: 0.65rem 1.7rem 0.65rem 0.7rem; }
   .kid .avatar { display: none; }
-  .kid-change, .kid-phase, .kid-todo, .kid-final, .kid-status { grid-column: 1; }
+  .kid-change, .kid-phase, .kid-todo, .kid-final, .kid-status, .kid-next { grid-column: 1; }
   .kid-list { padding: 0.55rem 1.7rem 0.65rem 0.7rem; }
   .kid > *, .kid-list > * { min-width: 0; }
   .kid, .kid-list { overflow-wrap: anywhere; }

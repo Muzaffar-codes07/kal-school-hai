@@ -15,6 +15,7 @@ import { store, storedMap } from './store.js';
 import { describeDayPhase, describePrepare, describeWidgetTodo, clock12, relativeDay, renderPrepare, schoolClock } from './prepare.js';
 import { sample, sampleAdvice, sampleTravel, sampleFeeds, sampleNoticeIndex, sampleSources, sampleStatus } from './sample.js';
 import { describeDayStatus } from './status.js';
+import { describeNextDay } from './nextday.js';
 import { renderForward } from './forward.js';
 import { describeAdvice, hiddenToday, renderAdvice } from './advice.js';
 import { describeFinal, loadPrefs, mayAlert, renderFinal } from './final.js';
@@ -75,9 +76,13 @@ function widgetFor(plan, views) {
   for (const kid of widget.children) {
     kid.final = finals[kid.ref].tone === 'conflict' || addons.news ? finals[kid.ref] : null;
     kid.status = status[kid.ref] ?? null;
-    // After a confirmed dismissal, this day's timetable line and to-do list are done with. The
-    // next day's list needs that day's plan, which this replay doesn't have.
-    if (kid.status?.next) { kid.phase = null; kid.todo = null; }
+    // After a confirmed dismissal, the widget turns to the next school day (#99).
+    if (kid.status?.next) {
+      kid.phase = null;
+      const view = views.find(v => v.ref === kid.ref);
+      kid.next = describeNextDay(plan, views, view, sample[kid.ref], { ticks: storedMap(prepKeys.ticks), mine: storedMap(prepKeys.mine)[kid.ref] });
+      kid.todo = addons.todo ? kid.next?.todo ?? null : null;
+    }
   }
   const rel = relativeDay(plan.day, nowForPhase());
   if (rel) widget.date = `${rel} · ${widget.date}`;

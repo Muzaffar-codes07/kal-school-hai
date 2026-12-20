@@ -11,3 +11,11 @@ export const status = {
   scheduledEnd: 'Scheduled end {time} · time passed',
   conflicting: 'Status reports disagree',
 };
+
+// After school (#99): the next school day for one child. Its answer is the school's to publish,
+// so until then the widget says so and shows only what the notices already say about that day.
+export const nextDay = {
+  heading: 'Next school day · {date}',
+  notOut: 'the school’s plan for that day isn’t out yet',
+  todo: '{count} to bring if {name} goes in',
+};

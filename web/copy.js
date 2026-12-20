@@ -240,7 +240,6 @@ export const widget = {
   label: 'School day',
   open: 'Open {name}’s plan',
   basis: 'From notices up to {asOf}',
-  nextUp: 'the next school day’s plan isn’t available here',
   reported: '{time}, {source}',
   changed: 'Changed',
   todo: '{count} to do before school',

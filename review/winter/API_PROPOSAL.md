@@ -32,6 +32,22 @@ Written against #100 at `9bd7e50`. These are proposals. Vedanshu decides, and no
 [`feed.test.mjs`](feed.test.mjs) shows what happens today when orders are late, down, withdrawn or replaced. No old or
 broken order is ever shown, and the school's own answer always stays.
 
+## What we would test once questions 2 and 3 are decided
+
+These describe what a parent must and must not be told. The field names are yours to choose. `feed.test.mjs` pins today's behaviour, so those lines will fail and need changing when it changes.
+
+| | Given | Then | Never |
+|---|---|---|---|
+| W1 | Circular 1056 is withdrawn, 56 is active. Class III, 21 January 2026 | Only 56 is in force. The answer is not marked partial for that reason | 1056 shown as in force |
+| W2 | The only order is withdrawn, and the school has its own notice | The school's answer, and no order | "Orders couldn't be checked" |
+| W3 | The only order is withdrawn, and the school has no notice | Whatever you choose for a day nobody covers | The withdrawn order, or "school is open" |
+| W4 | An order is withdrawn, and the feed for another issuer is down | The second issuer is named as not checked | The two states mixed up |
+| F1 | The feed is down or too old, and the school has no notice | The parent learns that orders couldn't be checked | Words that mean "no restrictions" |
+| F2 | The feed is down, and the school has a notice | The school's answer, and that orders couldn't be checked. Today: yes | The last order we saw |
+| F3 | The feed works and holds no order for this class and day | A different answer from F1 | "Couldn't be checked" |
+
+Also for you to decide: is a withdrawn order kept anywhere a parent or reviewer can see it?
+
 ## Where each kind of instruction stands
 
 | Instruction | In #100 today | Still missing |

@@ -166,6 +166,13 @@ export const prepare = {
   remove: 'Delete reminder: {text}',
   full: 'That’s the most reminders for one child.',
   travel: 'Getting there',
+  wayLabel: '{name}’s usual way to school',
+  wayUnset: 'Not set',
+  ways: { bus: 'School bus', drop: 'Dropped off (car or two-wheeler)', walk: 'Walks or cycles', public: 'Public transport' },
+  wayNote: 'Kept on this device only. Bus news shows only if you pick the school bus.',
+  bus: 'School bus',
+  busUnknown: 'The notices don’t say. Ask the school office.',
+  fromNotice: 'As the notice states',
   gate: 'Gate closes',
   day: 'School day',
   range: '{start} to {end}',
@@ -359,6 +366,37 @@ export const profile = {
 
 // Write to school (#69, #64). Nothing is sent from the app; the parent's own app sends it.
 // Hindi wording needs a native speaker's review (#60) before anyone relies on it.
+// Area heads-ups (#67, #70, #66), sample until #68. Each topic is a fixed code: an item is
+// never free text. campus: only fits a day a child goes in. conflict: an order that can
+// disagree with the school's answer, so it always shows and can't be hidden.
+export const advice = {
+  heading: 'Area heads-ups',
+  note: 'Not from the school, and they never change its answer. Each says who issued it and until when.',
+  sample: 'Sample',
+  sampleNote: 'Sample alerts with generic sources, to show how real ones will look. Not real alerts.',
+  source: '{issuer}, {time}',
+  until: 'until {time}',
+  hide: 'Hide for the rest of the day',
+  hideLabel: 'Hide “{title}” for the rest of the day',
+  hiddenOne: '1 heads-up hidden for the rest of the day.',
+  hiddenMany: '{n} heads-ups hidden for the rest of the day.',
+  showHidden: 'Show again',
+  more: 'Show {n} more',
+  and: ' and ',
+  conflictLabel: 'Differs from the school',
+  conflict: 'The school’s answer for {names} says otherwise. Ask the school before you go.',
+  delay: 'Delays of about {n} min reported.',
+  issuers: { weatherService: 'weather service', trafficPolice: 'traffic police', districtAdmin: 'district administration', airBoard: 'air quality board' },
+  topics: {
+    fog: { title: 'Dense fog warning', action: 'Allow extra time for the trip.', campus: true },
+    cold: { title: 'Cold wave warning', action: 'Warm layers for the trip and the school day.', campus: true },
+    rain: { title: 'Rain expected', action: 'Carry an umbrella or a raincoat.', campus: true },
+    air: { title: 'Poor air quality advisory', action: 'Follow the advisory’s guidance for children outdoors.', mask: 'The advisory asks for a mask outdoors.', campus: true },
+    roadClosed: { title: 'Road closed near the school', action: 'Check another way before you leave.', campus: true },
+    schoolsClosed: { title: 'Order: schools in the area closed', conflict: true },
+  },
+};
+
 export const drafts = {
   heading: 'Write to school',
   summary: 'Late, leave or question draft',

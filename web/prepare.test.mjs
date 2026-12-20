@@ -185,3 +185,37 @@ test('corrections, weekends, closures and disputes: the phase follows the latest
   // An unknown start time: nothing inferred.
   assert.equal(describeDayPhase(kabir, { times: { end: '14:40' } }, day, at('09:00')), null);
 });
+
+// ---- Getting there, phase 1 (#66): the parent's usual way, and the bus only as the notice states ----
+const withTransport = (view, value) => {
+  const child = { ...after.children.find(c => c.ref === view.ref), transport: value ? { state: 'KNOWN', value, evidence: [] } : { state: 'UNKNOWN', value: null, evidence: [] } };
+  return describeChild(child, pupils.find(p => p.ref === view.ref));
+};
+
+test('no bus is assumed: bus news shows only for a child who takes the school bus', () => {
+  for (const way of [null, 'walk', 'drop', 'public', 'junk', undefined]) {
+    const prep = describePrepare(kabir, sample.K, { day, way });
+    assert.equal(prep.travel.some(r => r.label === 'School bus'), false, String(way));
+    assert.ok(prep.travel.every(r => r.sample === true), 'the times are sample, and say so');
+  }
+  assert.equal(describePrepare(kabir, sample.K, { day, way: 'junk' }).way, null);
+  const bus = describePrepare(kabir, sample.K, { day, way: 'bus' }).travel.at(-1);
+  assert.deepEqual(bus, { label: 'School bus', value: 'Buses run at regular timings', note: 'No exact pickup time in the notice', from: 'As the notice states' });
+});
+
+test('the bus says only what the notices state, never a pickup time of ours', () => {
+  const off = describePrepare(withTransport(kabir, 'SUSPENDED'), sample.K, { day, way: 'bus' }).travel.at(-1);
+  assert.equal(off.value, 'Buses are not running');
+  assert.equal(off.note, null);
+  const unknown = describePrepare(withTransport(kabir, null), sample.K, { day, way: 'bus' }).travel.at(-1);
+  assert.deepEqual(unknown, { label: 'School bus', value: 'The notices don’t say. Ask the school office.' });
+  for (const row of [off, unknown]) assert.doesNotMatch(JSON.stringify(row), /\d{1,2}:\d{2}/);
+});
+
+test('nothing about getting there on a day no child goes in; a hybrid day keeps it', () => {
+  const home = describePrepare({ ...kabir, tone: 'check' }, sample.K, { day, way: 'bus' });
+  assert.equal(home.getting, false);
+  assert.deepEqual(home.travel, []);
+  assert.equal(describePrepare(mira, sample.M, { day, way: 'bus' }).getting, true);
+  assert.equal(describePrepare(mira, sample.M, { day, way: 'bus' }).travel.at(-1).value, 'Buses run at regular timings');
+});

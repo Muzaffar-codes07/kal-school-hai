@@ -208,12 +208,13 @@ function render({ fresh = false, focus = false } = {}) {
     const child = views[index];
     setTitle(child.name, `${child.grade} · ${header.day}`);
     const updated = new Set(changes?.children.find(c => c.ref === child.ref)?.items.map(item => item.key));
-    content.replaceChildren(
+    content.replaceChildren(...[
       renderChild(child, plan.revision, index, fresh, updated),
       at.day && at.day !== plan.day && h('p', { class: 'stale-link', role: 'status' }, fill(copy.widget.staleLink, { link: formatDate(at.day, 'short'), day: formatDate(plan.day, 'short') })),
       renderPrepare(child, sample[child.ref], { day: plan.day, keys: prepKeys, site: school.site }),
       renderDrafts(pupils[index], plan.day, { child: plan.children.find(c => c.ref === child.ref), asOf: plan.asOf }),
-      renderCalendar(plan, views, child.ref, why));
+      renderCalendar(plan, views, child.ref, why),
+    ].filter(Boolean));
     markShown(child);
   } else if (at.page === 'you') {
     setTitle(copy.profile.heading, isReplayFamily ? copy.profile.intro : copy.profile.introOwn);

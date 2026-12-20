@@ -86,7 +86,8 @@ function widgetFor(plan, views) {
 }
 // The final answer per child (#98): the plan's heads-ups, read the same way as the advice card.
 const adviceKey = `ksh:advice:${scope}`;
-const adviceFor = (plan, views) => describeAdvice(sampleAdvice, views, { day: plan.day, now: nowForPhase(), stale, hidden: hiddenToday(store.get(adviceKey), nowForPhase()), feeds: sampleFeeds, sources: sampleSources });
+const adviceFor = (plan, views) => describeAdvice(sampleAdvice, views, { day: plan.day, now: nowForPhase(), stale, hidden: hiddenToday(store.get(adviceKey), nowForPhase()), feeds: sampleFeeds, sources: sampleSources, grades: gradesOf() });
+const gradesOf = () => Object.fromEntries(pupils.map(p => [p.ref, p.grade]));
 const finalsFor = (plan, views) => describeFinal(views, adviceFor(plan, views), { stale });
 // The school day as its named sources report it (#99). Only reports, never a guess; the
 // scheduled end is already the phase line, so it isn't said twice.
@@ -249,7 +250,7 @@ function render({ fresh = false, focus = false } = {}) {
     setTitle(rel ? `${rel} · ${header.day}` : header.day, school.name);
     // Phone and narrow screens: what to act on comes before the calendar. Wide screens place them by grid area.
     content.replaceChildren(renderWidget(widgetFor(plan, views), childHref), renderTasks(tasks, formatDate(plan.day, 'short'), childHref, why),
-      renderAdvice(sampleAdvice, views, { day: plan.day, now: nowForPhase(), stale, key: adviceKey, feeds: sampleFeeds, sources: sampleSources }),
+      renderAdvice(sampleAdvice, views, { day: plan.day, now: nowForPhase(), stale, key: adviceKey, feeds: sampleFeeds, sources: sampleSources, grades: gradesOf() }),
       renderForward({ plan, pupils, schoolId: school.id, stale, index: sampleNoticeIndex, site: school.site }), renderCalendar(plan, views, null, why));
   }
   // Opened from the widget's list: go to Before school once, not on every redraw.

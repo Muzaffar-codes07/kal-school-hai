@@ -30,12 +30,14 @@ function statusOf(fact, id, notice, index) {
   return newest && newest > notice.issued ? { status: 'replaced', by: newest } : { status: 'open' };
 }
 
-// Indian school years run April to March.
-const schoolYear = date => (Number(date.slice(5, 7)) >= 4 ? Number(date.slice(0, 4)) : Number(date.slice(0, 4)) - 1);
+// Academic periods and campus scope come from the reviewed index, never the issue date.
+const calendarDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+  && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+const validPeriod = period => calendarDate(period?.from) && calendarDate(period?.through) && period.from <= period.through;
 const docOf = clauseId => String(clauseId).split('-')[0];
 
 // file: { digest, name }. Returns { answer, detail, rows }. answer is a key of copy.forward.answers.
-export function checkForward(file, { index, plan, pupils, schoolId, stale = false }) {
+export function checkForward(file, { index, plan, pupils, schoolId, campusId = plan?.campusId ?? index?.campusId, stale = false }) {
   const f = copy.forward;
   const day = plan?.day;
   const short = date => formatDate(date, 'short');
@@ -55,7 +57,10 @@ export function checkForward(file, { index, plan, pupils, schoolId, stale = fals
   }
   const date = short(notice.issued);
   if (notice.schoolId !== schoolId) return { answer: 'wrong', detail: f.details.wrongCampus, rows: [] };
-  if (schoolYear(notice.issued) !== schoolYear(day)) return { answer: 'wrong', detail: fill(f.details.wrongYear, { date }), rows: [] };
+  if (!campusId || !notice.campusId) return unable('noCampus');
+  if (notice.campusId !== campusId) return { answer: 'wrong', detail: f.details.wrongCampus, rows: [] };
+  if (!calendarDate(day) || !validPeriod(notice.period)) return unable('noPeriod');
+  if (day < notice.period.from || day > notice.period.through) return { answer: 'wrong', detail: fill(f.details.wrongYear, { date }), rows: [] };
   const onDay = notice.clauses.filter(([, , from, through]) => from <= day && day <= through);
   if (onDay.length === 0) {
     const from = notice.clauses.map(c => c[2]).sort()[0];

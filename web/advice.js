@@ -10,6 +10,9 @@ import { store } from './store.js';
 import { h } from './dom.js';
 
 export const MAX_ITEMS = 3;
+// 'all', or a list of classes 1–12. Anything else is no scope.
+const gradeScope = g => (g === 'all' ? 'all'
+  : Array.isArray(g) && g.length > 0 && g.every(n => Number.isInteger(n) && n >= 1 && n <= 12) ? [...new Set(g)].sort((x, y) => x - y) : undefined);
 // A child who goes in, or may (a hybrid day): only then does advice for the trip or the campus fit.
 export const ATTENDS = new Set(['go', 'test', 'hybrid']);
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -51,13 +54,14 @@ export function collectFeeds(feeds, { day, now, sources = {} } = {}) {
       if (it.date && it.date !== day) continue;
       const until = TIME.test(it.until ?? '') ? it.until : hhmm(Math.min(minutes(it.at) + src.ttl, 23 * 60 + 59));
       if (until <= it.at || (clock && clock.date === day && clock.time >= until)) continue;
-      items.push({ ...it, until, key: `${feed.source}:${it.id}`, source: feed.source, kind: src.kind, hosts: src.hosts });
+      items.push({ ...it, until, grades: gradeScope(it.grades), key: `${feed.source}:${it.id}`, source: feed.source, kind: src.kind, hosts: src.hosts });
     }
   }
   const gone = new Set(items.filter(i => i.retracts).map(i => i.retracts));
   const best = new Map();
   for (const it of items.filter(i => !i.retracts && !gone.has(i.key))) {
-    const key = typeof it.story === 'string' ? it.story : `${story(it.headline)}|${it.scope}`;
+    // Two similar headlines for different classes are different stories.
+    const key = `${typeof it.story === 'string' ? it.story : `${story(it.headline)}|${it.scope}`}|${it.grades ?? '?'}`;
     const prev = best.get(key);
     const rank = x => (x.kind === 'official' ? 1 : 0);
     if (!prev || rank(it) > rank(prev) || (rank(it) === rank(prev) && it.at > prev.at)) best.set(key, it);
@@ -71,6 +75,7 @@ export function collectFeeds(feeds, { day, now, sources = {} } = {}) {
     headline: it.headline.replace(/\s+/g, ' ').trim().slice(0, 160),
     kind: it.kind,
     scope: it.scope,
+    grades: it.grades,
     url: sourceLink(it.url, it.hosts),
     // Only an official source can set a code, and only this one: schools ordered closed.
     reason: it.kind === 'official' && it.effect === 'schoolsClosed' ? 'schoolsClosed' : null,
@@ -81,7 +86,8 @@ export function collectFeeds(feeds, { day, now, sources = {} } = {}) {
 // alerts: [{ id, reason, issuer, at, until, date?, delay?, advises? }]. reason and issuer are
 // keys of copy.advice; at and until are school times on the plan day (or on `date`).
 // feeds and sources: see collectFeeds. Their items join the alerts, with the source's own headline.
-export function describeAdvice(alerts, views, { day, now, hidden = [], stale = false, feeds = [], sources = {} } = {}) {
+// grades: { [ref]: class number }, so an order for some classes names only those children.
+export function describeAdvice(alerts, views, { day, now, hidden = [], stale = false, feeds = [], sources = {}, grades = {} } = {}) {
   if (stale || !Array.isArray(alerts)) return null; // an old plan gets no heads-ups beside it
   const t = copy.advice;
   const fed = collectFeeds(feeds, { day, now, sources });
@@ -101,16 +107,23 @@ export function describeAdvice(alerts, views, { day, now, hidden = [], stale = f
     if (clock && clock.date === day && (a.at > clock.time || clock.time >= a.until)) continue;
     if (clock && clock.date < day && a.date !== day) continue;
     if (topic.campus && going.length === 0) continue; // advice for the trip, with nobody going in
-    const conflict = Boolean(topic.conflict) && going.length > 0;
+    // A closure order is a conflict only with an explicit class scope, and only for the children
+    // going in whose class it covers. Without a scope it stays an unverified heads-up (#96 review).
+    const scope = gradeScope(a.grades);
+    const covered = topic.conflict && scope ? views.filter(v => scope === 'all' || scope.includes(grades[v.ref])) : [];
+    if (topic.conflict && scope && covered.length === 0) continue; // an order for other classes only
+    const affected = covered.filter(v => ATTENDS.has(v.tone)); // an agreeing order is a plain heads-up
+    const conflict = affected.length > 0;
     if (!conflict && hidden.includes(a.id)) continue; // a conflicting order can't be hidden
     const delay = Number.isInteger(a.delay) && a.delay > 0 && a.delay < 600 ? fill(t.delay, { n: a.delay }) : null;
     const action = conflict
-      ? fill(t.conflict, { names: going.map(v => v.name).join(t.and) })
-      : a.headline ? t.checkSchool : (a.reason === 'air' && a.advises === 'mask' ? topic.mask : topic.action);
+      ? fill(t.conflict, { names: affected.map(v => v.name).join(t.and) })
+      : a.headline || topic.conflict ? t.checkSchool : (a.reason === 'air' && a.advises === 'mask' ? topic.mask : topic.action);
     const kind = a.kind ?? sources[a.issuer]?.kind ?? 'official';
     (conflict ? conflicts : others).push({
       id: String(a.id),
       conflict,
+      refs: affected.map(v => v.ref), // whose answer it disagrees with
       title: topic.title,
       lines: [delay, action].filter(Boolean),
       source: [fill(t.source, { issuer, time: clock12(a.at) }), t.scopes[a.scope]].filter(Boolean).join(' · '),
@@ -130,7 +143,7 @@ export function hiddenToday(stored, now) {
   return stored.date === schoolClock(now).date ? stored.ids.filter(id => typeof id === 'string') : [];
 }
 
-export function renderAdvice(alerts, views, { day, now, stale, key, feeds, sources }) {
+export function renderAdvice(alerts, views, { day, now, stale, key, feeds, sources, grades }) {
   const t = copy.advice;
   const section = h('section', { class: 'advice', 'aria-labelledby': 'advice-title' });
   const read = () => hiddenToday(store.get(key), now);
@@ -139,7 +152,7 @@ export function renderAdvice(alerts, views, { day, now, stale, key, feeds, sourc
   // Each redraw builds a new heading, so focus the one now on screen.
   const redraw = () => { draw(); section.querySelector('h2')?.focus(); };
   const draw = () => {
-    const advice = describeAdvice(alerts, views, { day, now, hidden: read(), stale, feeds, sources });
+    const advice = describeAdvice(alerts, views, { day, now, hidden: read(), stale, feeds, sources, grades });
     if (!advice || (!advice.items.length && !advice.more.length && !advice.hidden && !advice.failed.length)) {
       section.hidden = true;
       section.replaceChildren();

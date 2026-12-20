@@ -51,7 +51,8 @@ export function describeFinal(views, advice, { stale = false } = {}) {
   const t = copy.final;
   return Object.fromEntries(views.map(view => {
     if (stale || !advice) return [view.ref, { tone: 'unchecked', line: t.stale }];
-    const conflict = ATTENDS.has(view.tone) ? advice.items.find(a => a.conflict) : null;
+    // Only an order whose class scope covers this child (#96 review).
+    const conflict = ATTENDS.has(view.tone) ? advice.items.find(a => a.conflict && a.refs?.includes(view.ref)) : null;
     if (conflict) return [view.ref, { tone: 'conflict', line: fill(t.conflict, { title: conflict.title, source: conflict.source, stamp: view.stamp }) }];
     // A failed or old feed is named; it never reads as all clear.
     if (advice.failed.length) return [view.ref, { tone: 'unchecked', line: fill(t.unchecked, { names: advice.failed.join(copy.advice.and) }) }];

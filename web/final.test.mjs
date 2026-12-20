@@ -13,11 +13,12 @@ const after = JSON.parse(readFileSync(new URL('../contracts/responses/after.json
 const views = pupils.map(p => describeChild(after.children.find(c => c.ref === p.ref), p)); // Kabir goes in, Mira hybrid
 const day = after.day;
 const now = new Date('2026-12-20T07:00:00+05:30'); // long after the replay day
-const order = (id, extra = {}) => ({ id, reason: 'schoolsClosed', issuer: 'districtAdmin', at: '07:00', until: '11:00', ...extra });
+const order = (id, extra = {}) => ({ id, reason: 'schoolsClosed', issuer: 'districtAdmin', at: '07:00', until: '11:00', grades: 'all', ...extra });
+const grades = Object.fromEntries(pupils.map(p => [p.ref, p.grade]));
 const news = (items, extra = {}) => ({ source: 'cityNews', fetchedAt: '07:40', items, ...extra });
 const story = (id, headline, extra = {}) => ({ id, headline, at: '07:20', scope: 'city', ...extra });
 const final = (alerts, { feeds = [], list = views, stale = false, at = now } = {}) =>
-  describeFinal(list, describeAdvice(alerts, list, { day, now: at, feeds, sources: sampleSources, stale }), { stale });
+  describeFinal(list, describeAdvice(alerts, list, { day, now: at, feeds, sources: sampleSources, stale, grades }), { stale });
 
 test('no news: the school’s answer stands, and the line claims no more than the sample feeds show', () => {
   assert.deepEqual(final([]), { K: { tone: 'calm', line: copy.final.calm }, M: { tone: 'calm', line: copy.final.calm } });
@@ -43,6 +44,13 @@ test('orders that disagree, among heads-ups: the order still wins the line, even
   const out = final(many);
   assert.equal(out.K.tone, 'conflict');
   assert.match(out.K.line, /^Order: schools in the area closed/);
+});
+
+test('an order for one class reaches only the child in that class', () => {
+  const out = final([order('o1', { grades: [4] })]);
+  assert.equal(out.M.tone, 'conflict');
+  assert.notEqual(out.K.tone, 'conflict');
+  assert.equal(final([order('o1', { grades: [1] })]).K.tone, 'calm', 'an order for other classes changes nothing here');
 });
 
 test('two children in different classes: only the child going in gets the disagreeing order', () => {

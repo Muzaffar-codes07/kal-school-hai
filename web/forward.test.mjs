@@ -14,7 +14,8 @@ const fp = id => createHash('sha256').update(id).digest('hex');
 const index = { ...sampleNoticeIndex, notices: sampleNoticeIndex.notices.map(n => ({ ...n, digest: fp(n.document) })) };
 const ctx = { index, plan, pupils, schoolId: school.id };
 const check = (digest, name = 'forward.pdf', extra = {}) => checkForward({ digest, name }, { ...ctx, ...extra });
-const withNotice = notice => ({ ...index, notices: [...index.notices, notice] });
+const scope = { campusId: 'sample-campus', period: { from: '2025-04-01', through: '2026-03-31' } };
+const withNotice = notice => ({ ...index, notices: [...index.notices, { ...scope, ...notice }] });
 const nbsp = s => s.replace(/\u00a0/g, ' ');
 
 test('positive controls: the current notice is already in the plan, the older one is replaced', () => {
@@ -46,10 +47,10 @@ test('partly replaced, nothing for your children, and a notice about another day
 });
 
 test('wrong year, wrong campus, and the same name with an altered file', () => {
-  const lastYear = { document: 'S18', schoolId: 'sanskriti', issued: '2025-01-18', file: 'January18.pdf', digest: fp('old'), clauses: [['S18-lessons', 'lessons', '2025-01-19', '2026-01-22', [8]]] };
+  const lastYear = { document: 'S18', schoolId: 'sanskriti', issued: '2025-01-18', period: { from: '2024-04-01', through: '2025-03-31' }, file: 'January18.pdf', digest: fp('old'), clauses: [['S18-lessons', 'lessons', '2025-01-19', '2026-01-22', [8]]] };
   const year = check(fp('old'), 'January18.pdf', { index: withNotice(lastYear) });
   assert.equal(year.answer, 'wrong');
-  assert.equal(nbsp(year.detail), 'The school’s notice of Sat, 18 Jan, from another school year.');
+  assert.equal(nbsp(year.detail), 'The school’s notice of Sat, 18 Jan, for another academic period.');
   const campus = check(fp('other'), '', { index: withNotice({ ...lastYear, schoolId: 'another-school', issued: '2026-01-20', digest: fp('other') }) });
   assert.deepEqual([campus.answer, campus.detail], ['wrong', 'A notice for another school or campus.']);
   // Same name as the 18 Jan notice, different bytes: not recognised, and says why.
@@ -150,4 +151,43 @@ test('no trusted fingerprints, or only some: unable to check, never "different"'
   assert.match(nbsp(altered.detail), /same name as the school’s notice of Tue, 20 Jan, but the file is different/);
   // The plan itself is never changed by a check.
   assert.equal(plan.revision, 2);
+});
+
+// Reviewed effective academic periods may differ from the date a notice was issued.
+test('pre-term and non-April sessions use reviewed periods rather than issue dates', () => {
+  for (const [issued, period] of [
+    ['2025-03-31', { from: '2025-04-01', through: '2026-03-31' }],
+    ['2025-07-15', { from: '2025-08-01', through: '2026-07-31' }],
+  ]) {
+    const scoped = { ...index, notices: index.notices.map(n => n.document === 'S20' ? { ...n, issued, period } : n) };
+    const before = JSON.stringify(plan);
+    assert.equal(check(fp('S20'), '', { index: scoped }).answer, 'current');
+    assert.equal(JSON.stringify(plan), before);
+  }
+});
+
+test('a reviewed different academic period is wrong even when clause dates cover the plan', () => {
+  const scoped = { ...index, notices: index.notices.map(n => n.document === 'S20'
+    ? { ...n, period: { from: '2026-04-01', through: '2027-03-31' } } : n) };
+  const result = check(fp('S20'), '', { index: scoped });
+  assert.equal(result.answer, 'wrong');
+  assert.match(result.detail, /another academic period/);
+});
+
+test('undated or invalid academic calendars stay unable and never infer April', () => {
+  for (const period of [undefined, null, {}, { from: '2025-04-01' },
+    { from: '2025-02-30', through: '2026-03-31' },
+    { from: '2026-03-31', through: '2025-04-01' }]) {
+    const scoped = { ...index, notices: index.notices.map(n => n.document === 'S20' ? { ...n, period } : n) };
+    const result = check(fp('S20'), '', { index: scoped });
+    assert.equal(result.answer, 'unable');
+    assert.match(result.detail, /academic period has not been checked/);
+  }
+});
+
+test('trusted campus identity is checked separately from the school and academic period', () => {
+  assert.equal(check(fp('S20'), '', { campusId: 'another-campus' }).answer, 'wrong');
+  assert.equal(check(fp('S20'), '', { plan: { ...plan, campusId: 'another-campus' } }).answer, 'wrong');
+  const scoped = { ...index, notices: index.notices.map(n => n.document === 'S20' ? { ...n, campusId: null } : n) };
+  assert.equal(check(fp('S20'), '', { index: scoped }).answer, 'unable');
 });

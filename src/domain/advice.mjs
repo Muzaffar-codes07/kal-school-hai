@@ -1,4 +1,4 @@
-import { compareOrders, currentOrders, outOfScope, scopeOrder } from './orders.mjs';
+import { compareOrders, currentOrders, outOfScope, scopeOrder, validDate } from './orders.mjs';
 import { activeClauses, resolve, scope } from './resolve.mjs';
 
 // Only cited, applicable lessons can replace a pending routine or invalidate
@@ -118,7 +118,7 @@ function signal(provider, input, now, calendar, policy, grade) {
   const item = { issuer, kind, issuedAt, fetchedAt, expiresAt, refreshBy, headline, url };
 
   if (kind === 'AUTHORITY') {
-    const ended = Array.isArray(input.supersedes) && input.through < input.day;
+    const ended = Array.isArray(input.supersedes) && validDate(input.through) && input.through < input.day;
     const order = scopeOrder(policy, provider, ended ? { ...input, through: input.day } : input, grade);
     if (!order) return null;
     Object.assign(item, order);
@@ -165,7 +165,8 @@ function readSource(provider, feeds, policy, grade, day, now, calendar) {
     }
     for (const record of versions) {
       // A replacement past its own last day is still about this child: it ended the order before it.
-      const ended = official && Array.isArray(record.supersedes) && record.through < day;
+      // An end date that isn't a real date can't end anything: the record stays unreadable.
+      const ended = official && Array.isArray(record.supersedes) && validDate(record.through) && record.through < day;
       if (official ? outOfScope(policy, ended ? { ...record, through: day } : record, grade, day)
         : !Array.isArray(record.grades) || !record.grades.includes(grade)) continue;
       const read = signal(provider, record, now, calendar, policy, grade);
@@ -209,7 +210,9 @@ function areaAdvice(policy, feeds, child, grade, day, now, calendar) {
     }
     const selected = currentOrders(accepted, retired);
     unresolved ||= selected.unresolved || selected.items.some(item => disputed.has(item.id));
-    items.push(...selected.items);
+    // An order that a disputed replacement may have ended is not current advice, whichever
+    // copy of the replacement happens to come last.
+    items.push(...selected.items.filter(item => !disputed.has(item.id)));
   }
   const comparison = compareOrders(items, child);
   // The order that counts has ended or can't be read, so a school plan can't stand as settled either.

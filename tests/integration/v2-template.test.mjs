@@ -68,7 +68,7 @@ test('only the private assistant can call Bedrock, and it has no table', () => {
     const bedrock = JSON.stringify(statements(name)).includes('bedrock:');
     assert.equal(bedrock, name === 'NoticeAssistantFunction', name);
   }
-  assert.deepEqual(statements('NoticeAssistantFunction').map(s => [s.Action, s.Resource]), [[['bedrock:InvokeModel'], { Ref: 'ReviewModelArns' }]]);
+  assert.deepEqual(statements('NoticeAssistantFunction').map(s => [s.Action, s.Resource]), [[['bedrock:InvokeModel'], { Ref: 'ReviewModelArn' }]]);
   assert.ok(!JSON.stringify(Resources.NoticeAssistantFunction).includes('TABLE'));
 });
 
@@ -127,4 +127,48 @@ test('the roles cover every call the code makes, and grant nothing it does not u
     await call('GET status');
     await call('GET revisions/{revision}/evidence/{clauseId}', undefined, { revision: '1', clauseId: notice.clauses[0].id });
   }));
+});
+
+test('the table, its history and its receipts stay if the stack is deleted or the table replaced', () => {
+  assert.equal(Resources.Table.DeletionPolicy, 'Retain');
+  assert.equal(Resources.Table.UpdateReplacePolicy, 'Retain');
+});
+
+test('each function is capped by its own boundary: its own log group, and nothing outside its job', () => {
+  const caps = { ApiFunction: ['ApiBoundary', 'ApiLogs'], PolicyAdminFunction: ['AdminBoundary', 'AdminLogs'],
+    NoticeAssistantFunction: ['AssistantBoundary', 'AssistantLogs'] };
+  for (const [fn, [boundary, logs]] of Object.entries(caps)) {
+    assert.deepEqual(Resources[fn].Properties.PermissionsBoundary, { Ref: boundary }, fn);
+    assert.deepEqual(Resources[fn].Properties.LoggingConfig, { LogGroup: { Ref: logs } }, fn);
+    const doc = Resources[boundary].Properties.PolicyDocument.Statement;
+    const logWrites = doc.filter(s => s.Action.some(a => a.startsWith('logs:')));
+    assert.deepEqual(logWrites.map(s => [s.Action, s.Resource]),
+      [[['logs:CreateLogStream', 'logs:PutLogEvents'], { 'Fn::GetAtt': [logs, 'Arn'] }]], fn);
+    for (const s of doc) {
+      assert.notEqual(s.Resource, '*', `${boundary} ${s.Sid}`);
+      assert.ok(s.Action.every(a => !a.endsWith('*')), `${boundary} ${s.Sid}`);
+    }
+  }
+  assert.ok(!JSON.stringify(Resources.AssistantBoundary).includes('dynamodb:'));
+  assert.ok(!JSON.stringify(Resources.ApiBoundary).includes('bedrock:') && !JSON.stringify(Resources.AdminBoundary).includes('bedrock:'));
+});
+
+test('writer and model inputs take one exact ARN, never a wildcard or a list', () => {
+  const ok = (name, value) => new RegExp(Parameters[name].AllowedPattern).test(value);
+  for (const name of ['OrderWriterArn', 'TrafficWriterArn', 'PublicWriterArn']) {
+    assert.ok(ok(name, '') && ok(name, 'arn:aws:iam::123456789012:role/order-feed'), name);
+    for (const bad of ['*', 'arn:aws:iam::123456789012:root', 'arn:aws:iam::123456789012:role/*', 'arn:aws:iam::*:role/x']) {
+      assert.ok(!ok(name, bad), `${name} took ${bad}`);
+    }
+  }
+  assert.equal(Parameters.ReviewModelArn.Type, 'String');
+  assert.ok(ok('ReviewModelArn', 'arn:aws:bedrock:ap-southeast-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0'));
+  for (const bad of ['*', 'arn:aws:bedrock:ap-southeast-2::foundation-model/*', 'arn:aws:bedrock:*::foundation-model/x',
+    'arn:aws:bedrock:ap-southeast-2::foundation-model/a,arn:aws:bedrock:ap-southeast-2::foundation-model/b']) {
+    assert.ok(!ok('ReviewModelArn', bad), bad);
+  }
+  // The assistant exists only with both a model and its ARN, and a model without an ARN is refused.
+  assert.equal(JSON.stringify(Resources.NoticeAssistantFunction.Condition), '"HasNoticeAssistant"');
+  assert.match(JSON.stringify(JSON.parse(read('infra/v2-template.json')).Conditions.HasNoticeAssistant), /ReviewModelArn/);
+  assert.ok(JSON.parse(read('infra/v2-template.json')).Rules.AssistantNeedsOneModelArn);
 });

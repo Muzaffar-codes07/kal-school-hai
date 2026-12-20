@@ -12,6 +12,7 @@ orders needed for #65. Test data only. Nothing here is published, and nothing he
 | `expected.json` | The whole answer expected for each scenario, and the one line each instruction must produce, with its classes |
 | `known-gaps.json` | Differences we accept for now, each with an owner. One that no longer happens fails the replay |
 | `results.csv` | What the code answered. Written by `replay.mjs`, never by hand. It proves nothing by itself |
+| `feed.test.mjs` | What parents see when the order feed is late, down, withdrawn or replaced |
 | `coverage.csv` | Which scenarios and checks cover each instruction. Generated |
 | `second-review.csv` | Every scenario with its quotes and the answer we expect, and empty columns for an independent reader. Generated until someone fills it in |
 | `API_PROPOSAL.md`, `api-proposal.patch` | Four proposed fixes for #100, with tests, and what is still open |
@@ -30,7 +31,7 @@ The winter contract is in #100, so until that merges, pass a checkout that has i
 
 ```sh
 node review/winter/replay.mjs <checkout of a/evidence-plans>
-KSH_V2_CHECKOUT=<checkout of a/evidence-plans> node --test review/winter/replay.test.mjs
+KSH_V2_CHECKOUT=<checkout of a/evidence-plans> node --test review/winter/replay.test.mjs review/winter/feed.test.mjs
 ```
 
 The second command also breaks the data on purpose, for example a 40-minute bus delay instead of 70, and checks

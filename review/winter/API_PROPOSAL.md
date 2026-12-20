@@ -25,7 +25,12 @@ Written against #100 at `9bd7e50`. These are proposals. Vedanshu decides, and no
 
 1. **A school notice with no end date** (Jaipur hours and uniform, Sanskriti hybrid). We send a date by which someone must look again. After it, the instruction stops and the parent gets "day not covered". We suggest `openEnded` with a `reviewBy` date that gives `CHECK_SCHOOL` once it has passed. Not in the patch, because it changes how coverage works.
 2. **Replacing an order:** is marking it withdrawn enough, or do you want a `supersedes` field?
-3. **The smaller gaps below:** now, later or never?
+   Today a withdrawn order counts as a source we couldn't use, so the answer stays `PARTIAL` even when the new order is fine.
+3. **The order feed is down and the school has no notice.** The parent gets `UNSUPPORTED_DAY`, the same as for a day nobody covers. Should it say that orders couldn't be checked?
+4. **The smaller gaps below:** now, later or never?
+
+[`feed.test.mjs`](feed.test.mjs) shows what happens today when orders are late, down, withdrawn or replaced. No old or
+broken order is ever shown, and the school's own answer always stays.
 
 ## Where each kind of instruction stands
 

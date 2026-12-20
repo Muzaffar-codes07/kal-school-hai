@@ -122,15 +122,15 @@ export function ordersOf(register, sourceId, day) {
 }
 
 // A separate in-memory school for one scenario. No network, no AWS, no live plan.
-export async function openCampus(api, register, campusId, day, { documents = [], orderSource } = {}) {
+export async function openCampus(api, register, campusId, day, { documents = [], orderSource, orderSources = orderSource ? [orderSource] : [], feed = f => f } = {}) {
   const campus = register.campuses.find(c => c.campus_id === campusId);
   if (!campus) throw new Error(`${campusId} is not in campuses.csv`);
   const policy = {
     schoolId: campusId, version: 'winter-test', area: campus.area, institutionType: campus.institution_type, grades: ALL,
     examKinds: ['UNIT'], reviewers: ['test-reviewer'], timeZone: 'Asia/Kolkata', documents,
-    providers: orderSource ? [{ issuer: orderSource, kind: 'AUTHORITY', maxAgeSeconds: 86400,
-      origin: new URL(sourceOf(register, orderSource).official_url).origin,
-      effects: api.authorityEffects.filter(e => !e.startsWith('CAMPUS_')) }] : [],
+    providers: orderSources.map(id => ({ issuer: id, kind: 'AUTHORITY', maxAgeSeconds: 86400,
+      origin: new URL(sourceOf(register, id).official_url).origin,
+      effects: api.authorityEffects.filter(e => !e.startsWith('CAMPUS_')) })),
   };
   const store = api.createMemoryStore();
   await store.seedSchool(campusId);
@@ -138,7 +138,8 @@ export async function openCampus(api, register, campusId, day, { documents = [],
   const handler = api.createCampusHandler(seam, {
     readPolicy: async id => (id === campusId ? policy : null), clock: () => new Date(`${day}T01:00:00Z`), audit() {},
     // The feed is present for every school that names this source, also where it must not apply.
-    readOrders: async () => orderSource && { schoolId: campusId, day, area: policy.area, policyVersion: policy.version, records: ordersOf(register, orderSource, day) },
+    readOrders: async () => orderSources.length && feed({ schoolId: campusId, day, area: policy.area, policyVersion: policy.version,
+      records: orderSources.flatMap(id => ordersOf(register, id, day)) }),
   });
   const call = async (method, route, params = {}, body, key) => {
     const r = await handler({

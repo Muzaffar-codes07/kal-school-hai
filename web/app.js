@@ -16,6 +16,7 @@ import { describeDayPhase, describePrepare, describeWidgetTodo, clock12, relativ
 import { sample, sampleAdvice, sampleTravel, sampleFeeds, sampleNoticeIndex, sampleSources, sampleStatus } from './sample.js';
 import { describeDayStatus } from './status.js';
 import { describeNextDay } from './nextday.js';
+import { renderHindi } from './hindi.js';
 import { renderForward } from './forward.js';
 import { describeAdvice, hiddenToday, renderAdvice } from './advice.js';
 import { describeFinal, loadPrefs, mayAlert, renderFinal } from './final.js';
@@ -249,6 +250,7 @@ function render({ fresh = false, focus = false } = {}) {
     content.replaceChildren(...[
       renderChild(child, plan.revision, index, fresh, updated),
       renderFinal(finalsFor(plan, views)[child.ref]),
+      renderHindi(child),
       at.day && at.day !== plan.day && h('p', { class: 'stale-link', role: 'status' }, fill(copy.widget.staleLink, { link: formatDate(at.day, 'short'), day: formatDate(plan.day, 'short') })),
       renderPrepare(child, sample[child.ref], { day: plan.day, keys: prepKeys, site: school.site, trip: tripOf(plan, views, child.ref), now: nowForPhase(), stale }),
       renderDrafts(pupils[index], plan.day, { child: plan.children.find(c => c.ref === child.ref), asOf: plan.asOf }),

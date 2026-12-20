@@ -503,3 +503,8 @@ body[data-page='you'] .meta-row { display: none; }
 .leg .road .row-note { display: block; }
 .leg .road.is-recheck { color: var(--ink-2); }
 .travel-note { font-weight: 600; margin-top: 0.5rem; }
+
+/* The Hindi summary (#60), folded under the child's card. */
+.hindi { margin: 0.75rem 0; padding: 0.6rem 0.9rem; border-radius: 14px; background: var(--inner); }
+.hindi summary { cursor: pointer; font-weight: 600; }
+.hindi p { margin: 0.4rem 0 0; line-height: 1.6; }

@@ -148,6 +148,7 @@ export function describeChild(child, pupil) {
     tone: action.tone,
     stamp: action.stamp,
     reason: fill(copy.reasons[child.reason] ?? copy.reasons.fallback, { name }),
+    codes: { action: child.action, reason: child.reason }, // for the Hindi summary (#60)
     next: next ? fill(next, { name }) : null,
     // A published closure for this child's campus (#73): no school-day phase is shown.
     closed: child.restriction?.state === 'KNOWN' && child.restriction.value === 'CAMPUS_CLOSED',

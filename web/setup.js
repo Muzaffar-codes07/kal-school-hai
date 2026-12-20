@@ -101,13 +101,14 @@ function readForm(form) {
 export function renderSetup() {
   const panel = h('section', { class: 'panel setup', 'aria-labelledby': 'p-family' });
   const showSummary = (justSaved = false) => {
-    panel.replaceChildren(
+    panel.replaceChildren(...[
       h('h2', { id: 'p-family' }, copy.setup.heading),
       justSaved && h('p', { class: 'saved-note', role: 'status' }, copy.setup.saved),
       h('p', { class: 'muted' }, isReplayFamily ? copy.setup.replay : copy.setup.own),
       h('div', { class: 'actions' },
         h('button', { type: 'button', class: 'btn', onclick: () => showForm() }, copy.setup.edit),
-        !isReplayFamily && h('button', { type: 'button', class: 'btn ghost', onclick: useReplayFamily }, copy.setup.useReplay)));
+        !isReplayFamily && h('button', { type: 'button', class: 'btn ghost', onclick: useReplayFamily }, copy.setup.useReplay)),
+    ].filter(Boolean));
   };
   const showForm = () => {
     let draft = pupils.map(p => ({ ...p, exam: { ...p.exam } }));

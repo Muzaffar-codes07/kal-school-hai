@@ -225,7 +225,7 @@ function render({ fresh = false, focus = false } = {}) {
     setTitle(rel ? `${rel} · ${header.day}` : header.day, school.name);
     // Phone and narrow screens: what to act on comes before the calendar. Wide screens place them by grid area.
     content.replaceChildren(renderWidget(widgetFor(plan, views), childHref), renderTasks(tasks, formatDate(plan.day, 'short'), childHref, why),
-      renderAdvice(sampleAdvice, views, { day: plan.day, now: nowForPhase(), stale, key: `ksh:advice:${scope}`, feeds: sampleFeeds, sources: sampleSources }),
+      renderAdvice(sampleAdvice, views, { day: plan.day, now: nowForPhase(), stale, key: `ksh:advice:${scope}`, feeds: sampleFeeds, sources: sampleSources, grades: Object.fromEntries(pupils.map(p => [p.ref, p.grade])) }),
       renderForward({ plan, pupils, schoolId: school.id, stale, index: sampleNoticeIndex, site: school.site }), renderCalendar(plan, views, null, why));
   }
   // Opened from the widget's list: go to Before school once, not on every redraw.

@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- Fonts load without holding up the page: a pending stylesheet stops every script from
        running, so the plan would wait for Google. Text shows in the fallback font until then. -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Mukta:wght@600&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.js"></script>
   <!-- Every module app.js imports, fetched at once rather than one import level at a time.
@@ -33,8 +33,6 @@
   <link rel="modulepreload" href="settings.js">
   <link rel="modulepreload" href="copy-status.js">
   <link rel="modulepreload" href="nextday.js">
-  <link rel="modulepreload" href="hindi.js">
-  <link rel="modulepreload" href="copy-hindi.js">
   <link rel="modulepreload" href="view.js">
   <link rel="modulepreload" href="dom.js">
   <link rel="modulepreload" href="calendar.js">
@@ -66,7 +64,7 @@
 
     <div class="stage">
       <header class="top">
-        <p class="brand"><img class="brand-logo" src="img/logo.svg" alt="" width="28" height="28">Kal School Hai? <small lang="hi">कल स्कूल है?</small></p>
+        <p class="brand"><img class="brand-logo" src="img/logo.svg" alt="" width="28" height="28">Kal School Hai?</p>
         <p class="tape">Fictional family · Jan 2026 replay</p>
         <button id="bell" class="bell" type="button" aria-label="Notifications" hidden>
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>

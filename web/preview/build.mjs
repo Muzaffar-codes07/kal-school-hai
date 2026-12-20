@@ -32,17 +32,21 @@ try {
   const script = readFileSync(bundle, 'utf8').replaceAll('</script', '<\\/script');
   const css = readFileSync(join(web, 'styles.css'), 'utf8');
   // A fixed time for the demo: the page reads ?now= on a local or file:// address only.
-  const picker = `<script>(() => { const at = document.getElementById('demo-switch'); if (!at || document.documentElement.classList.contains('widget-only')) return;
+  // On the widget alone (?view=widget, e.g. from a phone's Home Screen) it sits under the widget.
+  const picker = `<script>(() => { const at = document.getElementById('demo-switch'); if (!at) return;
+  const alone = document.documentElement.classList.contains('widget-only');
   const times = [['', 'Live clock'], ['07:35', 'Morning'], ['09:00', 'School hours'], ['14:50', 'Dismissal'], ['19:00', 'Evening']];
   const select = document.createElement('select'); select.className = 'demo-time'; select.setAttribute('aria-label', 'Preview time');
   for (const [value, label] of times) select.append(new Option(label, value));
   select.value = new URLSearchParams(location.search).get('now')?.slice(11, 16) ?? '';
   select.addEventListener('change', () => { const q = new URLSearchParams(location.search); select.value ? q.set('now', '2026-01-21T' + select.value) : q.delete('now'); location.search = q; });
-  at.append(select); })();</script>`;
+  if (!alone) return at.append(select);
+  const label = document.createElement('label'); label.className = 'demo-switch is-widget'; label.append('Replay time ', select);
+  document.getElementById('view').append(label); })();</script>`;
 
   let html = readFileSync(join(web, 'index.html'), 'utf8')
     .replace(/\s*<link rel="modulepreload"[^>]*>/g, '')
-    .replace(/\s*<link rel="manifest"[^>]*>/, '')
+    .replace(/\s*<link rel="manifest"[^>]*>/, '\n  <meta name="apple-mobile-web-app-capable" content="yes">\n  <meta name="mobile-web-app-capable" content="yes">\n  <meta name="apple-mobile-web-app-title" content="Kal School">')
     .replace(/<link rel="stylesheet" href="styles.css">/, () => `<style>${css}</style>`)
     .replace(/<script type="module" src="app.js"><\/script>/, '')
     .replace(/href="img\/favicon.svg"/, `href="${dataUri('img/favicon.svg', 'image/svg+xml')}"`)

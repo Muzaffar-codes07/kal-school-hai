@@ -1,0 +1,13 @@
+{
+  "name": "Kal School Hai? · School day",
+  "short_name": "School day",
+  "start_url": "./?view=widget",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#121212",
+  "background_color": "#f2f2f0",
+  "icons": [
+    { "src": "img/favicon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "img/apple-touch-icon.png", "type": "image/png", "sizes": "180x180" }
+  ]
+}

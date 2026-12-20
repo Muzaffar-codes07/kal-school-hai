@@ -20,7 +20,6 @@ import { sample, sampleAdvice, sampleTravel, sampleFeeds, sampleNoticeIndex, sam
 import { dayState, actionCentre } from './day.js';
 import { following, household, householdKey, historyKey, localView, logKey, renderHousehold, renderLog, renderSummary, upcoming } from './household.js';
 import { describeNextDay } from './nextday.js';
-import { renderHindi } from './hindi.js';
 import { renderForward } from './forward.js';
 import { describeAdvice, hiddenToday, renderSources } from './advice.js';
 import { describeFinal, loadPrefs, mayAlert, renderFinal } from './final.js';
@@ -45,6 +44,7 @@ const bellCount = $('bell-count');
 // ?view=widget shows the widget alone, for a home screen or a phone widget later (#59).
 const widgetOnly = new URLSearchParams(location.search).get('view') === 'widget';
 document.documentElement.classList.toggle('widget-only', widgetOnly);
+if (widgetOnly) document.querySelector('link[rel="manifest"]')?.setAttribute('href', 'manifest-widget.json');
 
 let latest = 0; // sequence number of the newest plan request
 let shown = null; // the plan on screen
@@ -74,8 +74,10 @@ const prepKeys = {
   ticks: 'ksh:ticks:' + scope, mine: 'ksh:mine:' + scope,
   way: 'ksh:way:' + travelScope, route: 'ksh:route:' + travelScope,
 };
-// The localhost and standalone (file://) previews also allow a fixed time for a demo.
-const isLocalHost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) || location.protocol === 'file:';
+// The localhost, private-network (a phone on the same Wi-Fi) and standalone (file://) previews
+// also allow a fixed time for a demo. The hosted page has a public address, so it never does.
+const privateHost = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
+const isLocalHost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) || privateHost || location.protocol === 'file:';
 function nowForPhase() {
   const now = new Date();
   const asked = demo && isLocalHost && new URLSearchParams(location.search).get('now');
@@ -429,7 +431,6 @@ function render({ fresh = false, focus = false, partial = false, logChanged = fa
       finals[child.ref]?.tone === 'conflict' && renderFinal(finals[child.ref]),
       at.day && at.day !== plan.day && h('p', { class: 'stale-link', role: 'status' }, fill(copy.widget.staleLink, { link: formatDate(at.day, 'short'), day: formatDate(plan.day, 'short') })),
       prepare(),
-      !local && renderHindi(child),
       demo && finals[child.ref]?.tone !== 'conflict' && renderFinal(finals[child.ref]),
       keepDraft && keepDraft.querySelector('details[open]') ? keepDraft : renderDrafts(pupils[index], plan.day, { child: plan.children.find(c => c.ref === child.ref), asOf: plan.asOf, advice: demo ? sampleAdvice : [] }),
       !local && renderAreaMap(school.name), // the replay school's area (#63)

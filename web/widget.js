@@ -20,8 +20,9 @@ export function renderWidget(widget, href) {
       // In the evening the next school day leads; during the day, the latest named report.
       const next = kid.next && `${kid.next.heading} · ${kid.next.answer}`;
       const report = kid.status && [kid.status.label, kid.status.time && kid.status.source && fill(copy.widget.reported, { time: kid.status.time, source: kid.status.source })].filter(Boolean).join(' · ');
+      // Under "Tomorrow" the line is the next day's answer: today's reports are done with.
       const line = kid.final?.tone === 'conflict' ? kid.final.line
-        : kid.stamp === 'Tomorrow' && next ? next : report || next || kid.line;
+        : kid.stamp === 'Tomorrow' ? kid.line || next : report || next || kid.line;
       const note = kid.note && kid.note.text !== line ? kid.note : null;
       return h('li', { class: 'kid-item' },
         h('a', { class: `kid hue-${kid.hue}`, href: href(kid.ref) },

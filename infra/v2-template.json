@@ -7,18 +7,24 @@
       "Type": "String",
       "Default": "",
       "NoEcho": true,
+      "AllowedPattern": "^$|^arn:aws:iam::[0-9]{12}:(role|user)/[A-Za-z0-9+=,.@_/-]+$",
+      "ConstraintDescription": "Empty, or one exact IAM role or user ARN. No wildcards.",
       "Description": "Who may write official orders. Contains the account number, so never commit it. Empty means the role is not created."
     },
     "TrafficWriterArn": {
       "Type": "String",
       "Default": "",
       "NoEcho": true,
+      "AllowedPattern": "^$|^arn:aws:iam::[0-9]{12}:(role|user)/[A-Za-z0-9+=,.@_/-]+$",
+      "ConstraintDescription": "Empty, or one exact IAM role or user ARN. No wildcards.",
       "Description": "Who may write reviewed road bulletins. Contains the account number, so never commit it. Empty means the role is not created."
     },
     "PublicWriterArn": {
       "Type": "String",
       "Default": "",
       "NoEcho": true,
+      "AllowedPattern": "^$|^arn:aws:iam::[0-9]{12}:(role|user)/[A-Za-z0-9+=,.@_/-]+$",
+      "ConstraintDescription": "Empty, or one exact IAM role or user ARN. No wildcards.",
       "Description": "Who may write news and weather. Contains the account number, so never commit it. Empty means the role is not created."
     },
     "ReviewModelId": {
@@ -26,10 +32,21 @@
       "Default": "",
       "Description": "Bedrock model or inference profile for the private notice assistant. Empty means no assistant."
     },
-    "ReviewModelArns": {
-      "Type": "CommaDelimitedList",
+    "ReviewModelArn": {
+      "Type": "String",
       "Default": "",
-      "Description": "Every ARN that model needs. An inference profile also needs the model ARN in each region it can use."
+      "AllowedPattern": "^$|^arn:aws:bedrock:[a-z0-9-]+:[0-9]{0,12}:(foundation-model|inference-profile|application-inference-profile)/[A-Za-z0-9._:-]+$",
+      "ConstraintDescription": "Empty, or exactly one Bedrock model or inference profile ARN. No wildcards and no lists.",
+      "Description": "The one ARN the chosen model needs. Required with ReviewModelId. A cross-region inference profile needs a separate review."
+    }
+  },
+  "Rules": {
+    "AssistantNeedsOneModelArn": {
+      "RuleCondition": {"Fn::Not": [{"Fn::Equals": [{"Ref": "ReviewModelId"}, ""]}]},
+      "Assertions": [{
+        "Assert": {"Fn::Not": [{"Fn::Equals": [{"Ref": "ReviewModelArn"}, ""]}]},
+        "AssertDescription": "Set ReviewModelArn to the one model ARN when ReviewModelId is set."
+      }]
     }
   },
   "Conditions": {
@@ -43,16 +60,52 @@
       "Fn::Not": [{"Fn::Equals": [{"Ref": "PublicWriterArn"}, ""]}]
     },
     "HasNoticeAssistant": {
-      "Fn::Not": [{"Fn::Equals": [{"Ref": "ReviewModelId"}, ""]}]
+      "Fn::And": [
+        {"Fn::Not": [{"Fn::Equals": [{"Ref": "ReviewModelId"}, ""]}]},
+        {"Fn::Not": [{"Fn::Equals": [{"Ref": "ReviewModelArn"}, ""]}]}
+      ]
     }
   },
   "Resources": {
     "Table": {
       "Type": "AWS::DynamoDB::Table",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
       "Properties": {
         "BillingMode": "PAY_PER_REQUEST",
         "AttributeDefinitions": [{"AttributeName": "PK", "AttributeType": "S"}, {"AttributeName": "SK", "AttributeType": "S"}],
         "KeySchema": [{"AttributeName": "PK", "KeyType": "HASH"}, {"AttributeName": "SK", "KeyType": "RANGE"}]
+      }
+    },
+    "ApiBoundary": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "The most the v2 API can ever do: this table and its own log group. Its role narrows this further",
+        "PolicyDocument": {"Version": "2012-10-17", "Statement": [
+          {"Sid": "OwnLogGroupOnly", "Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"], "Resource": {"Fn::GetAtt": ["ApiLogs", "Arn"]}},
+          {"Sid": "ThisTableOnly", "Effect": "Allow", "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:ConditionCheckItem"], "Resource": {"Fn::GetAtt": ["Table", "Arn"]}}
+        ]}
+      }
+    },
+    "AdminBoundary": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "The most the policy admin can ever do: this table and its own log group. Its role narrows this further",
+        "PolicyDocument": {"Version": "2012-10-17", "Statement": [
+          {"Sid": "OwnLogGroupOnly", "Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"], "Resource": {"Fn::GetAtt": ["AdminLogs", "Arn"]}},
+          {"Sid": "ThisTableOnly", "Effect": "Allow", "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:ConditionCheckItem"], "Resource": {"Fn::GetAtt": ["Table", "Arn"]}}
+        ]}
+      }
+    },
+    "AssistantBoundary": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Condition": "HasNoticeAssistant",
+      "Properties": {
+        "Description": "The most the notice assistant can ever do: one model and its own log group. No table",
+        "PolicyDocument": {"Version": "2012-10-17", "Statement": [
+          {"Sid": "OwnLogGroupOnly", "Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"], "Resource": {"Fn::GetAtt": ["AssistantLogs", "Arn"]}},
+          {"Sid": "OneModelOnly", "Effect": "Allow", "Action": ["bedrock:InvokeModel"], "Resource": {"Ref": "ReviewModelArn"}}
+        ]}
       }
     },
     "Api": {
@@ -79,6 +132,7 @@
         "MemorySize": 256,
         "Timeout": 10,
         "LoggingConfig": {"LogGroup": {"Ref": "ApiLogs"}},
+        "PermissionsBoundary": {"Ref": "ApiBoundary"},
         "Environment": {"Variables": {"KSH_V2_TABLE": {"Ref": "Table"}}},
         "Policies": [
           {
@@ -155,6 +209,7 @@
         "MemorySize": 256,
         "Timeout": 10,
         "LoggingConfig": {"LogGroup": {"Ref": "AdminLogs"}},
+        "PermissionsBoundary": {"Ref": "AdminBoundary"},
         "Environment": {"Variables": {"KSH_V2_TABLE": {"Ref": "Table"}}},
         "Policies": [
           {
@@ -189,8 +244,9 @@
         "MemorySize": 256,
         "Timeout": 60,
         "LoggingConfig": {"LogGroup": {"Ref": "AssistantLogs"}},
+        "PermissionsBoundary": {"Ref": "AssistantBoundary"},
         "Environment": {"Variables": {"KSH_REVIEW_MODEL_ID": {"Ref": "ReviewModelId"}}},
-        "Policies": [{"Statement": [{"Sid": "CallTheReviewModel", "Effect": "Allow", "Action": ["bedrock:InvokeModel"], "Resource": {"Ref": "ReviewModelArns"}}]}]
+        "Policies": [{"Statement": [{"Sid": "CallTheReviewModel", "Effect": "Allow", "Action": ["bedrock:InvokeModel"], "Resource": {"Ref": "ReviewModelArn"}}]}]
       },
       "Condition": "HasNoticeAssistant"
     },
@@ -279,6 +335,7 @@
     },
     "AssistantLogs": {
       "Type": "AWS::Logs::LogGroup",
+      "Condition": "HasNoticeAssistant",
       "Properties": {"RetentionInDays": 7}
     }
   },

@@ -7,7 +7,7 @@ const modes = new Map([
 ]);
 export const authorityEffects = [...legacy, ...modes.keys(), 'STOP_IN_PERSON'];
 
-function validDate(s) {
+export function validDate(s) {
   return typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s)
     && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().startsWith(s);
 }
@@ -32,6 +32,9 @@ export function scopeOrder(policy, provider, record, grade) {
     // Old flags can warn about a published school plan but cannot create coverage.
     if (['effects', 'qualifier', 'area', 'from', 'through', 'openEnded', 'sourceType', 'supersedes', 'institutionTypes', 'excludedGrades']
       .some(key => Object.hasOwn(record, key))) return null;
+    // It still has to name the classes it covers, and this child's class among them. A flag with
+    // no usable class list can't be read, so the check for orders fails rather than closing a class.
+    if (!list(record.grades, g => policy.grades.includes(g)) || !record.grades.includes(grade)) return null;
     return legacy.includes(effect) && provider.effects.includes(effect) ? { effect } : null;
   }
   if (!list(effects, e => provider.effects.includes(e) && !legacy.includes(e))

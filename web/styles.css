@@ -33,7 +33,7 @@
   }
 }
 /* Pastel surfaces stay light in dark mode too, so what sits on them keeps dark ink. */
-.card, .widget, .panel.is-child, .event.is-moved, .kid-change { --ink: #121212; --ink-2: #3e3e3e; --link: #1f4fb3; }
+.card, .widget, .panel.is-child, .event.is-moved, .kid-change { --ink: #121212; --ink-2: #3e3e3e; --link: #1f4fb3; --surface: #ffffff; --line: #deded9; }
 .hue-lilac { --hue: #e9d6fb; --hue-2: #d7b9f6; }
 .hue-butter { --hue: #fbe8a6; --hue-2: #f3d36a; }
 .hue-mint { --hue: #cdeed5; --hue-2: #a6e0b3; }
@@ -76,7 +76,7 @@ a { color: var(--link); text-underline-offset: 0.18em; }
 .people { display: flex; gap: 0.15rem; align-items: center; }
 .rail-end { display: none; }
 .person { display: grid; justify-items: center; gap: 0.15rem; color: #fff; text-decoration: none; font-size: 0.78rem; padding: 0.35rem 0.6rem; border-radius: 999px; min-width: 3.6rem; }
-.person:hover { background: #2a2a2a; }
+@media (hover: hover) { .person:hover { background: #2a2a2a; } }
 .person[aria-current='page'] { background: #fff; color: #121212; }
 .person-badge { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: #2e2e2e; color: #fff; font-weight: 700; font-size: 0.95rem; }
 .person[class*='hue-'] .person-badge { background: var(--hue); color: #121212; }
@@ -110,7 +110,7 @@ main { max-width: var(--page, 46rem); margin: 0 auto; padding: 1.1rem 1rem 0; di
 .icon-dot { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%; background: #121212; color: #fff; flex: none; }
 .widget-kids { display: grid; gap: 0.55rem; }
 .kid { position: relative; background: var(--inner); color: inherit; text-decoration: none; border-radius: 20px; padding: 0.75rem 2rem 0.75rem 0.85rem; display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.7rem; align-items: center; min-height: 3.5rem; }
-.kid:hover { background: #fff; }
+@media (hover: hover) { .kid:hover { background: #fff; } }
 .kid:focus-visible { outline-color: #121212; }
 .chev { position: absolute; right: 0.85rem; top: 50%; transform: translateY(-50%); font-size: 1.6rem; line-height: 1; }
 .avatar { grid-row: span 2; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: var(--hue); border: 2px solid var(--hue-2); font-weight: 700; color: #121212; flex: none; }
@@ -180,7 +180,7 @@ main { max-width: var(--page, 46rem); margin: 0 auto; padding: 1.1rem 1rem 0; di
   display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; min-height: 2.5rem; padding: 0.35rem 1rem;
   border-radius: 999px; border: 2px solid #121212; background: #fff; color: #121212; font-weight: 600; font-size: 0.92rem; text-decoration: none;
 }
-.why:hover, .btn:hover { background: #121212; color: #fff; }
+@media (hover: hover) { .why:hover, .btn:hover { background: #121212; color: #fff; } }
 .btn.ghost { background: transparent; color: var(--ink); border-color: var(--ink); }
 .btn.small { min-height: 2.25rem; padding: 0.25rem 0.85rem; }
 .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
@@ -194,7 +194,7 @@ main { max-width: var(--page, 46rem); margin: 0 auto; padding: 1.1rem 1rem 0; di
 .cal-month { color: var(--ink-2); margin-right: auto; }
 .cal-nav { display: flex; gap: 0.35rem; }
 .round { width: 2.5rem; height: 2.5rem; border-radius: 50%; border: 2px solid var(--ink); background: transparent; color: var(--ink); font-size: 1.35rem; line-height: 1; display: grid; place-items: center; padding-bottom: 0.15rem; }
-.round:hover { background: var(--ink); color: var(--canvas); }
+@media (hover: hover) { .round:hover { background: var(--ink); color: var(--canvas); } }
 .cal-body { display: grid; gap: 0.8rem; justify-items: stretch; }
 .cal-body > .btn { justify-self: start; }
 .strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.15rem; text-align: center; }
@@ -208,7 +208,7 @@ main { max-width: var(--page, 46rem); margin: 0 auto; padding: 1.1rem 1rem 0; di
   justify-items: center; align-content: start; gap: .2rem;
   background: transparent; border: 0; border-radius: 1rem;
 }
-.strip button:hover .dn { box-shadow: 0 0 0 2px var(--ink-2); }
+@media (hover: hover) { .strip button:hover .dn { box-shadow: 0 0 0 2px var(--ink-2); } }
 .strip .is-quiet [aria-pressed="false"] .dn { color: var(--ink-2); }
 .week-notices summary { cursor: pointer; padding-block: .65rem; font-weight: 600; }
 .week-notices h3 { margin-block: .6rem; }
@@ -402,7 +402,7 @@ body[data-page='you'] .meta-row { display: none; }
 .kid.has-list { border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; }
 .kid-list { position: relative; margin-top: 3px; background: var(--inner); color: inherit; text-decoration: none; border-radius: 6px 6px 20px 20px;
   padding: 0.6rem 2rem 0.7rem 4.15rem; display: grid; gap: 0.25rem; font-size: 0.92rem; }
-.kid-list:hover { background: #fff; }
+@media (hover: hover) { .kid-list:hover { background: #fff; } }
 .kid-list:focus-visible { outline-color: #121212; }
 .kid-list-head { font-weight: 600; display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; }
 .kid-list ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.1rem; }
@@ -454,7 +454,7 @@ body[data-page='you'] .meta-row { display: none; }
 
 /* Offline (#58, #59): the age of a plan that couldn't be checked again, and Unknown rows. */
 .checked.is-stale { font-weight: 600; color: var(--ink); }
-.widget.is-unknown .kid:hover { background: var(--inner); }
+@media (hover: hover) { .widget.is-unknown .kid:hover { background: var(--inner); } }
 .stale-card { font-weight: 600; font-size: 0.92rem; padding: 0.35rem 0.7rem; border: 1.5px dashed currentColor; border-radius: 999px; width: fit-content; }
 
 /* Write to school (#69, #64) */
@@ -490,7 +490,7 @@ body[data-page='you'] .meta-row { display: none; }
 .draft-suggest-head { font-weight: 600; margin: 0; }
 .draft-suggest ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
 .drafts .suggest { font: inherit; text-align: left; color: var(--ink); background: var(--canvas); border: 1.5px dashed var(--ink-2); border-radius: 0.8rem; padding: 0.55rem 0.75rem; width: 100%; cursor: pointer; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
-.drafts .suggest:hover { border-style: solid; }
+@media (hover: hover) { .drafts .suggest:hover { border-style: solid; } }
 .draft-suggest-head .hint { font-weight: 400; }
 
 /* Area heads-ups (#67): plainer than the school's answer, so the two never read as one. */
@@ -607,7 +607,7 @@ main, #content { grid-template-columns: minmax(0, 1fr); }
   background: transparent;
   line-height: 1.3;
 }
-.home .kid:hover, .quick-links a:hover { background: white; }
+@media (hover: hover) { .home .kid:hover, .quick-links a:hover { background: white; } }
 .home .kid-top { gap: .15rem .55rem; }
 .kid-school { color: var(--on-hue-2); font-size: .87rem; }
 .school-answer { font-size: clamp(1.2rem, 4vw, 1.48rem); letter-spacing: -.025em; }
@@ -669,7 +669,7 @@ main, #content { grid-template-columns: minmax(0, 1fr); }
   min-height: 44px; border-radius: 15px; padding: .4rem;
   background: transparent; border: 0; font-size: .96rem; font-weight: 600;
 }
-.cal-jumps button:hover { background: var(--panel); }
+@media (hover: hover) { .cal-jumps button:hover { background: var(--panel); } }
 .cal-jumps button[aria-current='date'] { color: var(--canvas); background: var(--ink); }
 .cal-jumps span { display: block; font-size: .8rem; font-weight: 450; }
 .agenda-date { flex-wrap: wrap; }
@@ -727,7 +727,7 @@ main, #content { grid-template-columns: minmax(0, 1fr); }
   background: none; border: 0; padding: .3rem 0; min-height: 44px; text-align: left; color: var(--on-hue-2); font-size: .84rem;
 }
 .ctx-open-label { font-weight: 600; color: #121212; text-decoration: underline; text-underline-offset: .2em; text-decoration-color: rgb(0 0 0 / .35); }
-.ctx-open:hover .ctx-open-label { text-decoration-color: currentColor; }
+@media (hover: hover) { .ctx-open:hover .ctx-open-label { text-decoration-color: currentColor; } }
 .ctx-open .chev { position: static; transform: none; font-size: 1rem; line-height: 1; }
 .ctx-considered { color: var(--on-hue-2); font-weight: 400; }
 .context-fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .6rem; }

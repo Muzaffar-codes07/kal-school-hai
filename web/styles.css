@@ -435,3 +435,28 @@ body[data-page='you'] .meta-row { display: none; }
 .checked.is-stale { font-weight: 600; color: var(--ink); }
 .widget.is-unknown .kid:hover { background: var(--inner); }
 .stale-card { font-weight: 600; font-size: 0.92rem; padding: 0.35rem 0.7rem; border: 1.5px dashed currentColor; border-radius: 999px; width: fit-content; }
+
+/* Write to school (#69, #64) */
+.drafts { min-width: 0; background: var(--surface); border-radius: var(--radius); padding: 1.1rem 1.25rem; container-type: inline-size; }
+.drafts details { display: grid; gap: 0.9rem; }
+.drafts, .drafts * { min-width: 0; overflow-wrap: anywhere; }
+.drafts details[open] > * + * { margin-top: 0.9rem; }
+.drafts summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; list-style: none; }
+.drafts summary::-webkit-details-marker { display: none; }
+.drafts summary::after { content: '›'; margin-left: auto; font-weight: 700; transition: transform 0.15s; }
+.drafts details[open] summary::after { transform: rotate(90deg); }
+.drafts summary h2 { font-size: 1.15rem; }
+.draft-choice { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; }
+.draft-choice legend { font-weight: 600; margin-bottom: 0.3rem; width: 100%; }
+.draft-choice label { display: inline-flex; align-items: center; gap: 0.35rem; }
+.draft-field { display: grid; gap: 0.35rem; min-width: 0; }
+.draft-field label { font-weight: 600; }
+.drafts textarea, .drafts input[type='time'] { font: inherit; color: var(--ink); background: var(--canvas); border: 1.5px solid var(--ink-2); border-radius: 0.8rem; padding: 0.6rem 0.75rem; width: 100%; max-width: 100%; box-sizing: border-box; }
+.drafts input[type='time'] { width: auto; }
+.drafts .draft-text { font-size: 0.95rem; line-height: 1.5; min-height: 16rem; resize: vertical; }
+.drafts textarea[lang='hi'] { font-family: 'Mukta', 'Outfit', sans-serif; }
+.drafts .hint { font-size: 0.88rem; color: var(--ink-2); margin: 0; }
+.voice { display: grid; gap: 0.5rem; justify-items: start; }
+.voice-note { background: var(--canvas); border-radius: 0.8rem; padding: 0.75rem; display: grid; gap: 0.5rem; }
+.draft-status:empty { display: none; }
+.draft-status { font-weight: 600; }

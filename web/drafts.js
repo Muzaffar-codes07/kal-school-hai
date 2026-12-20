@@ -1,0 +1,169 @@
+// Write to school (#69): a late or leave draft for one child, in English or Hindi, with an
+// optional spoken reason (#64). Nothing is sent from here. The parent edits the draft, then
+// hands it to their own mail or chat app (share sheet or copy) and checks the recipient there.
+// The draft never goes into a URL, a log or this app's storage, and it is cleared after handoff.
+import * as copy from './copy.js';
+import { clock12 } from './prepare.js';
+import { classLabel, fill, formatDate } from './view.js';
+import { store } from './store.js';
+import { h } from './dom.js';
+
+const KINDS = ['late', 'leave'];
+const LANGS = ['en', 'hi'];
+const MAX_REASON = 300;
+const VOICE_KEY = 'ksh:voice-ok'; // the parent read the provider note once; never any words
+
+const hindiDate = day => new Intl.DateTimeFormat('hi-IN', {
+  weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+}).format(new Date(`${day}T00:00:00Z`));
+
+// The reason is whatever the parent typed or said, on one line, capped. Nothing is added to it.
+export const cleanReason = reason => String(reason ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_REASON);
+
+// pupil: { name, grade }. day: YYYY-MM-DD. time: HH:MM or empty. Returns the draft's words.
+export function composeDraft({ kind, lang, name, grade, day, time, reason }) {
+  const k = KINDS.includes(kind) ? kind : 'late';
+  const l = LANGS.includes(lang) ? lang : 'en';
+  const t = copy.drafts.templates[l];
+  const why = cleanReason(reason);
+  const at = k === 'late' ? clock12(time) : null;
+  const vars = {
+    name,
+    grade: l === 'hi' ? fill(t.grade, { grade }) : classLabel(grade),
+    date: l === 'hi' ? hindiDate(day) : formatDate(day),
+    time: at ? fill(t.time, { time: at }) : '',
+  };
+  const end = l === 'hi' ? '।' : '.';
+  const reasonLine = why ? fill(t.reason, { reason: /[.!?।]$/.test(why) ? why : `${why}${end}` }) : null;
+  const subject = fill(t[k].subject, vars);
+  const body = [t.greet, '', fill(t[k].line, vars), reasonLine, '', t.thanks, fill(t.sign, vars)]
+    .filter(line => line !== null).join('\n');
+  return { subject, body, text: `${t.subjectLabel} ${subject}\n\n${body}` };
+}
+
+// The clipboard API where the page may use it; otherwise the older select-and-copy, which
+// also works on plain http and in browsers that refuse the API.
+async function copyText(text, field) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    field.focus();
+    field.select();
+    const copied = document.execCommand('copy');
+    field.setSelectionRange(0, 0);
+    if (!copied) throw new Error('copy refused');
+  }
+}
+
+const speechApi = () => globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition || null;
+
+// pupil: family.js entry. day: the plan day.
+export function renderDrafts(pupil, day) {
+  const c = copy.drafts;
+  const id = `draft-${pupil.ref}`;
+  const state = { kind: 'late', lang: 'en', edited: false };
+  const status = h('p', { class: 'draft-status', role: 'status', 'aria-live': 'polite' });
+  const time = h('input', { type: 'time', id: `${id}-time`, autocomplete: 'off' });
+  const reason = h('textarea', { id: `${id}-reason`, rows: '2', maxlength: String(MAX_REASON), autocomplete: 'off' });
+  const preview = h('textarea', { id: `${id}-text`, rows: '10', autocomplete: 'off', class: 'draft-text' });
+  const timeRow = h('div', { class: 'draft-field' }, h('label', { for: time.id }, c.time), time);
+
+  const compose = () => {
+    timeRow.hidden = state.kind !== 'late';
+    preview.lang = state.lang;
+    if (!state.edited) {
+      preview.value = composeDraft({ ...state, name: pupil.name, grade: pupil.grade, day, time: time.value, reason: reason.value }).text;
+    }
+  };
+  const clear = () => {
+    reason.value = '';
+    time.value = '';
+    state.edited = false;
+    compose();
+  };
+  const radios = (name, legend, options, key) => h('fieldset', { class: 'draft-choice' },
+    h('legend', {}, legend),
+    options.map(([value, label]) => h('label', {},
+      h('input', {
+        type: 'radio', name: `${id}-${name}`, value, checked: state[key] === value,
+        onchange: () => { state[key] = value; compose(); },
+      }), label)));
+
+  // Hand off: the share sheet where there is one, otherwise copy. Then clear, either way.
+  const handOff = async how => {
+    const text = preview.value.trim();
+    if (!text) return;
+    try {
+      if (how === 'share') await navigator.share({ text });
+      else await copyText(text, preview);
+      status.textContent = how === 'share' ? c.shared : c.copied;
+      clear();
+    } catch (error) {
+      // Closing the share sheet isn't a failure: the draft stays to edit or try again.
+      if (error?.name !== 'AbortError') status.textContent = c.failed;
+    }
+  };
+
+  const voice = renderVoice(reason, () => state.lang, compose, status);
+  time.addEventListener('input', compose);
+  reason.addEventListener('input', compose);
+  preview.addEventListener('input', () => { state.edited = true; });
+  compose();
+
+  return h('section', { class: 'drafts', 'aria-labelledby': `${id}-title` },
+    h('details', {},
+      h('summary', {}, h('h2', { id: `${id}-title` }, c.heading), h('span', { class: 'muted' }, c.summary)),
+      h('p', { class: 'muted' }, fill(c.intro, { name: pupil.name })),
+      radios('kind', c.kindLabel, [['late', c.late], ['leave', c.leave]], 'kind'),
+      radios('lang', c.langLabel, [['en', c.english], ['hi', c.hindi]], 'lang'),
+      timeRow,
+      h('div', { class: 'draft-field' },
+        h('label', { for: reason.id }, c.reason), reason,
+        h('p', { class: 'hint' }, c.reasonHint),
+        voice),
+      h('div', { class: 'draft-field' }, h('label', { for: preview.id }, c.preview), preview),
+      h('p', { class: 'hint' }, c.notApproval),
+      h('div', { class: 'actions' },
+        typeof navigator !== 'undefined' && navigator.share && h('button', { type: 'button', class: 'btn', onclick: () => handOff('share') }, c.share),
+        h('button', { type: 'button', class: 'btn', onclick: () => handOff('copy') }, c.copy),
+        h('button', { type: 'button', class: 'btn ghost', onclick: () => { clear(); status.textContent = c.cleared; } }, c.clear)),
+      status));
+}
+
+// Voice for the reason (#64): only where the browser has speech recognition, only after the
+// parent has read where their voice may go, and always into the editable reason box.
+function renderVoice(reason, lang, changed, status) {
+  const Speech = speechApi();
+  if (!Speech) return null; // typing works everywhere
+  const c = copy.drafts;
+  let rec = null;
+  const button = h('button', { type: 'button', class: 'btn ghost small' }, c.speak);
+  const note = h('div', { class: 'voice-note', hidden: true },
+    h('p', {}, c.voiceNote),
+    h('div', { class: 'actions' },
+      h('button', { type: 'button', class: 'btn small', onclick: () => { store.set(VOICE_KEY, true); note.hidden = true; start(); } }, c.voiceOk),
+      h('button', { type: 'button', class: 'btn ghost small', onclick: () => { note.hidden = true; reason.focus(); } }, c.voiceNo)));
+  const stop = () => { rec?.stop(); };
+  const start = () => {
+    rec = new Speech();
+    rec.lang = lang() === 'hi' ? 'hi-IN' : 'en-IN';
+    rec.interimResults = false;
+    rec.onresult = event => {
+      const said = [...event.results].map(r => r[0]?.transcript ?? '').join(' ');
+      reason.value = [reason.value, said].map(s => s.trim()).filter(Boolean).join(' ').slice(0, MAX_REASON);
+      changed();
+    };
+    rec.onerror = () => { status.textContent = c.voiceFailed; };
+    rec.onend = () => { rec = null; button.textContent = c.speak; };
+    rec.start();
+    button.textContent = c.stop;
+    status.textContent = c.listening;
+  };
+  button.addEventListener('click', () => {
+    if (rec) return stop();
+    if (store.get(VOICE_KEY) === true) return start();
+    note.hidden = false; // the provider note comes before the first use
+    return undefined;
+  });
+  return h('div', { class: 'voice' }, button, note);
+}

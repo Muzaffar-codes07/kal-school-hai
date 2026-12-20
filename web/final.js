@@ -47,13 +47,16 @@ export function mayAlert(kind, prefs, time) {
 
 // views: describeChild results with ref, name, stamp and tone. advice: describeAdvice's result,
 // or null when the plan couldn't be checked again. Returns { [ref]: { tone, line } }.
-export function describeFinal(views, advice, { stale = false } = {}) {
+// planAdvice: { [ref]: the plan's own advice (#100) }. Its CHECK_BOTH_SOURCES counts as a conflict too,
+// so the answer card and the trip never disagree about it (#110 review).
+export function describeFinal(views, advice, { stale = false, planAdvice = {} } = {}) {
   const t = copy.final;
   return Object.fromEntries(views.map(view => {
     if (stale || !advice) return [view.ref, { tone: 'unchecked', line: t.stale }];
     // Only an order whose class scope covers this child (#96 review).
     const conflict = ATTENDS.has(view.tone) ? advice.items.find(a => a.conflict && a.refs?.includes(view.ref)) : null;
     if (conflict) return [view.ref, { tone: 'conflict', line: fill(t.conflict, { title: conflict.title, source: conflict.source, stamp: view.stamp }) }];
+    if (ATTENDS.has(view.tone) && planAdvice[view.ref]?.status === 'CHECK_BOTH_SOURCES') return [view.ref, { tone: 'conflict', line: fill(t.planConflict, { stamp: view.stamp }) }];
     // A failed or old feed is named; it never reads as all clear.
     if (advice.failed.length) return [view.ref, { tone: 'unchecked', line: fill(t.unchecked, { names: advice.failed.join(copy.advice.and) }) }];
     const n = advice.items.length + advice.more.length;

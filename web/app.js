@@ -94,7 +94,7 @@ function widgetFor(plan, views) {
 const adviceKey = `ksh:advice:${scope}`;
 const adviceFor = (plan, views) => describeAdvice(sampleAdvice, views, { day: plan.day, now: nowForPhase(), stale, hidden: hiddenToday(store.get(adviceKey), nowForPhase()), feeds: sampleFeeds, sources: sampleSources, grades: gradesOf() });
 const gradesOf = () => Object.fromEntries(pupils.map(p => [p.ref, p.grade]));
-const finalsFor = (plan, views) => describeFinal(views, adviceFor(plan, views), { stale });
+const finalsFor = (plan, views) => describeFinal(views, adviceFor(plan, views), { stale, planAdvice: Object.fromEntries(plan.children.map(c => [c.ref, c.advice])) });
 // The trip (#66): the plan's own action, bus legs and advice, as the backend gives them (#100).
 // A denial from either side wins: the plan's own, or an official order that disagrees (#98).
 // The sample road advisory stands in only for the replay plan, which carries no advice at all.

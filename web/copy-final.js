@@ -6,6 +6,7 @@ export const final = {
   headsUp: 'No disagreeing official order in these sample feeds. {n} area heads-up for the whole family to read.',
   headsUps: 'No disagreeing official order in these sample feeds. {n} area heads-ups for the whole family to read.',
   conflict: '{title} ({source}). The school still says “{stamp}”. Check both sources.',
+  planConflict: 'The plan says an official order may disagree with the school, which still says “{stamp}”. Check both sources.',
   unchecked: 'Couldn’t check {names}. That isn’t an all clear.',
   stale: 'News not checked: this plan couldn’t be checked again.',
   sample: 'Sample news',

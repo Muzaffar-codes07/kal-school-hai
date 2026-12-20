@@ -26,7 +26,9 @@ function statusOf(fact, id, notice, index) {
   const settled = fact?.state === 'KNOWN' && fact.applies !== 'UNKNOWN';
   if (!settled || cited.length === 0) return { status: 'open' };
   if (cited.includes(id)) return { status: 'holds' };
-  const newest = cited.map(c => index.notices.find(n => n.document === docOf(c))?.issued).filter(Boolean).sort().at(-1);
+  // Replaced only between two real calendar dates: no invalid or missing date decides it.
+  if (!calendarDate(notice.issued)) return { status: 'open' };
+  const newest = cited.map(c => index.notices.find(n => n.document === docOf(c))?.issued).filter(calendarDate).sort().at(-1);
   return newest && newest > notice.issued ? { status: 'replaced', by: newest } : { status: 'open' };
 }
 
@@ -41,6 +43,8 @@ export function checkForward(file, { index, plan, pupils, schoolId, campusId = p
   const f = copy.forward;
   const day = plan?.day;
   const short = date => formatDate(date, 'short');
+  // " of Tue, 20 Jan", or " (issue date unavailable)" when the reviewed index has no issue date.
+  const of = issued => (calendarDate(issued) ? ` of ${short(issued)}` : ` (${f.undated})`);
   const unable = (key, words = {}) => ({ answer: 'unable', detail: fill(f.details[key], words), rows: [] });
   // Stale coverage never says "Already in your plan" or "Not recognised".
   if (stale || !plan) return unable('offline');
@@ -52,20 +56,20 @@ export function checkForward(file, { index, plan, pupils, schoolId, campusId = p
   const notice = index.notices.find(n => typeof n.digest === 'string' && n.digest === file.digest);
   if (!notice) {
     const named = index.notices.find(n => n.file && n.file === file.name);
-    const detail = [f.details.unknown, named && fill(f.details.altered, { date: short(named.issued) })].filter(Boolean).join(' ');
+    const detail = [f.details.unknown, named && fill(f.details.altered, { of: of(named.issued) })].filter(Boolean).join(' ');
     return { answer: 'unknown', detail, rows: [] };
   }
-  const date = short(notice.issued);
+  const date = of(notice.issued);
   if (notice.schoolId !== schoolId) return { answer: 'wrong', detail: f.details.wrongCampus, rows: [] };
   if (!campusId || !notice.campusId) return unable('noCampus');
   if (notice.campusId !== campusId) return { answer: 'wrong', detail: f.details.wrongCampus, rows: [] };
   if (!calendarDate(day) || !validPeriod(notice.period)) return unable('noPeriod');
-  if (day < notice.period.from || day > notice.period.through) return { answer: 'wrong', detail: fill(f.details.wrongYear, { date }), rows: [] };
+  if (day < notice.period.from || day > notice.period.through) return { answer: 'wrong', detail: fill(f.details.wrongYear, { of: date }), rows: [] };
   const onDay = notice.clauses.filter(([, , from, through]) => from <= day && day <= through);
   if (onDay.length === 0) {
     const from = notice.clauses.map(c => c[2]).sort()[0];
     const through = notice.clauses.map(c => c[3]).sort().at(-1);
-    return unable('otherDay', { date, dates: from === through ? short(from) : `${short(from)} – ${short(through)}`, day: short(day) });
+    return unable('otherDay', { of: date, dates: from === through ? short(from) : `${short(from)} – ${short(through)}`, day: short(day) });
   }
   // One row per clause and status, naming the children it touches.
   const rows = new Map();
@@ -78,7 +82,7 @@ export function checkForward(file, { index, plan, pupils, schoolId, campusId = p
     }
   }
   const list = [...rows.values()];
-  if (list.length === 0) return { answer: 'none', detail: fill(f.details.none, { date, day: short(day) }), rows: [] };
+  if (list.length === 0) return { answer: 'none', detail: fill(f.details.none, { of: date, day: short(day) }), rows: [] };
   const has = status => list.some(r => r.status === status);
   const unsettled = has('open') || has('disputed');
   // Only clauses the plan doesn't settle, or where notices disagree: no answer is made up.
@@ -87,7 +91,7 @@ export function checkForward(file, { index, plan, pupils, schoolId, campusId = p
     : !unsettled && !has('holds') ? 'replaced'
     : has('replaced') ? 'partly' : 'partlyOpen';
   // The sentence names only what is there: never a replacement for a clause left open.
-  const words = { date, day: short(day) };
+  const words = { of: date, day: short(day) };
   const detail = answer === 'current' || answer === 'replaced' ? fill(f.details[answer], words)
     : [fill(answer === 'unable' ? f.details.unsettled : f.details.mixed, words),
       ...['holds', 'replaced', 'disputed', 'open'].filter(s => has(s) && !(answer === 'unable' && s === 'open')).map(s => fill(f.details.parts[s], words))].join(' ');

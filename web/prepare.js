@@ -72,7 +72,18 @@ export function describeDayPhase(view, extra, day, now) {
 
 // view: describeChild's result. extra: this child's entry in web/sample.js.
 // A tick belongs to the child, the day and the item's words, so changed words start unticked.
-export function describePrepare(view, extra, { day, ticks = {}, mine = [] } = {}) {
+// The parent's usual way to school (#66 phase 1). Kept on this device only, never sent.
+export const WAYS = ['bus', 'drop', 'walk', 'public'];
+
+// The bus only as the notices state it, and only for a child who takes it: no assumed bus
+// access, and no pickup time unless a notice gives one.
+function busRow(view) {
+  const fact = view.facts?.find(f => f.key === 'transport');
+  if (!fact || fact.state === 'notStated') return { label: copy.prepare.bus, value: copy.prepare.busUnknown };
+  return { label: copy.prepare.bus, value: fact.text, note: fact.note ?? null, from: copy.prepare.fromNotice };
+}
+
+export function describePrepare(view, extra, { day, ticks = {}, mine = [], way = null } = {}) {
   const mode = view.tone === 'go' || view.tone === 'test' ? 'campus' : view.tone === 'hybrid' ? 'if' : 'check';
   const bring = mode === 'check' ? [] : (extra?.bring ?? []).map(text => {
     const id = `${view.ref}|${day}|${text}`;
@@ -84,9 +95,12 @@ export function describePrepare(view, extra, { day, ticks = {}, mine = [] } = {}
   const t = extra?.times ?? {};
   const start = clock12(t.start);
   const end = clock12(t.end);
-  const travel = [
-    clock12(t.gate) && { label: copy.prepare.gate, value: clock12(t.gate) },
-    start && end && { label: copy.prepare.day, value: fill(copy.prepare.range, { start, end }) },
+  const usual = WAYS.includes(way) ? way : null;
+  // Getting there only for a day a child goes in, or may (#66): nothing about the trip otherwise.
+  const travel = mode === 'check' ? [] : [
+    clock12(t.gate) && { label: copy.prepare.gate, value: clock12(t.gate), sample: true },
+    start && end && { label: copy.prepare.day, value: fill(copy.prepare.range, { start, end }), sample: true },
+    usual === 'bus' && busRow(view),
   ].filter(Boolean);
   // Only what is certainly needed counts on the widget: things to bring for a child going in,
   // and the parent's own reminders.
@@ -98,6 +112,8 @@ export function describePrepare(view, extra, { day, ticks = {}, mine = [] } = {}
     lead: mode === 'if' ? fill(copy.prepare.bringIf, { name: view.name }) : mode === 'check' ? copy.prepare.bringCheck : null,
     bring,
     reminders,
+    getting: mode !== 'check',
+    way: usual,
     travel,
     left,
   };
@@ -114,11 +130,11 @@ const check = (item, onchange, extra) => h('li', { class: `check${item.done ? ' 
     h('span', {}, item.text)),
   extra);
 
-// keys: { ticks, mine } storage keys for this school and day.
+// keys: { ticks, mine } storage keys for this school and day; way: the family's usual ways.
 export function renderPrepare(view, extra, { day, keys, site }) {
   const mineAll = () => storedMap(keys.mine);
   const saveMine = list => store.set(keys.mine, { ...mineAll(), [view.ref]: list });
-  const read = () => describePrepare(view, extra, { day, ticks: storedMap(keys.ticks), mine: mineAll()[view.ref] });
+  const read = () => describePrepare(view, extra, { day, ticks: storedMap(keys.ticks), mine: mineAll()[view.ref], way: storedMap(keys.way)[view.ref] });
   const prep = read();
 
   const tick = id => done => {
@@ -154,6 +170,20 @@ export function renderPrepare(view, extra, { day, keys, site }) {
   };
   drawMine();
 
+  const rows = h('dl', { class: 'rows' });
+  const drawRows = () => rows.replaceChildren(...read().travel.map(row => h('div', {},
+    h('dt', {}, row.label),
+    h('dd', {}, row.value, row.note && h('span', { class: 'row-note' }, row.note), row.from && h('span', { class: 'row-note' }, row.from),
+      row.sample && h('span', { class: 'chip is-sample' }, copy.prepare.sample)))));
+  const wayId = `way-${view.ref}`;
+  const waySelect = h('select', { id: wayId, onchange: event => {
+    const ways = storedMap(keys.way);
+    if (WAYS.includes(event.target.value)) ways[view.ref] = event.target.value; else delete ways[view.ref];
+    store.set(keys.way, ways);
+    drawRows();
+  } }, h('option', { value: '' }, copy.prepare.wayUnset), WAYS.map(way => h('option', { value: way, selected: prep.way === way }, copy.prepare.ways[way])));
+  drawRows();
+
   return h('section', { class: 'prepare', 'aria-labelledby': 'prep-title' },
     h('h2', { id: 'prep-title' }, copy.prepare.heading, ' ', h('span', { class: 'h-date' }, formatDate(day, 'short'))),
     h('div', { class: 'prep-block' },
@@ -167,9 +197,12 @@ export function renderPrepare(view, extra, { day, keys, site }) {
       h('form', { class: 'prep-add', onsubmit: event => { event.preventDefault(); add(); } },
         input, h('button', { type: 'submit', class: 'btn small' }, copy.prepare.add)),
       status),
-    prep.travel.length > 0 && h('div', { class: 'prep-block' },
-      h('h3', {}, copy.prepare.travel, ' ', sampleChip()),
-      h('dl', { class: 'rows' }, prep.travel.map(row => h('div', {}, h('dt', {}, row.label), h('dd', {}, row.value))))),
+    prep.getting && h('div', { class: 'prep-block' },
+      h('h3', {}, copy.prepare.travel),
+      h('label', { for: wayId }, fill(copy.prepare.wayLabel, { name: view.name })),
+      waySelect,
+      h('p', { class: 'muted small' }, copy.prepare.wayNote),
+      rows),
     h('div', { class: 'prep-block' },
       h('h3', {}, copy.prepare.ask),
       h('p', {}, copy.prepare.askText, ' ',

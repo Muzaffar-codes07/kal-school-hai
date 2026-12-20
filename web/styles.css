@@ -234,6 +234,9 @@ main { max-width: var(--page, 46rem); margin: 0 auto; padding: 1.1rem 1rem 0; di
 .rows div { display: flex; justify-content: space-between; gap: 1rem; background: var(--inner); border-radius: 14px; padding: 0.55rem 0.8rem; }
 .rows dt { color: var(--ink-2); }
 .prepare .rows div { background: var(--canvas); } .rows dd { font-weight: 600; }
+.rows dd .row-note { display: block; font-weight: 400; font-size: 0.85rem; color: var(--ink-2); }
+.rows dd .chip { margin-left: 0.4rem; }
+.prep-block select { font: inherit; padding: 0.4rem 0.6rem; border-radius: 12px; border: 2px solid var(--ink); background: var(--surface); color: var(--ink); max-width: 100%; }
 
 .banner { background: var(--surface); border: 2px solid var(--ink); border-radius: 20px; padding: 0.8rem 1rem; display: flex; gap: 0.75rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .problem { background: #f9d4e2; }

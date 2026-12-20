@@ -21,7 +21,7 @@ import { dayState, actionCentre } from './day.js';
 import { following, household, householdKey, historyKey, localView, logKey, renderHousehold, renderLog, renderSummary, upcoming } from './household.js';
 import { describeNextDay } from './nextday.js';
 import { renderForward } from './forward.js';
-import { describeAdvice, hiddenToday, renderSources } from './advice.js';
+import { adviceFromPlan, carriesAdvice, describeAdvice, hiddenToday, renderSources } from './advice.js';
 import { describeFinal, loadPrefs, mayAlert, renderFinal } from './final.js';
 import { renderDrafts } from './drafts.js';
 import { useReplayFamily } from './setup.js';
@@ -175,7 +175,10 @@ function widgetFor(plan, views, now, finals) {
 }
 // The final answer per child (#98): the plan's heads-ups, read the same way as the advice card.
 const adviceKey = `ksh:advice:${scope}`;
-const adviceFor = (plan, views) => describeAdvice(demo ? sampleAdvice : [], views, { day: plan.day, now: nowForPhase(), stale, hidden: hiddenToday(store.get(adviceKey), nowForPhase()), feeds: demo ? sampleFeeds : [], sources: sampleSources, grades: gradesOf() });
+// One source for every screen (#111 review): a plan that carries its own advice (contracts/v2) is
+// read as it is, with nothing filled in; only the v1 replay, which has none, uses the samples.
+const adviceFor = (plan, views) => (carriesAdvice(plan) ? adviceFromPlan(plan, views, { stale })
+  : describeAdvice(demo ? sampleAdvice : [], views, { day: plan.day, now: nowForPhase(), stale, hidden: hiddenToday(store.get(adviceKey), nowForPhase()), feeds: demo ? sampleFeeds : [], sources: sampleSources, grades: gradesOf() }));
 const gradesOf = () => Object.fromEntries(pupils.map(p => [p.ref, p.grade]));
 const finalsFor = (plan, views) => describeFinal(views, adviceFor(plan, views), { stale, planAdvice: Object.fromEntries(plan.children.map(c => [c.ref, c.advice])) });
 // The trip (#66): the plan's own action, bus legs and advice, as the backend gives them (#100).
@@ -352,7 +355,8 @@ function render({ fresh = false, focus = false, partial = false, logChanged = fa
   });
   const tasks = stale ? [] : describeTasks(views);
   // Area heads-ups join the same list: trip ones before the to-dos, news and orders at the end.
-  const heads = stale || local ? [] : headsUps(familyAdvice, views, { demo, hueOf });
+  const held = new Set(Object.entries(finals).filter(([, f]) => f?.tone === 'conflict').map(([ref]) => ref));
+  const heads = stale || local ? [] : headsUps(familyAdvice, views, { demo, hueOf, held });
   const firstTodo = tasks.findIndex(task => task.kind === 'todo');
   tasks.splice(firstTodo < 0 ? tasks.length : firstTodo, 0, ...heads.filter(x => x.priority >= 50));
   tasks.push(...heads.filter(x => x.priority < 50));
@@ -432,7 +436,7 @@ function render({ fresh = false, focus = false, partial = false, logChanged = fa
       at.day && at.day !== plan.day && h('p', { class: 'stale-link', role: 'status' }, fill(copy.widget.staleLink, { link: formatDate(at.day, 'short'), day: formatDate(plan.day, 'short') })),
       prepare(),
       demo && finals[child.ref]?.tone !== 'conflict' && renderFinal(finals[child.ref]),
-      keepDraft && keepDraft.querySelector('details[open]') ? keepDraft : renderDrafts(pupils[index], plan.day, { child: plan.children.find(c => c.ref === child.ref), asOf: plan.asOf, advice: demo ? sampleAdvice : [] }),
+      keepDraft && keepDraft.querySelector('details[open]') ? keepDraft : renderDrafts(pupils[index], plan.day, { child: plan.children.find(c => c.ref === child.ref), asOf: plan.asOf, advice: demo && !carriesAdvice(plan) ? sampleAdvice : [] }), // the letter's reasons from the same source as the answer
       !local && renderAreaMap(school.name), // the replay school's area (#63)
     );
     content.replaceChildren(stack, local ? upcoming([pupil], plan.day, now)

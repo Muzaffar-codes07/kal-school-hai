@@ -21,7 +21,7 @@ const final = (alerts, { feeds = [], list = views, stale = false, at = now } = {
   describeFinal(list, describeAdvice(alerts, list, { day, now: at, feeds, sources: sampleSources, stale, grades }), { stale });
 
 test('no news: the school’s answer stands, and the line claims no more than the sample feeds show', () => {
-  assert.deepEqual(final([]), { K: { tone: 'calm', line: copy.final.calm }, M: { tone: 'calm', line: copy.final.calm } });
+  assert.deepEqual(final([]), { K: { tone: 'calm', sample: true, line: copy.final.calm }, M: { tone: 'calm', sample: true, line: copy.final.calm } });
 });
 
 test('heads-ups that don’t touch the school’s answer are counted, never read as a change', () => {

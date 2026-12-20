@@ -13,7 +13,8 @@ import { renderCalendar, resetCalendar } from './calendar.js';
 import { fetchJson } from './api.js';
 import { store, storedMap } from './store.js';
 import { describeDayPhase, describePrepare, describeWidgetTodo, relativeDay, renderPrepare } from './prepare.js';
-import { sample, sampleAdvice, sampleFeeds, sampleNoticeIndex, sampleSources } from './sample.js';
+import { sample, sampleAdvice, sampleFeeds, sampleNoticeIndex, sampleSources, sampleStatus } from './sample.js';
+import { describeDayStatus } from './status.js';
 import { renderForward } from './forward.js';
 import { describeAdvice, hiddenToday, renderAdvice } from './advice.js';
 import { describeFinal, loadPrefs, mayAlert, renderFinal } from './final.js';
@@ -70,7 +71,12 @@ function widgetFor(plan, views) {
   const widget = describeWidget(plan, views, shownMap(), addons.todo ? todoLists(plan, views) : {}, addons.phase ? phasesOf(plan, views) : {}, storedMap(marksKey));
   const finals = finalsFor(plan, views);
   // A disagreeing official order always shows; the other lines only with the heads-ups add-on.
-  for (const kid of widget.children) kid.final = finals[kid.ref].tone === 'conflict' || addons.news ? finals[kid.ref] : null;
+  const status = addons.status ? statusOf(plan, views) : {};
+  for (const kid of widget.children) {
+    kid.final = finals[kid.ref].tone === 'conflict' || addons.news ? finals[kid.ref] : null;
+    kid.status = status[kid.ref] ?? null;
+    if (kid.status?.next) kid.phase = null; // a confirmed dismissal says it better than the timetable
+  }
   const rel = relativeDay(plan.day, nowForPhase());
   if (rel) widget.date = `${rel} · ${widget.date}`;
   if (stale) widget.basis = `${widget.basis} · ${fill(copy.header.stale, { time: clock(checkedAt), age: ageOf(checkedAt) })}`;
@@ -80,6 +86,12 @@ function widgetFor(plan, views) {
 const adviceKey = `ksh:advice:${scope}`;
 const adviceFor = (plan, views) => describeAdvice(sampleAdvice, views, { day: plan.day, now: nowForPhase(), stale, hidden: hiddenToday(store.get(adviceKey), nowForPhase()), feeds: sampleFeeds, sources: sampleSources });
 const finalsFor = (plan, views) => describeFinal(views, adviceFor(plan, views), { stale });
+// The school day as its named sources report it (#99). Only reports, never a guess; the
+// scheduled end is already the phase line, so it isn't said twice.
+const statusOf = (plan, views) => Object.fromEntries(views.map(v => {
+  const s = describeDayStatus(v, { day: plan.day, children: [] }, { now: nowForPhase(), events: sampleStatus, stale });
+  return [v.ref, s.key === 'unknown' || s.key === 'scheduledEnd' ? null : s];
+}));
 // No phase from a plan that couldn't be checked again (#73).
 const phasesOf = (plan, views) => stale ? {} : Object.fromEntries(views.map(v => [v.ref, describeDayPhase(v, sample[v.ref], plan.day, nowForPhase())?.text ?? null]));
 const todoLists = (plan, views) => Object.fromEntries(views.map(v => [v.ref,

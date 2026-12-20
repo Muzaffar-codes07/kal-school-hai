@@ -13,7 +13,7 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const DEFAULT_PREFS = Object.freeze({
   alerts: { plan: true, headsUp: true, morning: false },
   quiet: { on: false, from: '21:00', to: '07:00' },
-  addons: { todo: true, phase: true, news: true },
+  addons: { todo: true, phase: true, news: true, status: true },
 });
 
 // Stored choices, checked one by one; anything unreadable falls back to the default.

@@ -79,7 +79,7 @@ test('stored choices: read one by one, anything unreadable falls back to the def
   assert.equal(mixed.alerts.plan, false);
   assert.equal(mixed.alerts.headsUp, true);
   assert.deepEqual(mixed.quiet, { on: true, from: '22:30', to: '07:00' });
-  assert.deepEqual(mixed.addons, { todo: false, phase: true, news: true });
+  assert.deepEqual(mixed.addons, { todo: false, phase: true, news: true, status: true });
 });
 
 test('quiet hours, including past midnight', () => {

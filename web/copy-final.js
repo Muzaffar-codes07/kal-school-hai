@@ -30,6 +30,7 @@ export const final = {
     todo: 'Next school day’s to-do list',
     phase: 'Where the school day is',
     news: 'Area heads-ups line',
+    status: 'School-day reports (at school, absent, bus, dismissal)',
   },
   addonsNote: 'The school’s answer always stays on top, and a disagreeing official order always shows.',
   saved: 'Saved on this device.',

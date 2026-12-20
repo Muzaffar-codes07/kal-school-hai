@@ -32,6 +32,15 @@ export const sampleSources = {
   districtAdmin: { kind: 'official', ttl: 720, maxAge: 180, hosts: [] },
   cityNews: { kind: 'news', ttl: 360, maxAge: 120, hosts: [] },
 };
+// School-day reports for the replay day (#99), each from a named source. Sample only:
+// nothing here tracks a real child.
+export const sampleStatus = [
+  { ref: 'K', kind: 'attendance', status: 'inSchool', at: '2026-01-21T07:52:00+05:30', source: 'school gate register (sample)' },
+  { ref: 'M', kind: 'bus', delay: 15, at: '2026-01-21T07:30:00+05:30', source: 'school bus app (sample)' },
+  { ref: 'M', kind: 'attendance', status: 'inSchool', at: '2026-01-21T08:10:00+05:30', source: 'school gate register (sample)' },
+  { ref: 'M', kind: 'dismissal', status: 'schoolOver', at: '2026-01-21T13:35:00+05:30', source: 'school office (sample)' },
+  { ref: 'K', kind: 'dismissal', status: 'schoolOver', at: '2026-01-21T14:45:00+05:30', source: 'school office (sample)' },
+];
 export const sampleFeeds = [
   { source: 'districtAdmin', fetchedAt: '07:35', items: [] },
   { source: 'cityNews', fetchedAt: '07:40', items: [{ id: 'n1', headline: 'Fog slows morning traffic on main roads', at: '07:20', scope: 'city' }] },

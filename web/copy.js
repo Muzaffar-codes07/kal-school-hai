@@ -240,6 +240,8 @@ export const widget = {
   label: 'School day',
   open: 'Open {name}’s plan',
   basis: 'From notices up to {asOf}',
+  nextUp: 'the next school day’s plan isn’t available here',
+  reported: '{time}, {source}',
   changed: 'Changed',
   todo: '{count} to do before school',
   // The widget's short list (#74): the parent's own reminders show as a count, never their text.
@@ -375,6 +377,7 @@ export const profile = {
 // never free text. campus: only fits a day a child goes in. conflict: an order that can
 // disagree with the school's answer, so it always shows and can't be hidden.
 export { forward } from './copy-forward.js';
+export { final } from './copy-final.js';
 
 export const advice = {
   heading: 'Area heads-ups',

@@ -1,0 +1,37 @@
+// Words for the final answer per child, alert choices and widget add-ons (#98).
+// Re-exported by copy.js as copy.final.
+export const final = {
+  label: 'Could anything change this?',
+  calm: 'No disagreeing official order in these sample feeds. The school’s answer is the one to follow.',
+  headsUp: 'No disagreeing official order in these sample feeds. {n} area heads-up to read.',
+  headsUps: 'No disagreeing official order in these sample feeds. {n} area heads-ups to read.',
+  conflict: '{title} ({source}). The school still says “{stamp}”. Check both sources.',
+  unchecked: 'Couldn’t check {names}. That isn’t an all clear.',
+  stale: 'News not checked: this plan couldn’t be checked again.',
+  sample: 'Sample news',
+
+  heading: 'Alerts and widget',
+  explain: 'Choose what you’re told about and what the widget shows. Your choices stay on this device.',
+  alertsLegend: 'Alerts',
+  kinds: {
+    conflict: 'An official order that disagrees with the school',
+    plan: 'Changes to the school’s plan',
+    headsUp: 'Area heads-ups (weather, roads)',
+    morning: 'Morning reminder',
+  },
+  always: 'Always on',
+  quietLegend: 'Quiet hours',
+  quietOn: 'Hold back heads-ups and reminders during quiet hours',
+  quietFrom: 'From',
+  quietTo: 'To',
+  quietNote: 'A change to the school’s answer for the day, or a disagreeing official order, still comes through.',
+  addonsLegend: 'Widget add-ons',
+  addons: {
+    todo: 'Next school day’s to-do list',
+    phase: 'Where the school day is',
+    news: 'Area heads-ups line',
+    status: 'School-day reports (at school, absent, bus, dismissal)',
+  },
+  addonsNote: 'The school’s answer always stays on top, and a disagreeing official order always shows.',
+  saved: 'Saved on this device.',
+};

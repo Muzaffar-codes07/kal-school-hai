@@ -12,12 +12,15 @@ import { h, icon } from './dom.js';
 import { renderCalendar, resetCalendar } from './calendar.js';
 import { fetchJson } from './api.js';
 import { store, storedMap } from './store.js';
-import { describeDayPhase, describePrepare, describeWidgetTodo, relativeDay, renderPrepare } from './prepare.js';
-import { sample, sampleAdvice, sampleFeeds, sampleNoticeIndex, sampleSources } from './sample.js';
+import { describeDayPhase, describePrepare, describeWidgetTodo, clock12, relativeDay, renderPrepare, schoolClock } from './prepare.js';
+import { sample, sampleAdvice, sampleFeeds, sampleNoticeIndex, sampleSources, sampleStatus } from './sample.js';
+import { describeDayStatus } from './status.js';
 import { renderForward } from './forward.js';
-import { renderAdvice } from './advice.js';
+import { describeAdvice, hiddenToday, renderAdvice } from './advice.js';
+import { describeFinal, loadPrefs, mayAlert, renderFinal } from './final.js';
 import { renderDrafts } from './drafts.js';
-import { renderSetup, useReplayFamily } from './setup.js';
+import { useReplayFamily } from './setup.js';
+import { alertsOn, detailKey, renderProfile, widgetDetail } from './settings.js';
 import { dated, renderGenericWidget, renderTasks, renderUnknownWidget, renderWidget } from './widget.js';
 import { sourceLines, whyButton } from './why.js';
 
@@ -49,12 +52,9 @@ const lastKey = `ksh:last:${scope}`; // { plan, at }: the last good plan, shown 
 const shownKey = `ksh:shown:${scope}`; // { [ref]: [change ids] } a child's page has shown (#75)
 const marksKey = `ksh:marks:${scope}`; // { [ref]: { revision, items } } changes not yet opened (#75)
 const changesKey = `ksh:changes:${scope}`; // the latest "what changed", so a reload keeps it
-const alertsKey = 'ksh:alerts'; // device alerts turned on
 const shownMap = () => storedMap(shownKey);
 // Hidden by default (#76): the widget page and alerts show names and answers only once the
 // parent switches it on here, on a private screen.
-const detailKey = 'ksh:widget-detail';
-const widgetDetail = () => store.get(detailKey) === true;
 const prepKeys = { ticks: `ksh:ticks:${scope}`, mine: `ksh:mine:${scope}`, way: `ksh:way:${school.id}` }; // the parent's own ticks and reminders (#74)
 // How many things are left before school for each child: the widget shows only the count.
 // The clock for #73's day phase. On this computer only, ?now=2026-01-21T09:30 (school time)
@@ -67,17 +67,40 @@ function nowForPhase() {
 // The widget's rows, dated "Today · …" or "Tomorrow · …" only on that exact date (#59), and
 // flagged with its age when it couldn't be checked again.
 function widgetFor(plan, views) {
-  const widget = describeWidget(plan, views, shownMap(), todoLists(plan, views), phasesOf(plan, views), storedMap(marksKey));
+  const { addons } = loadPrefs(); // the parent's widget add-ons (#98)
+  const widget = describeWidget(plan, views, shownMap(), addons.todo ? todoLists(plan, views) : {}, addons.phase ? phasesOf(plan, views) : {}, storedMap(marksKey));
+  const finals = finalsFor(plan, views);
+  // A disagreeing official order always shows; the other lines only with the heads-ups add-on.
+  const status = addons.status ? statusOf(plan, views) : {};
+  for (const kid of widget.children) {
+    kid.final = finals[kid.ref].tone === 'conflict' || addons.news ? finals[kid.ref] : null;
+    kid.status = status[kid.ref] ?? null;
+    // After a confirmed dismissal, this day's timetable line and to-do list are done with. The
+    // next day's list needs that day's plan, which this replay doesn't have.
+    if (kid.status?.next) { kid.phase = null; kid.todo = null; }
+  }
   const rel = relativeDay(plan.day, nowForPhase());
   if (rel) widget.date = `${rel} · ${widget.date}`;
   if (stale) widget.basis = `${widget.basis} · ${fill(copy.header.stale, { time: clock(checkedAt), age: ageOf(checkedAt) })}`;
   return widget;
 }
+// The final answer per child (#98): the plan's heads-ups, read the same way as the advice card.
+const adviceKey = `ksh:advice:${scope}`;
+const adviceFor = (plan, views) => describeAdvice(sampleAdvice, views, { day: plan.day, now: nowForPhase(), stale, hidden: hiddenToday(store.get(adviceKey), nowForPhase()), feeds: sampleFeeds, sources: sampleSources, grades: gradesOf() });
+const gradesOf = () => Object.fromEntries(pupils.map(p => [p.ref, p.grade]));
+const finalsFor = (plan, views) => describeFinal(views, adviceFor(plan, views), { stale });
+// The school day as its named sources report it (#99). Only reports, never a guess; the
+// scheduled end is already the phase line, so it isn't said twice.
+const statusOf = (plan, views) => Object.fromEntries(views.map(v => {
+  const s = describeDayStatus(v, { day: plan.day, children: [] }, { now: nowForPhase(), events: sampleStatus, stale });
+  return [v.ref, s.key === 'unknown' || s.key === 'scheduledEnd' ? null : { ...s, time: clock12(schoolClock(new Date(s.at)).time) }];
+}));
 // No phase from a plan that couldn't be checked again (#73).
 const phasesOf = (plan, views) => stale ? {} : Object.fromEntries(views.map(v => [v.ref, describeDayPhase(v, sample[v.ref], plan.day, nowForPhase())?.text ?? null]));
 const todoLists = (plan, views) => Object.fromEntries(views.map(v => [v.ref,
   describeWidgetTodo(describePrepare(v, sample[v.ref], { day: plan.day, ticks: storedMap(prepKeys.ticks), mine: storedMap(prepKeys.mine)[v.ref] }))]));
 
+const schoolTime = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' });
 // No-break space, so "3:00 pm" never splits across lines.
 const clock = date => date.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '\u00a0');
 
@@ -212,6 +235,7 @@ function render({ fresh = false, focus = false } = {}) {
     const updated = new Set(changes?.children.find(c => c.ref === child.ref)?.items.map(item => item.key));
     content.replaceChildren(...[
       renderChild(child, plan.revision, index, fresh, updated),
+      renderFinal(finalsFor(plan, views)[child.ref]),
       at.day && at.day !== plan.day && h('p', { class: 'stale-link', role: 'status' }, fill(copy.widget.staleLink, { link: formatDate(at.day, 'short'), day: formatDate(plan.day, 'short') })),
       renderPrepare(child, sample[child.ref], { day: plan.day, keys: prepKeys, site: school.site }),
       renderDrafts(pupils[index], plan.day, { child: plan.children.find(c => c.ref === child.ref), asOf: plan.asOf }),
@@ -220,13 +244,13 @@ function render({ fresh = false, focus = false } = {}) {
     markShown(child);
   } else if (at.page === 'you') {
     setTitle(copy.profile.heading, isReplayFamily ? copy.profile.intro : copy.profile.introOwn);
-    content.replaceChildren(renderProfile(describeProfile(pupils, school, request.day)));
+    content.replaceChildren(renderProfile(describeProfile(pupils, school, request.day), { rerender: () => render(), reschedule: schedule }));
   } else {
     const rel = relativeDay(plan.day, nowForPhase());
     setTitle(rel ? `${rel} · ${header.day}` : header.day, school.name);
     // Phone and narrow screens: what to act on comes before the calendar. Wide screens place them by grid area.
     content.replaceChildren(renderWidget(widgetFor(plan, views), childHref), renderTasks(tasks, formatDate(plan.day, 'short'), childHref, why),
-      renderAdvice(sampleAdvice, views, { day: plan.day, now: nowForPhase(), stale, key: `ksh:advice:${scope}`, feeds: sampleFeeds, sources: sampleSources, grades: Object.fromEntries(pupils.map(p => [p.ref, p.grade])) }),
+      renderAdvice(sampleAdvice, views, { day: plan.day, now: nowForPhase(), stale, key: adviceKey, feeds: sampleFeeds, sources: sampleSources, grades: gradesOf() }),
       renderForward({ plan, pupils, schoolId: school.id, stale, index: sampleNoticeIndex, site: school.site }), renderCalendar(plan, views, null, why));
   }
   // Opened from the widget's list: go to Before school once, not on every redraw.
@@ -345,95 +369,19 @@ function renderChild(child, revision, index, fresh, updated = new Set()) {
     )))));
 }
 
-function renderProfile(profile) {
-  return h('div', { class: 'profile' },
-    h('section', { class: 'panel', 'aria-labelledby': 'p-school' },
-      h('h2', { id: 'p-school' }, copy.profile.school), h('p', {}, profile.school)),
-    ...profile.children.map(child => h('section', { class: `panel is-child hue-${child.hue}`, 'aria-labelledby': `p-${child.ref}` },
-      h('div', { class: 'card-head' }, h('span', { class: 'avatar', 'aria-hidden': 'true' }, child.initial),
-        h('h2', { id: `p-${child.ref}` }, child.name, h('span', { class: 'grade' }, child.grade))),
-      h('dl', { class: 'rows' }, child.rows.map(row => h('div', {}, h('dt', {}, row.label), h('dd', {}, row.value)))),
-    )),
-    renderSetup(),
-    renderAlertSetting(),
-    renderPrivacySetting(),
-    renderClearDevice(),
-  );
-}
-
-// Names and answers on the widget page: on unless the parent hides them (#76).
-function renderPrivacySetting() {
-  const on = widgetDetail();
-  const box = h('section', { class: 'panel', 'aria-labelledby': 'p-privacy' },
-    h('h2', { id: 'p-privacy' }, copy.privacy.heading),
-    h('p', { class: 'muted' }, copy.privacy.explain),
-    h('p', { role: 'status' }, on ? copy.privacy.on : copy.privacy.off));
-  box.append(h('button', {
-    type: 'button', class: 'btn', // the label says what a tap does; the status line says the state
-    onclick: () => { store.set(detailKey, !on); const next = renderPrivacySetting(); box.replaceWith(next); next.querySelector('button').focus(); },
-  }, on ? copy.privacy.hide : copy.privacy.show));
-  return box;
-}
-
-// Everything this app keeps in the browser goes, after a second tap (#61, #76).
-function renderClearDevice() {
-  const status = h('p', { role: 'status' });
-  const actions = h('div', { class: 'actions' });
-  const ask = () => {
-    const yes = h('button', { type: 'button', class: 'btn', onclick: () => {
-      let done = true;
-      try {
-        for (const key of Object.keys(localStorage)) if (key.startsWith('ksh:')) localStorage.removeItem(key);
-      } catch { done = false; } // storage blocked: nothing was kept in the first place
-      schedule();
-      render(); // every panel on this page now shows the cleared settings
-      const panel = document.querySelector('[aria-labelledby="p-device"]');
-      panel.querySelector('[role="status"]').textContent = done ? copy.privacy.cleared : copy.privacy.blocked;
-      panel.querySelector('button').focus();
-    } }, copy.privacy.confirm);
-    actions.replaceChildren(yes, h('button', { type: 'button', class: 'btn ghost', onclick: () => { actions.replaceChildren(start()); actions.querySelector('button').focus(); } }, copy.privacy.cancel));
-    yes.focus();
-  };
-  const start = () => h('button', { type: 'button', class: 'btn ghost', onclick: ask }, copy.privacy.clear);
-  actions.append(start());
-  return h('section', { class: 'panel', 'aria-labelledby': 'p-device' },
-    h('h2', { id: 'p-device' }, copy.privacy.device),
-    h('p', { class: 'muted' }, copy.privacy.deviceExplain),
-    actions, status);
-}
-
-// Device alerts: off until the parent turns them on, and only for a newer plan.
-let poll = null;
-const alertsOn = () => store.get(alertsKey) === true && 'Notification' in window && Notification.permission === 'granted';
-function renderAlertSetting() {
-  const box = h('section', { class: 'panel', 'aria-labelledby': 'p-alerts' },
-    h('h2', { id: 'p-alerts' }, copy.alerts.heading), h('p', { class: 'muted' }, copy.alerts.explain));
-  const status = h('p', { role: 'status' });
-  box.append(status);
-  if (!('Notification' in window)) { status.textContent = copy.alerts.unsupported; return box; }
-  if (Notification.permission === 'denied') { status.textContent = copy.alerts.blocked; return box; }
-  const on = alertsOn();
-  status.textContent = on ? copy.alerts.on : copy.alerts.off;
-  box.append(h('button', {
-    type: 'button', class: 'btn',
-    onclick: async () => {
-      if (on) store.set(alertsKey, false);
-      else store.set(alertsKey, (await Notification.requestPermission()) === 'granted');
-      schedule();
-      box.replaceWith(renderAlertSetting());
-    },
-  }, on ? copy.alerts.turnOff : copy.alerts.turnOn));
-  return box;
-}
 // While alerts are on and the page is open, check again every ten minutes.
+let poll = null;
 function schedule() {
   clearInterval(poll);
   poll = alertsOn() ? setInterval(load, 10 * 60_000) : null;
 }
 // Only when the page is in the background: on screen, the bell already shows it.
+// The parent's alert choices and quiet hours decide (#98); a change to the school's answer
+// for the day is never held by quiet hours.
 function alertDevice(diff) {
   const note = deviceAlert(diff, shown?.day, widgetDetail()); // no names when the parent hid them (#76)
-  if (!note || !alertsOn() || document.visibilityState === 'visible') return;
+  const kind = diff.children.some(c => c.items.some(item => item.key === 'action')) ? 'answer' : 'plan';
+  if (!note || !alertsOn() || document.visibilityState === 'visible' || !mayAlert(kind, loadPrefs(), schoolTime())) return;
   try { new Notification(note.title, { body: note.body, tag: 'ksh-plan' }); } catch { /* the bell still shows it */ }
 }
 
@@ -477,7 +425,7 @@ for (const button of document.querySelectorAll('[data-close]')) button.addEventL
 for (const dialog of [$('why'), inbox]) dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
 window.addEventListener('hashchange', () => { resetCalendar(); if (shown) render({ focus: true }); });
 // A child's page seen, or a tick made, in another tab updates a widget left open here.
-window.addEventListener('storage', event => { if ([shownKey, marksKey, prepKeys.ticks, prepKeys.mine, detailKey, null].includes(event.key) && shown && (widgetOnly || route().page === 'family')) render(); });
+window.addEventListener('storage', event => { if ([shownKey, marksKey, prepKeys.ticks, prepKeys.mine, detailKey, 'ksh:prefs', null].includes(event.key) && shown && (widgetOnly || route().page === 'family')) render(); });
 document.addEventListener('visibilitychange', () => {
   const at = route();
   if (!document.hidden && shown && !widgetOnly && at.page === 'child') {

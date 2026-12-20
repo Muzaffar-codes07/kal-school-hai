@@ -14,6 +14,7 @@ orders needed for #65. Test data only. Nothing here is published, and nothing he
 | `results.csv` | What the code answered. Written by `replay.mjs`, never by hand. It proves nothing by itself |
 | `coverage.csv` | Which scenarios and checks cover each instruction. Generated |
 | `second-review.csv` | Every scenario with its quotes and the answer we expect, and empty columns for an independent reader. Generated until someone fills it in |
+| `API_PROPOSAL.md`, `api-proposal.patch` | Four proposed fixes for #100, with tests, and what is still open |
 | `mapping.csv` | Each of the 42 family instructions against the v2 API: what it fits, what is missing, a proposed shape and the risk |
 | `wording.csv` | What to say to a parent, in English and Hindi, and what never to say |
 

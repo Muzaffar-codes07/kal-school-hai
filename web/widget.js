@@ -1,5 +1,5 @@
-// The widget card: each child's row, the details-hidden version (#76) and the version for
-// when nothing could be checked (#58). Every line comes from describeWidget in view.js.
+// The family page's cards: the widget (each child's row, the details-hidden version (#76),
+// the version for when nothing could be checked (#58)) and the to-do list. Lines come from view.js.
 import * as copy from './copy.js';
 import { fill, formatDate, hueOf } from './view.js';
 import { h, icon } from './dom.js';
@@ -71,4 +71,23 @@ export function renderUnknownWidget(pupils, day, generic) {
         h('span', { class: 'kid-top' }, h('span', { class: 'kid-name' }, pupil.name), h('span', { class: 'stamp is-open' }, copy.ui.unknownStamp)),
         h('span', { class: 'kid-line' }, copy.ui.unknownLine)))));
   return h('article', { class: 'widget is-unknown', 'aria-labelledby': 'widget-label' }, head, rows);
+}
+
+export const dated = (text, date) => [text, ' ', h('span', { class: 'h-date' }, date)];
+
+// Everything to act on or check, for everyone, in one list. Alerts first.
+export function renderTasks(tasks, date, href, why) {
+  return h('section', { class: 'tasks', 'aria-labelledby': 'tasks-title' },
+    h('h2', { id: 'tasks-title' }, ...dated(copy.tasks.heading, date)),
+    tasks.length === 0
+      ? h('p', { class: 'muted' }, copy.tasks.none)
+      : h('ul', {}, tasks.map(task => h('li', { class: `task hue-${task.hue}` },
+        h('div', { class: 'task-head' },
+          h('span', { class: `chip${task.kind === 'alert' ? ' is-alert' : ''}` }, task.kind === 'alert' ? copy.tasks.alert : copy.tasks.todo),
+          h('a', { class: 'task-who', href: href(task.ref) }, `${task.name} · ${task.label}`),
+        ),
+        h('p', {}, task.text),
+        task.fact?.evidence.length > 0 && why(task.name, task.fact),
+      ))),
+  );
 }

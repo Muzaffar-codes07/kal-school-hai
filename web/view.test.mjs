@@ -6,8 +6,8 @@ import * as copy from './copy.js';
 import { pupils, request, school } from './family.js';
 import {
   ApiError, describeCalendar, describeChild, describeError, describeEvidence, describeHeader, describeNotifications, describeProfile,
-  ageOf, describeGenericWidget, describeTasks, describeWidget, deviceAlert, diffPlans, formatDate, hueOf,
-  isSafeUrl, isSettled, validateEvidence, validatePlan,
+  ageOf, changeId, describeGenericWidget, describeTasks, describeWidget, deviceAlert, diffPlans, formatDate, hueOf,
+  isSafeUrl, isSettled, mainLine, mergeMarks, validateEvidence, validatePlan,
 } from './view.js';
 
 const load = path => JSON.parse(readFileSync(new URL(`../contracts/${path}`, import.meta.url), 'utf8'));
@@ -528,4 +528,108 @@ test('every surface names its day: your details say which day the lessons answer
   // "Today" and "Tomorrow" appear only as date labels that relativeDay checks, never inside a line.
   const words = JSON.stringify(copy);
   assert.doesNotMatch(words.replace(/"today":"Today"|"tomorrow":"Tomorrow"/g, ''), /\btomorrow\b|\btoday\b/i);
+});
+
+// ---- #75: sudden changes stand out until that child's page has shown them ----
+const withChild = (plan, ref, patch, revision) => ({
+  ...plan, revision, children: plan.children.map(c => (c.ref === ref ? { ...c, ...patch } : c)),
+});
+
+test('a change between published plans marks each changed child, with old and new words (#75)', () => {
+  const marks = mergeMarks({}, diffPlans(before, after, pupils));
+  assert.deepEqual(Object.keys(marks), ['K', 'M']);
+  assert.equal(marks.K.revision, after.revision);
+  // Several changes at once: the plan, lessons, the test and buses, each listed.
+  assert.deepEqual(marks.K.items.map(i => i.key).sort(), ['action', 'exam', 'lessons', 'transport']);
+  // A detail new in this revision says so without a made-up "was".
+  assert.equal(marks.M.items.find(i => i.key === 'request').text, mainLine(viewsOf(after)[1].facts.find(f => f.key === 'request')));
+  const lessons = marks.K.items.find(i => i.key === 'lessons');
+  assert.match(lessons.text, /^On campus Was: Hybrid mode/);
+  const widget = describeWidget(after, viewsOf(after), {}, {}, {}, marks);
+  assert.deepEqual(widget.children[0].changes.map(c => c.label).sort(), [copy.labels.exam, copy.labels.lessons, copy.labels.transport, copy.changes.plan].sort());
+  assert.equal(widget.children[1].changes.length, 2);
+  // Nothing changed between two copies of the same plan: no marks.
+  assert.deepEqual(describeWidget(after, viewsOf(after), {}, {}, {}, {}).children[1].changes, []);
+  // A moved test keeps its caution in the mark.
+  assert.match(widget.children[0].changes.find(c => c.label === copy.labels.exam).text, /Check that this includes Kabir/);
+});
+
+test('retries and older revisions never mark anything (#75)', () => {
+  assert.equal(diffPlans(after, after, pupils), null); // the same revision again
+  assert.equal(diffPlans(after, before, pupils), null); // an older revision arriving late
+  const marks = mergeMarks({}, diffPlans(before, after, pupils));
+  assert.deepEqual(mergeMarks(marks, null), marks);
+});
+
+test('a late correction marks the child it touches and keeps an unopened mark (#75)', () => {
+  const marks = mergeMarks({}, diffPlans(before, after, pupils)); // Kabir's change, not opened yet
+  const late = withChild(after, 'M', { transport: { state: 'KNOWN', value: 'SUSPENDED', evidence: [] } }, 3);
+  const next = mergeMarks(marks, diffPlans(after, late, pupils));
+  assert.equal(next.K.revision, 2); // Kabir's change is still waiting to be opened
+  assert.equal(next.M.revision, 3);
+  // Mira's unopened request stays; her bus line is replaced by the newer change.
+  assert.deepEqual(next.M.items.map(i => i.key), ['request', 'transport']);
+  assert.match(next.M.items[1].text, /^Buses are not running Was: Buses run at regular timings/);
+  // A newer change to the same detail replaces the older line; it is never listed twice.
+  const back = withChild(late, 'M', { transport: { state: 'KNOWN', value: 'REGULAR', evidence: [] } }, 4);
+  const again = mergeMarks(next, diffPlans(late, back, pupils));
+  assert.equal(again.M.items.filter(i => i.key === 'transport').length, 1);
+});
+
+test('a change carried into a later revision does not mark the child twice once shown (#75)', () => {
+  const views = viewsOf(after);
+  const shownIds = { K: views[0].facts.filter(f => f.changed).map(f => changeId('K', f)) };
+  const later = withChild(after, 'M', { transport: { state: 'KNOWN', value: 'SUSPENDED', evidence: [] } }, 3);
+  const widget = describeWidget(later, viewsOf(later), shownIds, {}, {}, mergeMarks({}, diffPlans(after, later, pupils)));
+  assert.deepEqual(widget.children[0].changes, []); // Kabir's moved test was already shown
+  assert.equal(widget.children[1].changes.length, 1);
+  // Devices that kept a revision number still clear the mark for that revision.
+  assert.deepEqual(describeWidget(after, views, { K: after.revision }).children[0].changes, []);
+  assert.equal(describeWidget(after, views, { K: 1 }).children[0].changes.length, 1);
+});
+
+test('news and weather never mark anything (#75)', () => {
+  const noisy = {
+    ...after, revision: 3, news: [{ title: 'Cold wave' }], weather: { aqi: 412 },
+    children: after.children.map(c => ({ ...c, news: 'School buses late', weather: 'Fog' })),
+  };
+  const diff = diffPlans(after, noisy, pupils);
+  assert.deepEqual(diff.children, []);
+  assert.deepEqual(mergeMarks({}, diff), {});
+});
+
+test('private mode still says plainly when it could not check, or that a campus is closed (#73)', () => {
+  const widget = describeWidget(after, viewsOf(after));
+  const words = w => JSON.stringify(w);
+  const stale = describeGenericWidget(widget, { stale: '3 h ago' });
+  assert.equal(stale.line, 'Couldn’t check · last checked 3 h ago · tap to open');
+  assert.equal(describeGenericWidget(widget, { closed: true }).line, copy.privacy.closed);
+  for (const w of [stale, describeGenericWidget(widget, { closed: true })]) assert.doesNotMatch(words(w), /Kabir|Mira|Goes in|Hybrid/);
+});
+
+// ---- #71: every detail shows a value or names its state ----
+test('every detail in every published plan shows a value or one of the named states (#71)', () => {
+  const states = new Set(['value', 'notStated', 'notApplicable', 'disputed']);
+  for (const { file, body } of samples) {
+    for (const pupil of pupils) {
+      const child = body.children.find(c => c.ref === pupil.ref);
+      if (!child) continue;
+      const view = describeChild(child, pupil);
+      assert.ok(view.stamp && view.reason, `${file}: the card starts with its action`);
+      for (const fact of view.facts) {
+        assert.ok(states.has(fact.state), `${file} ${fact.key}: ${fact.state}`);
+        assert.ok(fact.text.trim().length > 0, `${file} ${fact.key}: never blank`);
+      }
+    }
+  }
+  const disputed = describeChild({ ...after.children[0], lessons: { state: 'CONFLICT', value: null, evidence: [] } }, pupils[0]);
+  assert.equal(disputed.facts.find(f => f.key === 'lessons').state, 'disputed');
+  const none = describeChild({ ...after.children[0], exam: { ...after.children[0].exam, applies: 'NO' } }, pupils[0]);
+  assert.equal(none.facts.find(f => f.key === 'exam').state, 'notApplicable');
+  const silent = describeChild({ ...after.children[0], transport: { state: 'UNKNOWN', value: null, evidence: [] } }, pupils[0]);
+  assert.equal(silent.facts.find(f => f.key === 'transport').state, 'notStated');
+  assert.equal(silent.facts.find(f => f.key === 'transport').text, copy.unknown);
+  const closed = describeChild({ ...after.children[0], restriction: { state: 'KNOWN', value: 'CAMPUS_CLOSED', evidence: [] } }, pupils[0]);
+  assert.equal(closed.closed, true);
+  assert.equal(describeChild(after.children[0], pupils[0]).closed, false);
 });

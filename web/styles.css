@@ -434,3 +434,4 @@ body[data-page='you'] .meta-row { display: none; }
 /* Offline (#58, #59): the age of a plan that couldn't be checked again, and Unknown rows. */
 .checked.is-stale { font-weight: 600; color: var(--ink); }
 .widget.is-unknown .kid:hover { background: var(--inner); }
+.stale-card { font-weight: 600; font-size: 0.92rem; padding: 0.35rem 0.7rem; border: 1.5px dashed currentColor; border-radius: 999px; width: fit-content; }

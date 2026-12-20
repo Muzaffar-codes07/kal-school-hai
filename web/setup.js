@@ -13,7 +13,7 @@ const REFS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 // A new family must not inherit what the last one saw or ticked.
 function forgetPlans() {
   try {
-    for (const key of Object.keys(localStorage)) if (/^ksh:(seen|read|shown|ticks|mine|last):/.test(key)) localStorage.removeItem(key);
+    for (const key of Object.keys(localStorage)) if (/^ksh:(seen|read|shown|ticks|mine|last|marks|changes):/.test(key)) localStorage.removeItem(key);
   } catch { /* storage blocked: nothing was kept */ }
 }
 

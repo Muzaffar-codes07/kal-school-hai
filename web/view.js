@@ -108,6 +108,10 @@ function examFact(fact, pupil) {
 // The Why? button stays, so the parent can open each notice.
 const conflictFact = () => ({ text: copy.conflict, note: copy.conflictNote, conflict: true });
 
+// Every detail shows a value or names its state in words (#71): never a blank, never a guess.
+// "Not covered" is the whole family's 422 card; "stale" is the page's last-checked note.
+const stateOf = words => (words.conflict ? 'disputed' : words.muted ? 'notApplicable' : words.unknown ? 'notStated' : 'value');
+
 function factWords(key, fact, child, pupil) {
   if (key === 'exam') return examFact(fact, pupil);
   if (fact.state === 'CONFLICT') return conflictFact();
@@ -132,7 +136,8 @@ export function describeChild(child, pupil) {
   for (const key of FACTS) {
     const fact = normalise(child[key]);
     if (fact.state !== 'KNOWN' && fact.state !== 'CONFLICT' && !CORE.has(key)) continue;
-    facts.push({ key, label: copy.labels[key], evidence: fact.evidence, ...factWords(key, fact, child, pupil) });
+    const words = factWords(key, fact, child, pupil);
+    facts.push({ key, label: copy.labels[key], evidence: fact.evidence, state: stateOf(words), ...words });
   }
   return {
     ref: child.ref,
@@ -142,6 +147,8 @@ export function describeChild(child, pupil) {
     stamp: action.stamp,
     reason: fill(copy.reasons[child.reason] ?? copy.reasons.fallback, { name }),
     next: next ? fill(next, { name }) : null,
+    // A published closure for this child's campus (#73): no school-day phase is shown.
+    closed: child.restriction?.state === 'KNOWN' && child.restriction.value === 'CAMPUS_CLOSED',
     facts,
   };
 }
@@ -255,7 +262,39 @@ const names = views => new Intl.ListFormat('en-IN', { type: 'conjunction' }).for
 // news or weather, and each keeps its caution (mainLine), so the row is never more definite than the card.
 // todo: { [ref]: count } of things still to do before school (#74). Only the count shows here.
 // phases: { [ref]: text } of where each child's day is, only on the day itself (#73).
-export function describeWidget(plan, views, seen = {}, todo = {}, phases = {}) {
+// Changes waiting for each child (#75), kept until that child's page has shown them.
+// marks: { [ref]: { revision, items: [{ key, label, text }] } }. A newer diff replaces a
+// child's items key by key and keeps the rest, so a change nobody has opened yet stays.
+export function mergeMarks(marks, diff) {
+  const next = { ...(marks && typeof marks === 'object' ? marks : {}) };
+  for (const child of diff?.children ?? []) {
+    const kept = Array.isArray(next[child.ref]?.items) ? next[child.ref].items : [];
+    const items = child.items.map(item => ({
+      key: item.key,
+      label: item.label,
+      text: item.added ? item.to : fill(copy.widget.was, { to: item.to, from: item.from }),
+    }));
+    next[child.ref] = { revision: diff.toRevision, items: [...kept.filter(k => !items.some(i => i.key === k.key)), ...items] };
+  }
+  return next;
+}
+
+// A change the plan itself flags (a moved test) is told apart by its words, so the same
+// change carried into a later revision doesn't mark the child again once it was shown.
+export const changeId = (ref, fact) => `${ref}|${fact.key}|${mainLine(fact)}`;
+
+function widgetChanges(plan, view, seen, marks) {
+  const shown = seen[view.ref];
+  const flagged = view.facts.filter(fact => fact.changed)
+    // Older devices kept a revision number; newer ones keep the ids of the changes shown.
+    .filter(fact => (Array.isArray(shown) ? !shown.includes(changeId(view.ref, fact)) : shown !== plan.revision))
+    .map(fact => ({ key: fact.key, label: fact.label, text: mainLine(fact) }));
+  const mark = marks[view.ref];
+  const diffed = mark && mark.revision <= plan.revision && Array.isArray(mark.items) ? mark.items : [];
+  return [...diffed, ...flagged.filter(f => !diffed.some(d => d.key === f.key))].map(({ label, text }) => ({ label, text }));
+}
+
+export function describeWidget(plan, views, seen = {}, todo = {}, phases = {}, marks = {}) {
   return {
     day: plan.day,
     date: formatDate(plan.day, 'short'),
@@ -275,17 +314,21 @@ export function describeWidget(plan, views, seen = {}, todo = {}, phases = {}) {
       open: fill(copy.widget.open, { name: view.name }),
       todo: todo[view.ref] ?? null, // describeWidgetTodo's short list, or null
       phase: phases[view.ref] ?? null,
-      changes: seen[view.ref] === plan.revision ? []
-        : view.facts.filter(fact => fact.changed).map(fact => ({ label: fact.label, text: mainLine(fact) })),
+      changes: widgetChanges(plan, view, seen, marks),
     })),
   };
 }
 
 // The widget page with details hidden (#76): no names, counts or answers, so nothing about a
 // child shows on a screen others can see. It says only whether a change is waiting.
-export function describeGenericWidget(widget) {
+export function describeGenericWidget(widget, { stale = null, closed = false } = {}) {
   const update = widget.children.some(child => child.changes.length > 0);
-  return { date: widget.date, line: update ? copy.privacy.update : copy.privacy.ready };
+  // Still said plainly in private mode (#73): it couldn't check, or a campus is closed.
+  // Neither says whose.
+  const line = stale ? fill(copy.privacy.stale, { age: stale })
+    : closed ? copy.privacy.closed
+      : update ? copy.privacy.update : copy.privacy.ready;
+  return { date: widget.date, line };
 }
 
 // Everything a parent has to act on or check, for every child, in one list.

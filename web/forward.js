@@ -26,7 +26,9 @@ function statusOf(fact, id, notice, index) {
   const settled = fact?.state === 'KNOWN' && fact.applies !== 'UNKNOWN';
   if (!settled || cited.length === 0) return { status: 'open' };
   if (cited.includes(id)) return { status: 'holds' };
-  const newest = cited.map(c => index.notices.find(n => n.document === docOf(c))?.issued).filter(Boolean).sort().at(-1);
+  // Replaced only between two real calendar dates: no invalid or missing date decides it.
+  if (!calendarDate(notice.issued)) return { status: 'open' };
+  const newest = cited.map(c => index.notices.find(n => n.document === docOf(c))?.issued).filter(calendarDate).sort().at(-1);
   return newest && newest > notice.issued ? { status: 'replaced', by: newest } : { status: 'open' };
 }
 

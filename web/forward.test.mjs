@@ -205,4 +205,13 @@ test('a notice with no issue date says so, and is never called replaced', () => 
   // An undated older notice can't be shown to be replaced: open, not replaced.
   const old = { ...index, notices: index.notices.map(n => (n.document === 'S18' ? { ...n, issued: null } : n)) };
   assert.notEqual(check(fp('S18'), 'x.pdf', { index: old }).answer, 'replaced');
+  // Codex's cases: an impossible date on the newer notice, or an empty one on the older.
+  const feb31 = { ...index, notices: index.notices.map(n => (n.document === 'S20' ? { ...n, issued: '2026-02-31' } : n)) };
+  const s18 = check(fp('S18'), 'x.pdf', { index: feb31 });
+  assert.notEqual(s18.answer, 'replaced');
+  assert.ok(s18.rows.every(r => !/replaced by/.test(r)), 'no "replaced by Tue, 3 Mar"');
+  const blank = { ...index, notices: index.notices.map(n => (n.document === 'S18' ? { ...n, issued: '' } : n)) };
+  const blankCheck = check(fp('S18'), 'x.pdf', { index: blank });
+  assert.notEqual(blankCheck.answer, 'replaced');
+  assert.ok(blankCheck.rows.every(r => !/replaced by/.test(r)));
 });

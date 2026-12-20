@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { cleanReason, composeDraft } from './drafts.js';
+import { addReason, cleanReason, composeDraft, suggestReasons } from './drafts.js';
 
 const kabir = { name: 'Kabir', grade: 8, day: '2026-01-21' };
 
@@ -52,4 +52,64 @@ test('the drafts module never puts a draft in a URL, a log or storage (#69, #64)
   // The only thing stored is that the voice note was read, never any words.
   assert.deepEqual([...source.matchAll(/store\.set\(([^,]+),/g)].map(m => m[1]), ['VOICE_KEY']);
   assert.match(source, /ksh:voice-ok/);
+});
+
+// ---- Suggested reasons: by rule, from fixed codes, each with its source ----
+const after = JSON.parse(readFileSync(new URL('../contracts/responses/after.json', import.meta.url), 'utf8'));
+const planChild = ref => after.children.find(c => c.ref === ref);
+const fact = (value) => ({ state: 'KNOWN', value, evidence: [] });
+
+test('the plan’s own facts suggest a reason with the notice date; sample alerts say Sample', () => {
+  const mira = suggestReasons(planChild('M'), { name: 'Mira', asOf: after.asOf });
+  assert.equal(mira.closed, false);
+  assert.deepEqual(mira.items.map(i => [i.id, i.kind, i.sample]), [['hybrid', 'leave', false], ['fog', 'late', true], ['road', 'late', true]]);
+  assert.equal(mira.items[0].text, 'Lessons are in hybrid mode on this day, so Mira will join online (school notice, Tue,\u00a020\u00a0Jan)');
+  assert.equal(mira.items[1].text, 'There is a dense fog warning for the area (weather service, 7:10\u00a0am)');
+  // Kabir is on campus with buses running: only the sample alerts.
+  assert.deepEqual(suggestReasons(planChild('K'), { name: 'Kabir', asOf: after.asOf }).items.map(i => i.id), ['fog', 'road']);
+});
+
+test('buses not running is offered for either draft; a closed campus needs no note', () => {
+  const buses = suggestReasons({ ...planChild('K'), transport: fact('SUSPENDED') }, { name: 'Kabir', asOf: after.asOf, advice: [] });
+  assert.deepEqual(buses.items, [{ id: 'buses', kind: null, text: 'School buses are not running on this day (school notice, Tue,\u00a020\u00a0Jan)', sample: false }]);
+  const closed = suggestReasons({ ...planChild('K'), restriction: fact('CAMPUS_CLOSED') }, { name: 'Kabir', asOf: after.asOf });
+  assert.deepEqual(closed, { closed: true, items: [] });
+  // Unknown or disputed facts suggest nothing; neither does a malformed alert.
+  const unsure = { ...planChild('M'), lessons: { state: 'CONFLICT', value: null, evidence: [] } };
+  assert.deepEqual(suggestReasons(unsure, { name: 'Mira', asOf: after.asOf, advice: [{ id: 'x', reason: 'nope', issuer: 'trafficPolice', at: '07:00' }, { id: 'y', reason: 'fog', issuer: 'someone', at: '07:00' }] }).items, []);
+  // No notice date: the plan reason still shows, without a made-up date.
+  assert.equal(suggestReasons(planChild('M'), { name: 'Mira', asOf: null, advice: [] }).items[0].text, 'Lessons are in hybrid mode on this day, so Mira will join online');
+});
+
+test('suggested reasons in Hindi, and none mentions health', () => {
+  const hi = suggestReasons({ ...planChild('M'), transport: fact('SUSPENDED') }, { name: 'Mira', asOf: after.asOf, lang: 'hi' });
+  assert.match(hi.items[0].text, /^इस दिन स्कूल बसें नहीं चल रही हैं \(विद्यालय की सूचना, .+20 .+\)$/);
+  assert.match(hi.items.find(i => i.id === 'fog').text, /^क्षेत्र में घने कोहरे की चेतावनी है \(मौसम विभाग, 7:10\u00a0am\)$/);
+  for (const lang of ['en', 'hi']) {
+    const all = suggestReasons({ ...planChild('M'), transport: fact('SUSPENDED') }, { name: 'Mira', asOf: after.asOf, lang }).items.map(i => i.text).join(' ');
+    assert.doesNotMatch(all, /\b(ill|sick|fever|doctor|medical)\b|बीमार|डॉक्टर/i);
+  }
+});
+
+test('a suggested reason goes into the draft like a typed one', () => {
+  const text = suggestReasons(planChild('M'), { name: 'Mira', asOf: after.asOf }).items[0].text;
+  const draft = composeDraft({ name: 'Mira', grade: 4, day: after.day, kind: 'leave', lang: 'en', reason: text });
+  assert.match(draft.body, /\nReason: Lessons are in hybrid mode on this day, so Mira will join online \(school notice, Tue, 20 Jan\)\.\n/);
+});
+
+test('adding reasons: no repeats, and a draft never carries a Late and a Leave reason together', () => {
+  const { items } = suggestReasons(planChild('M'), { name: 'Mira', asOf: after.asOf });
+  const [hybrid, fog, road] = items;
+  let r = addReason('', hybrid, items);
+  assert.equal(addReason(r, hybrid, items), r); // tapping twice adds nothing
+  r = addReason(r, fog, items); // a Late reason replaces the Leave one
+  assert.equal(r, cleanReason(fog.text));
+  r = addReason(r, road, items); // two Late reasons sit together
+  assert.equal(r, `${cleanReason(fog.text)}. ${cleanReason(road.text)}`);
+  // Words the parent typed always stay.
+  assert.equal(addReason('Family function', fog, items), `Family function. ${cleanReason(fog.text)}`);
+  assert.equal(addReason(`We are travelling. ${cleanReason(hybrid.text)}`, fog, items), `We are travelling. ${cleanReason(fog.text)}`);
+  // Hindi uses the Hindi full stop between reasons.
+  const hi = suggestReasons(planChild('M'), { name: 'Mira', asOf: after.asOf, lang: 'hi' }).items;
+  assert.match(addReason('पारिवारिक कार्यक्रम', hi[1], hi, 'hi'), /^पारिवारिक कार्यक्रम। क्षेत्र में/);
 });

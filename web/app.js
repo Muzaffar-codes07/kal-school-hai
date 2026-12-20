@@ -212,7 +212,7 @@ function render({ fresh = false, focus = false } = {}) {
       renderChild(child, plan.revision, index, fresh, updated),
       at.day && at.day !== plan.day && h('p', { class: 'stale-link', role: 'status' }, fill(copy.widget.staleLink, { link: formatDate(at.day, 'short'), day: formatDate(plan.day, 'short') })),
       renderPrepare(child, sample[child.ref], { day: plan.day, keys: prepKeys, site: school.site }),
-      renderDrafts(pupils[index], plan.day),
+      renderDrafts(pupils[index], plan.day, { child: plan.children.find(c => c.ref === child.ref), asOf: plan.asOf }),
       renderCalendar(plan, views, child.ref, why));
     markShown(child);
   } else if (at.page === 'you') {

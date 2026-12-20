@@ -4,6 +4,7 @@
 // The draft never goes into a URL, a log or this app's storage, and it is cleared after handoff.
 import * as copy from './copy.js';
 import { clock12 } from './prepare.js';
+import { sampleAdvice } from './sample.js';
 import { classLabel, fill, formatDate } from './view.js';
 import { store } from './store.js';
 import { h } from './dom.js';
@@ -55,10 +56,54 @@ async function copyText(text, field) {
   }
 }
 
+const known = (fact, value) => fact?.state === 'KNOWN' && fact.value === value;
+const shortDate = (day, lang) => (lang === 'hi'
+  ? new Intl.DateTimeFormat('hi-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`))
+  : formatDate(day, 'short'));
+
+// Reasons the app already knows for this child's day, by rule from fixed codes only (no free
+// text, no guessing): the published plan first, then area alerts. Each carries its source.
+// child: the plan's entry for this child. asOf: the plan's notice date. Returns
+// { closed, items: [{ id, kind, text, sample }] }; kind is the draft it suggests, or null.
+export function suggestReasons(child, { name, asOf, lang = 'en', advice = sampleAdvice } = {}) {
+  const r = copy.drafts.reasons[LANGS.includes(lang) ? lang : 'en'];
+  if (known(child?.restriction, 'CAMPUS_CLOSED')) return { closed: true, items: [] };
+  const school = asOf ? fill(r.school, { date: shortDate(asOf, lang) }) : null;
+  const line = (key, source) => {
+    const reason = fill(r[key], { name });
+    return source ? fill(r.withSource, { reason, source }) : reason;
+  };
+  const items = [];
+  if (known(child?.transport, 'SUSPENDED')) items.push({ id: 'buses', kind: null, text: line('busesSuspended', school), sample: false });
+  if (known(child?.lessons, 'HYBRID')) items.push({ id: 'hybrid', kind: 'leave', text: line('hybridOnline', school), sample: false });
+  for (const alert of Array.isArray(advice) ? advice : []) {
+    if (!r[alert?.reason] || !r.issuers[alert.issuer] || !clock12(alert.at)) continue;
+    const source = fill(r.area, { issuer: r.issuers[alert.issuer], time: clock12(alert.at) });
+    items.push({ id: alert.id, kind: KINDS.includes(alert.kind) ? alert.kind : null, text: line(alert.reason, source), sample: true });
+  }
+  return { closed: false, items };
+}
+
+// Add a suggested reason to what is already there. A reason for the other draft (a Leave
+// reason when Late is chosen) is taken out, so a draft never says both; typed words stay.
+export function addReason(current, item, items, lang = 'en') {
+  let prev = cleanReason(current);
+  if (item.kind) {
+    for (const other of items) {
+      if (other.kind && other.kind !== item.kind) prev = prev.replace(cleanReason(other.text), '');
+    }
+    prev = cleanReason(prev.replace(/([.!?।])\s*[.।]/g, '$1').replace(/^\s*[.।]\s*/, ''));
+  }
+  const add = cleanReason(item.text);
+  if (prev.includes(add)) return prev;
+  const stop = !prev || /[.!?।]$/.test(prev) ? '' : lang === 'hi' ? '।' : '.';
+  return cleanReason(prev ? `${prev}${stop} ${add}` : add);
+}
+
 const speechApi = () => globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition || null;
 
-// pupil: family.js entry. day: the plan day.
-export function renderDrafts(pupil, day) {
+// pupil: family.js entry. day: the plan day. child: the plan's entry for this child.
+export function renderDrafts(pupil, day, { child = null, asOf = null } = {}) {
   const c = copy.drafts;
   const id = `draft-${pupil.ref}`;
   const state = { kind: 'late', lang: 'en', edited: false };
@@ -86,7 +131,7 @@ export function renderDrafts(pupil, day) {
     options.map(([value, label]) => h('label', {},
       h('input', {
         type: 'radio', name: `${id}-${name}`, value, checked: state[key] === value,
-        onchange: () => { state[key] = value; compose(); },
+        onchange: () => { state[key] = value; compose(); if (key === 'lang') showSuggestions(); },
       }), label)));
 
   // Hand off: the share sheet where there is one, otherwise copy. Then clear, either way.
@@ -105,18 +150,43 @@ export function renderDrafts(pupil, day) {
   };
 
   const voice = renderVoice(reason, () => state.lang, compose, status);
+  const kindInputs = () => [...section.querySelectorAll(`input[name="${id}-kind"]`)];
+
+  // One tap adds a known reason (and suggests Late or Leave); the parent can still edit or switch.
+  const suggestions = h('div', { class: 'draft-suggest' });
+  const showSuggestions = () => {
+    const { closed, items } = suggestReasons(child, { name: pupil.name, asOf, lang: state.lang });
+    suggestions.replaceChildren(...(closed ? [h('p', { class: 'hint' }, c.closedNote)] : items.length === 0 ? [] : [
+      h('p', { class: 'draft-suggest-head' }, c.suggestHeading, h('span', { class: 'hint' }, ` ${c.suggestHint}`)),
+      h('ul', {}, items.map(item => h('li', {},
+        h('button', {
+          type: 'button',
+          class: 'suggest',
+          onclick: () => {
+            reason.value = addReason(reason.value, item, items, state.lang);
+            if (item.kind && item.kind !== state.kind) {
+              state.kind = item.kind;
+              for (const input of kindInputs()) input.checked = input.value === item.kind;
+            }
+            compose();
+            status.textContent = c.added;
+          },
+        }, item.text, item.sample && h('span', { class: 'chip is-sample' }, c.sample))))),
+    ]));
+  };
   time.addEventListener('input', compose);
   reason.addEventListener('input', compose);
   preview.addEventListener('input', () => { state.edited = true; });
   compose();
 
-  return h('section', { class: 'drafts', 'aria-labelledby': `${id}-title` },
+  const section = h('section', { class: 'drafts', 'aria-labelledby': `${id}-title` },
     h('details', {},
       h('summary', {}, h('h2', { id: `${id}-title` }, c.heading), h('span', { class: 'muted' }, c.summary)),
       h('p', { class: 'muted' }, fill(c.intro, { name: pupil.name })),
       radios('kind', c.kindLabel, [['late', c.late], ['leave', c.leave]], 'kind'),
       radios('lang', c.langLabel, [['en', c.english], ['hi', c.hindi]], 'lang'),
       timeRow,
+      suggestions,
       h('div', { class: 'draft-field' },
         h('label', { for: reason.id }, c.reason), reason,
         h('p', { class: 'hint' }, c.reasonHint),
@@ -128,6 +198,8 @@ export function renderDrafts(pupil, day) {
         h('button', { type: 'button', class: 'btn', onclick: () => handOff('copy') }, c.copy),
         h('button', { type: 'button', class: 'btn ghost', onclick: () => { clear(); status.textContent = c.cleared; } }, c.clear)),
       status));
+  showSuggestions();
+  return section;
 }
 
 // Voice for the reason (#64): only where the browser has speech recognition, only after the

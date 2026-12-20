@@ -388,6 +388,34 @@ export const drafts = {
   voiceOk: 'Use voice',
   voiceNo: 'Type instead',
   voiceFailed: 'Couldn’t use the microphone. You can type instead.',
+  // Reasons the app already knows (plan facts, area alerts): offered, never added on their own.
+  suggestHeading: 'Reasons the app knows about',
+  suggestHint: 'Tap one to add it. You can still edit it.',
+  added: 'Reason added. You can edit it.',
+  closedNote: 'The notice says the campus is closed on this day, so you may not need to write.',
+  sample: 'Sample',
+  reasons: {
+    en: {
+      busesSuspended: 'School buses are not running on this day',
+      hybridOnline: 'Lessons are in hybrid mode on this day, so {name} will join online',
+      fog: 'There is a dense fog warning for the area',
+      roadClosed: 'A road on our usual route is closed',
+      school: 'school notice, {date}',
+      area: '{issuer}, {time}',
+      issuers: { weatherService: 'weather service', trafficPolice: 'traffic police' },
+      withSource: '{reason} ({source})',
+    },
+    hi: {
+      busesSuspended: 'इस दिन स्कूल बसें नहीं चल रही हैं',
+      hybridOnline: 'इस दिन कक्षाएँ हाइब्रिड मोड में हैं, इसलिए {name} ऑनलाइन जुड़ेंगे',
+      fog: 'क्षेत्र में घने कोहरे की चेतावनी है',
+      roadClosed: 'हमारे सामान्य रास्ते पर एक सड़क बंद है',
+      school: 'विद्यालय की सूचना, {date}',
+      area: '{issuer}, {time}',
+      issuers: { weatherService: 'मौसम विभाग', trafficPolice: 'यातायात पुलिस' },
+      withSource: '{reason} ({source})',
+    },
+  },
   templates: {
     en: {
       subjectLabel: 'Subject:',

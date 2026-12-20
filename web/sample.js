@@ -13,3 +13,11 @@ export const sample = {
     bring: ['N95 mask, worn all school hours', 'RFID card', 'Winter uniform', 'Packed tiffin'],
   },
 };
+
+// Area alerts for the school's area (#68 will fetch real ones, with source, time and expiry).
+// SAMPLE DATA: the issuers are generic on purpose, so nothing reads as a real alert.
+// reason: a key of copy.drafts.reasons. kind: the draft it suggests (late or leave).
+export const sampleAdvice = [
+  { id: 'fog', reason: 'fog', issuer: 'weatherService', at: '07:10', kind: 'late' },
+  { id: 'road', reason: 'roadClosed', issuer: 'trafficPolice', at: '07:30', kind: 'late' },
+];

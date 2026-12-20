@@ -271,3 +271,13 @@ test('a closure order is a conflict only for the children in its class scope', (
   // Code alerts follow the same rule.
   assert.equal(describeAdvice([alert('o', 'schoolsClosed', { issuer: 'districtAdmin' })], views, { day, grades, now: replayNow }).items[0].conflict, false);
 });
+
+test('a paid source stays off until a budget alert is set for it (#68)', () => {
+  const feeds = [{ source: 'cityNews', fetchedAt: '07:40', items: [{ id: 'p1', headline: 'Paid feed headline', at: '07:20', scope: 'city' }] }];
+  const now = new Date(`${day}T08:00:00+05:30`);
+  const with_ = extra => collectFeeds(feeds, { day, now, sources: { cityNews: { ...sampleSources.cityNews, ...extra } } }).alerts.length;
+  assert.equal(with_({}), 1); // a free source, as today
+  assert.equal(with_({ cost: 'paid' }), 0);
+  assert.equal(with_({ cost: 'paid', budgetAlert: 'yes' }), 0); // only an explicit true
+  assert.equal(with_({ cost: 'paid', budgetAlert: true }), 1);
+});

@@ -13,8 +13,10 @@ import { renderCalendar, resetCalendar } from './calendar.js';
 import { fetchJson } from './api.js';
 import { store, storedMap } from './store.js';
 import { describeDayPhase, describePrepare, describeWidgetTodo, clock12, relativeDay, renderPrepare, schoolClock } from './prepare.js';
-import { sample, sampleAdvice, sampleFeeds, sampleNoticeIndex, sampleSources, sampleStatus } from './sample.js';
+import { sample, sampleAdvice, sampleTravel, sampleFeeds, sampleNoticeIndex, sampleSources, sampleStatus } from './sample.js';
 import { describeDayStatus } from './status.js';
+import { describeNextDay } from './nextday.js';
+import { renderHindi } from './hindi.js';
 import { renderForward } from './forward.js';
 import { describeAdvice, hiddenToday, renderAdvice } from './advice.js';
 import { describeFinal, loadPrefs, mayAlert, renderFinal } from './final.js';
@@ -55,7 +57,7 @@ const changesKey = `ksh:changes:${scope}`; // the latest "what changed", so a re
 const shownMap = () => storedMap(shownKey);
 // Hidden by default (#76): the widget page and alerts show names and answers only once the
 // parent switches it on here, on a private screen.
-const prepKeys = { ticks: `ksh:ticks:${scope}`, mine: `ksh:mine:${scope}`, way: `ksh:way:${school.id}` }; // the parent's own ticks and reminders (#74)
+const prepKeys = { ticks: `ksh:ticks:${scope}`, mine: `ksh:mine:${scope}`, way: `ksh:way:${school.id}`, route: `ksh:route:${school.id}` }; // the parent's own ticks and reminders (#74)
 // How many things are left before school for each child: the widget shows only the count.
 // The clock for #73's day phase. On this computer only, ?now=2026-01-21T09:30 (school time)
 // previews a replay day; anywhere else the real clock is used, so the replay never shows one.
@@ -75,9 +77,13 @@ function widgetFor(plan, views) {
   for (const kid of widget.children) {
     kid.final = finals[kid.ref].tone === 'conflict' || addons.news ? finals[kid.ref] : null;
     kid.status = status[kid.ref] ?? null;
-    // After a confirmed dismissal, this day's timetable line and to-do list are done with. The
-    // next day's list needs that day's plan, which this replay doesn't have.
-    if (kid.status?.next) { kid.phase = null; kid.todo = null; }
+    // After a confirmed dismissal, the widget turns to the next school day (#99).
+    if (kid.status?.next) {
+      kid.phase = null;
+      const view = views.find(v => v.ref === kid.ref);
+      kid.next = describeNextDay(plan, views, view);
+      kid.todo = null; // today's list isn't that day's: nothing to bring is guessed for it
+    }
   }
   const rel = relativeDay(plan.day, nowForPhase());
   if (rel) widget.date = `${rel} · ${widget.date}`;
@@ -88,12 +94,27 @@ function widgetFor(plan, views) {
 const adviceKey = `ksh:advice:${scope}`;
 const adviceFor = (plan, views) => describeAdvice(sampleAdvice, views, { day: plan.day, now: nowForPhase(), stale, hidden: hiddenToday(store.get(adviceKey), nowForPhase()), feeds: sampleFeeds, sources: sampleSources, grades: gradesOf() });
 const gradesOf = () => Object.fromEntries(pupils.map(p => [p.ref, p.grade]));
-const finalsFor = (plan, views) => describeFinal(views, adviceFor(plan, views), { stale });
+const finalsFor = (plan, views) => describeFinal(views, adviceFor(plan, views), { stale, planAdvice: Object.fromEntries(plan.children.map(c => [c.ref, c.advice])) });
+// The trip (#66): the plan's own action, bus legs and advice, as the backend gives them (#100).
+// A denial from either side wins: the plan's own, or an official order that disagrees (#98).
+// The sample road advisory stands in only for the replay plan, which carries no advice at all.
+const tripOf = (plan, views, ref) => {
+  const child = plan.children.find(c => c.ref === ref) ?? {};
+  // A v2 plan always carries advice (contracts/v2); only the v1 replay has none.
+  const advice = 'advice' in child ? child.advice ?? {} : sampleTravel;
+  return {
+    action: child.action,
+    journey: child.journey ?? [],
+    advice: finalsFor(plan, views)[ref]?.tone === 'conflict' ? { ...advice, status: 'CHECK_BOTH_SOURCES', showTravel: false } : advice,
+  };
+};
 // The school day as its named sources report it (#99). Only reports, never a guess; the
 // scheduled end is already the phase line, so it isn't said twice.
 const statusOf = (plan, views) => Object.fromEntries(views.map(v => {
   const s = describeDayStatus(v, { day: plan.day, children: [] }, { now: nowForPhase(), events: sampleStatus, stale });
-  return [v.ref, s.key === 'unknown' || s.key === 'scheduledEnd' ? null : { ...s, time: clock12(schoolClock(new Date(s.at)).time) }];
+  // No report, an old one, or reports that disagree: said in words, with no time or source.
+  if (s.key === 'unknown') return [v.ref, { ...s, time: null }];
+  return [v.ref, s.key === 'scheduledEnd' ? null : { ...s, time: clock12(schoolClock(new Date(s.at)).time) }];
 }));
 // No phase from a plan that couldn't be checked again (#73).
 const phasesOf = (plan, views) => stale ? {} : Object.fromEntries(views.map(v => [v.ref, describeDayPhase(v, sample[v.ref], plan.day, nowForPhase())?.text ?? null]));
@@ -236,8 +257,9 @@ function render({ fresh = false, focus = false } = {}) {
     content.replaceChildren(...[
       renderChild(child, plan.revision, index, fresh, updated),
       renderFinal(finalsFor(plan, views)[child.ref]),
+      renderHindi(child),
       at.day && at.day !== plan.day && h('p', { class: 'stale-link', role: 'status' }, fill(copy.widget.staleLink, { link: formatDate(at.day, 'short'), day: formatDate(plan.day, 'short') })),
-      renderPrepare(child, sample[child.ref], { day: plan.day, keys: prepKeys, site: school.site }),
+      renderPrepare(child, sample[child.ref], { day: plan.day, keys: prepKeys, site: school.site, trip: tripOf(plan, views, child.ref), now: nowForPhase(), stale }),
       renderDrafts(pupils[index], plan.day, { child: plan.children.find(c => c.ref === child.ref), asOf: plan.asOf }),
       renderCalendar(plan, views, child.ref, why),
     ].filter(Boolean));

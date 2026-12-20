@@ -25,7 +25,11 @@ export function renderWidget(widget, href) {
         kid.final && h('span', { class: `kid-final is-${kid.final.tone}` }, kid.final.line, ' ', h('span', { class: 'chip is-sample' }, copy.final.sample)),
         // Reported by a named source (#99). Once dismissal is confirmed, the next day's list follows.
         kid.status && h('span', { class: `kid-status is-${kid.status.key}` }, kid.status.label,
-          h('span', { class: 'muted' }, ` · ${fill(copy.widget.reported, { time: kid.status.time, source: kid.status.source })}${kid.status.next ? ` · ${copy.widget.nextUp}` : ''}`)),
+          kid.status.source && h('span', { class: 'muted' }, ` · ${fill(copy.widget.reported, { time: kid.status.time, source: kid.status.source })}`)),
+        // After school (#99): the next weekday, not confirmed as a school day, with only what the notices say.
+        kid.next && h('span', { class: 'kid-next' }, h('strong', {}, kid.next.heading), ` · ${kid.next.answer}`,
+          kid.next.notes.map(note => h('span', { class: 'kid-next-note' }, note)),
+          kid.next.later && h('span', { class: 'kid-next-note' }, kid.next.later)),
         kid.phase && h('span', { class: 'kid-phase' }, kid.phase, h('span', { class: 'muted' }, ` · ${copy.phase.sample}`)),
         kid.changes.map(change => h('span', { class: 'kid-change' },
           h('span', { class: 'chip is-alert' }, copy.widget.changed), ' ',
@@ -33,7 +37,7 @@ export function renderWidget(widget, href) {
         h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'),
       ),
       // Its own link, to Before school for that day (#74). Ticks stay on the child's page.
-      kid.todo && h('a', { class: 'kid-list', href: href(kid.ref, `prepare/${widget.day}`) },
+      kid.todo && h('a', { class: 'kid-list', href: kid.next ? href(kid.ref) : href(kid.ref, `prepare/${widget.day}`) },
         h('span', { class: 'visually-hidden' }, `${fill(copy.widget.list, { name: kid.name })}: `),
         h('span', { class: 'kid-list-head' }, kid.todo.heading,
           kid.todo.school.length > 0 && h('span', { class: 'chip is-sample' }, copy.widget.sample)),

@@ -114,3 +114,14 @@ test('quiet hours hold heads-ups, never a change to the school’s answer or a d
   assert.equal(mayAlert('headsUp', off, '08:00'), false);
   assert.equal(mayAlert('conflict', off, '08:00'), true);
 });
+
+test('the plan’s own CHECK_BOTH_SOURCES (#100) is a conflict on the answer card too, only for that child', () => {
+  const advice = describeAdvice([], views, { day, now, feeds: [], sources: sampleSources, grades });
+  const r = describeFinal(views, advice, { planAdvice: { K: { status: 'CHECK_BOTH_SOURCES', showTravel: false } } });
+  assert.equal(r.K.tone, 'conflict');
+  assert.match(r.K.line, /official order may disagree/);
+  assert.doesNotMatch(r.K.line, /No disagreeing/);
+  assert.equal(r.M.tone, 'calm'); // Mira's plan said nothing of the kind
+  // showTravel false alone is not a disagreement.
+  assert.equal(describeFinal(views, advice, { planAdvice: { K: { showTravel: false } } }).K.tone, 'calm');
+});

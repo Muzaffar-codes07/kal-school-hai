@@ -6,6 +6,7 @@ import * as copy from './copy.js';
 import { fill, formatDate } from './view.js';
 import { store, storedMap } from './store.js';
 import { h } from './dom.js';
+import { describeTravel, parseRoute } from './travel.js';
 
 const MAX_MINE = 10;
 const MAX_TEXT = 80;
@@ -83,7 +84,8 @@ function busRow(view) {
   return { label: copy.prepare.bus, value: fact.text, note: fact.note ?? null, from: copy.prepare.fromNotice };
 }
 
-export function describePrepare(view, extra, { day, ticks = {}, mine = [], way = null } = {}) {
+// trip: this child's legs and road advisories in the v2 plan's shape (web/travel.js).
+export function describePrepare(view, extra, { day, ticks = {}, mine = [], way = null, trip = null, now, stale = false, route = '' } = {}) {
   const mode = view.tone === 'go' || view.tone === 'test' ? 'campus' : view.tone === 'hybrid' ? 'if' : 'check';
   const bring = mode === 'check' ? [] : (extra?.bring ?? []).map(text => {
     const id = `${view.ref}|${day}|${text}`;
@@ -96,11 +98,13 @@ export function describePrepare(view, extra, { day, ticks = {}, mine = [], way =
   const start = clock12(t.start);
   const end = clock12(t.end);
   const usual = WAYS.includes(way) ? way : null;
+  const legs = mode === 'check' || !trip ? null : describeTravel(trip, { day, now, stale, way: usual, route: parseRoute(route) });
   // Getting there only for a day a child goes in, or may (#66): nothing about the trip otherwise.
-  const travel = mode === 'check' ? [] : [
+  // A denied trip (a disagreement, or a plan that withholds it) keeps only its reason (#66).
+  const travel = mode === 'check' || legs?.denied ? [] : [
     clock12(t.gate) && { label: copy.prepare.gate, value: clock12(t.gate), sample: true },
     start && end && { label: copy.prepare.day, value: fill(copy.prepare.range, { start, end }), sample: true },
-    usual === 'bus' && busRow(view),
+    usual === 'bus' && !legs?.legs.some(leg => leg.bus) && busRow(view),
   ].filter(Boolean);
   // Only what is certainly needed counts on the widget: things to bring for a child going in,
   // and the parent's own reminders.
@@ -115,6 +119,7 @@ export function describePrepare(view, extra, { day, ticks = {}, mine = [], way =
     getting: mode !== 'check',
     way: usual,
     travel,
+    trip: legs,
     left,
   };
 }
@@ -131,10 +136,24 @@ const check = (item, onchange, extra) => h('li', { class: `check${item.done ? ' 
   extra);
 
 // keys: { ticks, mine } storage keys for this school and day; way: the family's usual ways.
-export function renderPrepare(view, extra, { day, keys, site }) {
+// One way of the trip (#66): the school's bus leg, then each road advisory with its source and time.
+const renderLeg = leg => h('div', { class: 'leg' },
+  h('dt', {}, leg.label),
+  h('dd', {},
+    leg.bus && [leg.bus.value, leg.bus.from && h('span', { class: 'row-note' }, leg.bus.from)],
+    leg.roads.map(road => (road.recheck
+      ? h('span', { class: 'road is-recheck' }, road.recheck)
+      : h('span', { class: 'road' }, h('strong', {}, `${copy.travel.road}: `), road.headline,
+        road.onRoute === 'yes' && [' ', h('span', { class: 'chip is-alert' }, copy.travel.onRoute)],
+        road.onRoute === 'maybe' && [' ', h('span', { class: 'chip' }, copy.travel.maybeRoute)],
+        road.sample && [' ', h('span', { class: 'chip is-sample' }, copy.travel.sample)],
+        road.onRoute === 'no' && h('span', { class: 'row-note' }, copy.travel.offRoute),
+        h('span', { class: 'row-note' }, `${road.source} · ${road.when}`))))));
+
+export function renderPrepare(view, extra, { day, keys, site, trip = null, now, stale = false }) {
   const mineAll = () => storedMap(keys.mine);
   const saveMine = list => store.set(keys.mine, { ...mineAll(), [view.ref]: list });
-  const read = () => describePrepare(view, extra, { day, ticks: storedMap(keys.ticks), mine: mineAll()[view.ref], way: storedMap(keys.way)[view.ref] });
+  const read = () => describePrepare(view, extra, { day, ticks: storedMap(keys.ticks), mine: mineAll()[view.ref], way: storedMap(keys.way)[view.ref], trip, now, stale, route: keys.route ? storedMap(keys.route)[view.ref] ?? '' : '' });
   const prep = read();
 
   const tick = id => done => {
@@ -170,11 +189,18 @@ export function renderPrepare(view, extra, { day, keys, site }) {
   };
   drawMine();
 
-  const rows = h('dl', { class: 'rows' });
-  const drawRows = () => rows.replaceChildren(...read().travel.map(row => h('div', {},
-    h('dt', {}, row.label),
-    h('dd', {}, row.value, row.note && h('span', { class: 'row-note' }, row.note), row.from && h('span', { class: 'row-note' }, row.from),
-      row.sample && h('span', { class: 'chip is-sample' }, copy.prepare.sample)))));
+  const rows = h('div', {});
+  const drawRows = () => {
+    const cur = read();
+    rows.replaceChildren(...[
+      h('dl', { class: 'rows' }, cur.travel.map(row => h('div', {},
+        h('dt', {}, row.label),
+        h('dd', {}, row.value, row.note && h('span', { class: 'row-note' }, row.note), row.from && h('span', { class: 'row-note' }, row.from),
+          row.sample && h('span', { class: 'chip is-sample' }, copy.prepare.sample)))),
+        cur.trip?.legs.map(renderLeg)),
+      cur.trip?.note && h('p', { class: 'travel-note' }, cur.trip.note),
+      cur.trip?.unavailable && h('p', { class: 'muted small' }, cur.trip.unavailable)].filter(Boolean));
+  };
   const wayId = `way-${view.ref}`;
   const waySelect = h('select', { id: wayId, onchange: event => {
     const ways = storedMap(keys.way);
@@ -183,6 +209,26 @@ export function renderPrepare(view, extra, { day, keys, site }) {
     drawRows();
   } }, h('option', { value: '' }, copy.prepare.wayUnset), WAYS.map(way => h('option', { value: way, selected: prep.way === way }, copy.prepare.ways[way])));
   drawRows();
+  // The roads on the way (#66): matched on this device against each advisory's road.
+  const routeId = `route-${view.ref}`;
+  const routeStatus = h('span', { class: 'visually-hidden', role: 'status' });
+  const routeInput = () => h('div', { class: 'route' },
+    h('label', { for: routeId }, fill(copy.travel.routeLabel, { name: view.name })),
+    h('input', {
+      id: routeId, type: 'text', maxlength: '300', autocomplete: 'off', placeholder: copy.travel.routeHint,
+      'aria-describedby': `${routeId}-note`, value: storedMap(keys.route)[view.ref] ?? '',
+      onchange: event => {
+        const all = storedMap(keys.route);
+        const roads = parseRoute(event.target.value);
+        if (roads.length) all[view.ref] = roads.join(', '); else delete all[view.ref];
+        store.set(keys.route, all);
+        event.target.value = all[view.ref] ?? '';
+        routeStatus.textContent = copy.travel.routeSaved;
+        drawRows();
+      },
+    }),
+    h('p', { class: 'muted small', id: `${routeId}-note` }, copy.travel.routeNote),
+    routeStatus);
 
   return h('section', { class: 'prepare', 'aria-labelledby': 'prep-title' },
     h('h2', { id: 'prep-title' }, copy.prepare.heading, ' ', h('span', { class: 'h-date' }, formatDate(day, 'short'))),
@@ -199,9 +245,11 @@ export function renderPrepare(view, extra, { day, keys, site }) {
       status),
     prep.getting && h('div', { class: 'prep-block' },
       h('h3', {}, copy.prepare.travel),
-      h('label', { for: wayId }, fill(copy.prepare.wayLabel, { name: view.name })),
-      waySelect,
-      h('p', { class: 'muted small' }, copy.prepare.wayNote),
+      !prep.trip?.denied && [
+        h('label', { for: wayId }, fill(copy.prepare.wayLabel, { name: view.name })),
+        waySelect,
+        h('p', { class: 'muted small' }, copy.prepare.wayNote),
+        keys.route && routeInput()],
       rows),
     h('div', { class: 'prep-block' },
       h('h3', {}, copy.prepare.ask),

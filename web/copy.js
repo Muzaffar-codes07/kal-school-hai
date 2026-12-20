@@ -240,7 +240,6 @@ export const widget = {
   label: 'School day',
   open: 'Open {name}’s plan',
   basis: 'From notices up to {asOf}',
-  nextUp: 'the next school day’s plan isn’t available here',
   reported: '{time}, {source}',
   changed: 'Changed',
   todo: '{count} to do before school',
@@ -376,6 +375,7 @@ export const profile = {
 // disagree with the school's answer, so it always shows and can't be hidden.
 export { forward } from './copy-forward.js';
 export { final } from './copy-final.js';
+export { travel } from './copy-travel.js';
 
 export const advice = {
   heading: 'Area heads-ups',

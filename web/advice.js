@@ -25,7 +25,7 @@ function sourceLink(url, hosts) {
   try { const u = new URL(url); return u.protocol === 'https:' && (hosts ?? []).includes(u.hostname) ? u.href : null; } catch { return null; }
 }
 
-// News and official feeds (#65). sources: the allow-list, { [issuer]: { kind, ttl, maxAge, hosts } }
+// News and official feeds (#65). sources: the allow-list, { [issuer]: { kind, ttl, maxAge, hosts, cost?, budgetAlert? } }
 // with minutes. Anything else is ignored. A retraction removes its item; the same story twice
 // shows once, official first, newest; an item without its own expiry gets its source's. A feed
 // that failed, is older than its source allows, or claims a time still to come, is named as not
@@ -40,6 +40,8 @@ export function collectFeeds(feeds, { day, now, sources = {} } = {}) {
   for (const feed of Array.isArray(feeds) ? feeds : []) {
     const src = sources[feed?.source];
     if (!src || !copy.advice.issuers[feed.source]) continue;
+    // A paid source stays off until a budget alert is recorded for it (#68).
+    if (src.cost === 'paid' && src.budgetAlert !== true) continue;
     const age = TIME.test(feed.fetchedAt ?? '') && judged ? minutes(clock.time) - minutes(feed.fetchedAt) : 0;
     const fresh = TIME.test(feed.fetchedAt ?? '') && age >= 0 && age <= src.maxAge;
     if (feed.failed || !fresh || !Array.isArray(feed.items)) { failed.push(copy.advice.issuers[feed.source]); continue; }

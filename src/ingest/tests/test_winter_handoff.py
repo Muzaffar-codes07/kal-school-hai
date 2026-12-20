@@ -2,6 +2,7 @@
 
 import csv
 import hashlib
+import json
 import os
 import re
 from datetime import date, datetime, timedelta
@@ -89,6 +90,22 @@ def test_a_request_is_not_recorded_as_a_rule():
     assert force[arrival["clause_id"]] == "REQUEST"
     assert (arrival["value"], gate["value"]) == ("08:25", "08:30")
     assert "request" in arrival["verified_quote"]
+
+
+def test_every_family_instruction_is_mapped_and_gaps_match_the_replay():
+    mapping = {row["clause_id"]: row for row in rows("mapping")}
+    family = [c for c in CLAUSES if c["audience"] != "staff"]
+    assert list(mapping) == [c["clause_id"] for c in family]
+    # The topics replay.mjs can send are exactly the ones the map says fit, fully or in part.
+    script = (WINTER / "replay.mjs").read_text(encoding="utf-8")
+    sendable = set(re.findall(r"^  (\w+): (?:c|\(\)) =>", script, re.MULTILINE))
+    for clause in family:
+        row = mapping[clause["clause_id"]]
+        assert row["printed_instruction"] == clause["verified_quote"]
+        assert (row["api_support"] != "NONE") == (clause["topic"] in sendable), clause["clause_id"]
+        assert bool(row["missing_field"]) == (row["api_support"] != "FULL"), clause["clause_id"]
+        assert json.loads(row["proposed_representation"]) and row["risk"]
+        assert row["contract_state"] == "PROPOSED_NOT_AGREED"
 
 
 def test_results_cover_every_scenario_with_no_wrong_confident_answer():

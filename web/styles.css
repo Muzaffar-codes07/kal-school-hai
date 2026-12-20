@@ -103,6 +103,8 @@ main { max-width: var(--page, 46rem); margin: 0 auto; padding: 1.1rem 1rem 0; di
 /* The widget: the first thing on a phone. Each child's row opens that child's page. */
 .widget { position: relative; background: #cdeed5; color: var(--on-hue); border-radius: var(--radius); padding: 1rem; display: grid; gap: 0.7rem; box-shadow: var(--shadow); }
 .widget::before { content: ''; position: absolute; z-index: -1; inset: 1rem 1.2rem -0.6rem; border-radius: var(--radius); background: #e9d6fb; transform: rotate(2.5deg); }
+/* A tall widget's tilted back card mustn't make the page scroll sideways at large text. */
+.stage { overflow-x: clip; }
 .widget-head { display: flex; align-items: center; gap: 0.6rem; }
 .widget-label { font-size: 1.05rem; font-weight: 600; margin-right: auto; }
 .widget-date { font-weight: 600; white-space: nowrap; }
@@ -428,3 +430,7 @@ body[data-page='you'] .meta-row { display: none; }
 .calendar *, .prepare * { min-width: 0; }
 .prepare { overflow-wrap: anywhere; }
 .agenda-date { flex-wrap: wrap; }
+
+/* Offline (#58, #59): the age of a plan that couldn't be checked again, and Unknown rows. */
+.checked.is-stale { font-weight: 600; color: var(--ink); }
+.widget.is-unknown .kid:hover { background: var(--inner); }

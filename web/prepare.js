@@ -48,6 +48,15 @@ export function schoolClock(now) {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
 }
 
+// "Today" or "Tomorrow" only for exactly that calendar date in school time (#59). The replay
+// day is in the past, so the real clock never labels it.
+export function relativeDay(day, now) {
+  if (!(now instanceof Date) || Number.isNaN(now.getTime()) || !/^\d{4}-\d{2}-\d{2}$/.test(day ?? '')) return null;
+  const today = schoolClock(now).date;
+  const next = schoolClock(new Date(now.getTime() + 86_400_000)).date;
+  return day === today ? copy.header.today : day === next ? copy.header.tomorrow : null;
+}
+
 export function describeDayPhase(view, extra, day, now) {
   if (!(now instanceof Date) || Number.isNaN(now.getTime()) || view.tone === 'check') return null;
   const { start, end } = extra?.times ?? {};

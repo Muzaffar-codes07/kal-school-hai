@@ -6,15 +6,16 @@ import { isReplayFamily, pupils, request, school } from './family.js';
 import * as copy from './copy.js';
 import {
   describeChild, describeError, describeHeader, describeNotifications, describeProfile, describeTasks,
-  describeGenericWidget, describeWidget, deviceAlert, diffPlans, fill, formatDate, hueOf, isSettled, validatePlan,
+  ageOf, describeGenericWidget, describeWidget, deviceAlert, diffPlans, fill, formatDate, hueOf, isSettled, validatePlan,
 } from './view.js';
 import { h, icon } from './dom.js';
 import { renderCalendar, resetCalendar } from './calendar.js';
 import { fetchJson } from './api.js';
 import { store, storedMap } from './store.js';
-import { describeDayPhase, describePrepare, describeWidgetTodo, renderPrepare } from './prepare.js';
+import { describeDayPhase, describePrepare, describeWidgetTodo, relativeDay, renderPrepare } from './prepare.js';
 import { sample } from './sample.js';
 import { renderSetup, useReplayFamily } from './setup.js';
+import { renderGenericWidget, renderUnknownWidget, renderWidget } from './widget.js';
 import { sourceLines, whyButton } from './why.js';
 
 const $ = id => document.getElementById(id);
@@ -34,12 +35,14 @@ let latest = 0; // sequence number of the newest plan request
 let shown = null; // the plan on screen
 let landed = null; // the widget link whose section has been opened
 let checkedAt = null;
+let stale = false; // the plan on screen couldn't be checked again
 let shownRequestId = null; // x-request-id of the reply on screen, when the API exposes it
 let changes = null; // what changed at the newest revision, kept while that revision is on screen
 
 const scope = `${API_BASE}:${school.id}:${request.day}`;
 const seenKey = `ksh:seen:${scope}`; // the last plan shown, so a later visit can say what changed
 const readKey = `ksh:read:${scope}`; // the revision whose notifications were opened
+const lastKey = `ksh:last:${scope}`; // { plan, at }: the last good plan, shown flagged when offline (#58, #71)
 const shownKey = `ksh:shown:${scope}`; // { [ref]: revision } whose change a child's page has shown (#75)
 const alertsKey = 'ksh:alerts'; // device alerts turned on
 const shownMap = () => storedMap(shownKey);
@@ -55,6 +58,15 @@ const isLocalHost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostna
 function nowForPhase() {
   const asked = new URLSearchParams(location.search).get('now');
   return isLocalHost && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(asked ?? '') ? new Date(`${asked}:00+05:30`) : new Date();
+}
+// The widget's rows, dated "Today · …" or "Tomorrow · …" only on that exact date (#59), and
+// flagged with its age when it couldn't be checked again.
+function widgetFor(plan, views) {
+  const widget = describeWidget(plan, views, shownMap(), todoLists(plan, views), phasesOf(plan, views));
+  const rel = relativeDay(plan.day, nowForPhase());
+  if (rel) widget.date = `${rel} · ${widget.date}`;
+  if (stale) widget.basis = `${widget.basis} · ${fill(copy.header.stale, { time: clock(checkedAt), age: ageOf(checkedAt) })}`;
+  return widget;
 }
 const phasesOf = (plan, views) => Object.fromEntries(views.map(v => [v.ref, describeDayPhase(v, sample[v.ref], plan.day, nowForPhase())?.text ?? null]));
 const todoLists = (plan, views) => Object.fromEntries(views.map(v => [v.ref,
@@ -94,7 +106,9 @@ async function load() {
     shown = plan;
     shownRequestId = requestId;
     checkedAt = new Date();
+    stale = false;
     store.set(seenKey, { revision: plan.revision, children: plan.children });
+    store.set(lastKey, { plan, at: checkedAt.toISOString() });
     document.querySelector('.banner')?.remove(); // a good check clears "couldn't check again"
     if (diff) alertDevice(diff);
     // The same revision again: only say when it was checked, so a reminder being typed or
@@ -103,11 +117,31 @@ async function load() {
     else renderMeta(describeHeader(plan), false);
   } catch (error) {
     if (seq !== latest) return;
-    if (shown) renderBanner(fill(copy.ui.refreshFailed, { time: clock(checkedAt) }));
-    else renderError(error);
+    if (shown) {
+      stale = true;
+      renderBanner(fill(copy.ui.refreshFailed, { time: clock(checkedAt) }));
+      renderMeta(describeHeader(shown), false);
+    } else if (!showKept()) renderError(error);
   } finally {
     if (seq === latest) setBusy(false);
   }
+}
+
+// Opened offline: the last plan this device checked, flagged with its age. Never shown as fresh.
+function showKept() {
+  const kept = store.get(lastKey);
+  const at = new Date(kept?.at ?? NaN);
+  let plan;
+  try { plan = validatePlan(kept?.plan, request, school.id); } catch { return false; }
+  if (Number.isNaN(at.getTime())) return false;
+  shown = plan;
+  checkedAt = at;
+  stale = true;
+  render();
+  const sameDay = at.toDateString() === new Date().toDateString();
+  const when = sameDay ? `at ${clock(at)}` : `on ${at.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })} at ${clock(at)}`;
+  renderBanner(fill(copy.ui.staleCopy, { when, age: ageOf(at) }));
+  return true;
 }
 
 // #family (the default), #child-K, or #you.
@@ -153,8 +187,8 @@ function render({ fresh = false, focus = false } = {}) {
   renderMeta(header, fresh);
   document.body.dataset.page = at.page;
   if (widgetOnly) {
-    const widget = describeWidget(plan, views, shownMap(), todoLists(plan, views), phasesOf(plan, views));
-    content.replaceChildren(widgetDetail() ? renderWidget(widget) : renderGenericWidget(describeGenericWidget(widget)));
+    const widget = widgetFor(plan, views);
+    content.replaceChildren(widgetDetail() ? renderWidget(widget, childHref) : renderGenericWidget(describeGenericWidget(widget)));
   } else if (at.page === 'child') {
     const index = pupils.findIndex(p => p.ref === at.ref);
     const child = views[index];
@@ -168,11 +202,12 @@ function render({ fresh = false, focus = false } = {}) {
     markShown(child, plan.revision);
   } else if (at.page === 'you') {
     setTitle(copy.profile.heading, isReplayFamily ? copy.profile.intro : copy.profile.introOwn);
-    content.replaceChildren(renderProfile(describeProfile(pupils, school)));
+    content.replaceChildren(renderProfile(describeProfile(pupils, school, request.day)));
   } else {
-    setTitle(header.day, school.name);
+    const rel = relativeDay(plan.day, nowForPhase());
+    setTitle(rel ? `${rel} · ${header.day}` : header.day, school.name);
     // Phone and narrow screens: what to act on comes before the calendar. Wide screens place them by grid area.
-    content.replaceChildren(renderWidget(describeWidget(plan, views, shownMap(), todoLists(plan, views), phasesOf(plan, views))), renderTasks(tasks, plan.revision, formatDate(plan.day, 'short')), renderCalendar(plan, views, null, why));
+    content.replaceChildren(renderWidget(widgetFor(plan, views), childHref), renderTasks(tasks, plan.revision, formatDate(plan.day, 'short')), renderCalendar(plan, views, null, why));
   }
   // Opened from the widget's list: go to Before school once, not on every redraw.
   if (at.section === 'prepare' && landed !== location.hash) {
@@ -193,6 +228,11 @@ function markShown(child, revision) {
 }
 
 function renderMeta(header, fresh) {
+  if (stale) {
+    meta.replaceChildren(h('span', {}, header.basis),
+      h('span', { class: 'checked is-stale' }, fill(copy.header.stale, { time: clock(checkedAt), age: ageOf(checkedAt) })));
+    return;
+  }
   meta.replaceChildren(
     h('span', {}, header.basis),
     // A recheck that finds the same plan says so; otherwise it would look as if nothing happened.
@@ -218,59 +258,6 @@ function renderPeople(at) {
     h('li', { class: 'rail-end', 'aria-hidden': 'true' }),
     item('#you', at.page === 'you', icon('you', 20), copy.nav.you),
   );
-}
-
-// The first thing on a phone. Each child's row opens that child's page.
-function renderWidget(widget) {
-  // No entrance animation here: it would lift the tilted card behind the widget above it.
-  return h('article', { class: 'widget', 'aria-labelledby': 'widget-label' },
-    h('div', { class: 'widget-head' },
-      h('span', { class: 'icon-dot', 'aria-hidden': 'true' }, icon('day')),
-      h('h2', { class: 'widget-label', id: 'widget-label' }, copy.widget.label),
-      h('span', { class: 'widget-date' }, widget.date),
-    ),
-    h('ul', { class: 'widget-kids' }, widget.children.map(kid => h('li', { class: 'kid-item' },
-      h('a', { class: `kid hue-${kid.hue}${kid.todo ? ' has-list' : ''}`, href: childHref(kid.ref) },
-        h('span', { class: 'avatar', 'aria-hidden': 'true' }, kid.initial),
-        h('span', { class: 'kid-top' },
-          h('span', { class: 'kid-name' }, kid.name, h('span', { class: 'visually-hidden' }, `, ${kid.grade}:`)),
-          h('span', { class: `stamp${kid.settled ? '' : ' is-open'}` }, kid.stamp),
-        ),
-        h('span', { class: 'kid-line' }, kid.line),
-        kid.phase && h('span', { class: 'kid-phase' }, kid.phase, h('span', { class: 'muted' }, ` · ${copy.phase.sample}`)),
-        kid.changes.map(change => h('span', { class: 'kid-change' },
-          h('span', { class: 'chip is-alert' }, copy.widget.changed), ' ',
-          h('strong', {}, `${change.label}: `), change.text)),
-        h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'),
-      ),
-      // Its own link, to Before school for that day (#74). Ticks stay on the child's page.
-      kid.todo && h('a', { class: 'kid-list', href: childHref(kid.ref, `prepare/${widget.day}`) },
-        h('span', { class: 'visually-hidden' }, `${fill(copy.widget.list, { name: kid.name })}: `),
-        h('span', { class: 'kid-list-head' }, kid.todo.heading,
-          kid.todo.school.length > 0 && h('span', { class: 'chip is-sample' }, copy.widget.sample)),
-        h('ul', {},
-          kid.todo.school.map(text => h('li', {}, text)),
-          kid.todo.yours && h('li', { class: 'is-yours' }, kid.todo.yours)),
-        kid.todo.more && h('span', { class: 'kid-more' }, kid.todo.more),
-        h('span', { class: 'chev', 'aria-hidden': 'true' }, '›')),
-    ))),
-    h('p', { class: 'widget-basis' }, widget.basis),
-  );
-}
-
-// The widget page with details hidden: one line and one way into the app (#76).
-function renderGenericWidget(widget) {
-  const url = new URL(location.href);
-  url.searchParams.delete('view');
-  url.hash = 'family';
-  return h('article', { class: 'widget', 'aria-labelledby': 'widget-label' },
-    h('div', { class: 'widget-head' },
-      h('span', { class: 'icon-dot', 'aria-hidden': 'true' }, icon('day')),
-      h('h2', { class: 'widget-label', id: 'widget-label' }, copy.widget.label),
-      h('span', { class: 'widget-date' }, widget.date)),
-    h('a', { class: 'kid is-generic', href: url.href },
-      h('span', { class: 'kid-line' }, widget.line),
-      h('span', { class: 'chev', 'aria-hidden': 'true' }, '›')));
 }
 
 // Everything to act on or check, for everyone, in one list. Alerts first.
@@ -455,7 +442,7 @@ function renderError(error) {
       message.retry && h('button', { type: 'button', class: 'btn', onclick: load }, copy.ui.retry),
       h('a', { class: 'btn ghost', href: school.site, target: '_blank', rel: 'noopener noreferrer' }, copy.ui.official),
     ),
-  ));
+  ), renderUnknownWidget(pupils, request.day, widgetOnly && !widgetDetail()));
 }
 
 // Footer line: which API answered and, for the demo's AWS shot, the request ID of the plan on screen.

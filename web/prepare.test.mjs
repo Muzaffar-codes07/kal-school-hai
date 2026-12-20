@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import * as copy from './copy.js';
 import { pupils } from './family.js';
 import { sample } from './sample.js';
-import { clock12, describeDayPhase, describePrepare, describeWidgetTodo, schoolClock } from './prepare.js';
+import { clock12, describeDayPhase, describePrepare, describeWidgetTodo, relativeDay, schoolClock } from './prepare.js';
 import { describeChild, describeWidget } from './view.js';
 
 const after = JSON.parse(readFileSync(new URL('../contracts/responses/after.json', import.meta.url), 'utf8'));
@@ -149,4 +149,18 @@ test('a changed requirement loses its tick; an unchanged one keeps it (#74)', ()
   assert.deepEqual(next.bring.map(i => i.done), [false, true]);
   // A tick belongs to the school date it was made for.
   assert.ok(describePrepare(kabir, { ...sample.K, bring: ['RFID card'] }, { day: '2026-01-22', ticks }).bring.every(i => !i.done));
+});
+
+test('"Today" and "Tomorrow" only for exactly that date in school time (#59)', () => {
+  const at = iso => new Date(iso);
+  assert.equal(relativeDay('2026-01-21', at('2026-01-21T08:00:00+05:30')), 'Today');
+  assert.equal(relativeDay('2026-01-21', at('2026-01-20T21:00:00+05:30')), 'Tomorrow');
+  // After school on Friday the next school day is Monday: never "Tomorrow".
+  assert.equal(relativeDay('2026-01-19', at('2026-01-16T16:00:00+05:30')), null);
+  // Midnight in Delhi, not UTC: 00:30 on the 21st there is still the 20th in UTC.
+  assert.equal(relativeDay('2026-01-21', at('2026-01-20T19:00:00Z')), 'Today');
+  assert.equal(relativeDay('2026-01-21', at('2026-01-20T18:29:00Z')), 'Tomorrow');
+  assert.equal(relativeDay('2026-01-21', at('2026-01-22T00:00:00+05:30')), null);
+  assert.equal(relativeDay('2026-01-21', new Date()), null); // the replay day is in the past
+  assert.equal(relativeDay('nope', new Date()), null);
 });

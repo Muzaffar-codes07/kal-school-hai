@@ -333,7 +333,16 @@ export const deviceAlert = (diff, day, detail = true) => (diff?.children.length
   : null);
 
 // Your details: what the plan is worked out from. Read only until setup exists (#61).
-export function describeProfile(pupils, school) {
+// How long ago `then` was, in words (#59). Never negative.
+export function ageOf(then, now = new Date()) {
+  const min = Math.max(0, Math.floor((now - then) / 60000));
+  if (min < 1) return copy.header.age.now;
+  if (min < 60) return fill(copy.header.age.min, { n: min });
+  const hours = Math.floor(min / 60);
+  return hours < 24 ? fill(copy.header.age.hour, { n: hours }) : fill(copy.header.age.day, { n: Math.floor(hours / 24) });
+}
+
+export function describeProfile(pupils, school, day = null) {
   const answer = value => copy.profile.answers[value] ?? copy.profile.answers.UNKNOWN;
   return {
     school: school.name,
@@ -344,7 +353,7 @@ export function describeProfile(pupils, school) {
       grade: classLabel(pupil.grade),
       hue: hueOf(i),
       rows: [
-        { label: copy.profile.lessons, value: answer(pupil.lessonScheduled) },
+        { label: fill(copy.profile.lessons, { day: day ? formatDate(day, 'short') : '' }).replace(/ on $/, ''), value: answer(pupil.lessonScheduled) },
         pupil.exam && {
           label: fill(copy.profile.test, { kind: copy.examKinds[pupil.exam.kind] ?? copy.examKinds.fallback, date: formatDate(pupil.exam.originalDate, 'short') }),
           value: answer(pupil.exam.scheduled),

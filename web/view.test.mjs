@@ -6,7 +6,7 @@ import * as copy from './copy.js';
 import { pupils, request, school } from './family.js';
 import {
   ApiError, describeCalendar, describeChild, describeError, describeEvidence, describeHeader, describeNotifications, describeProfile,
-  describeGenericWidget, describeTasks, describeWidget, deviceAlert, diffPlans, formatDate, hueOf,
+  ageOf, describeGenericWidget, describeTasks, describeWidget, deviceAlert, diffPlans, formatDate, hueOf,
   isSafeUrl, isSettled, validateEvidence, validatePlan,
 } from './view.js';
 
@@ -510,4 +510,22 @@ test('the widget keeps whose is whose for 1, 2 and 5 children, and hides them al
     for (const name of names) assert.ok(!generic.includes(name));
     assert.doesNotMatch(generic, /Class|Goes in|Hybrid|to do/);
   }
+});
+
+test('a plan that could not be checked again says how old it is, in words (#59)', () => {
+  const now = new Date('2026-01-21T09:00:00+05:30');
+  const ago = min => new Date(now.getTime() - min * 60000);
+  assert.equal(ageOf(ago(0), now), 'just now');
+  assert.equal(ageOf(ago(-5), now), 'just now'); // a clock ahead never says "-5 min"
+  assert.equal(ageOf(ago(12), now), '12 min ago');
+  assert.equal(ageOf(ago(125), now), '2 h ago');
+  assert.equal(ageOf(ago(60 * 50), now), '2 days ago');
+});
+
+test('every surface names its day: your details say which day the lessons answer is for (#59)', () => {
+  const profile = describeProfile(pupils, school, '2026-01-21');
+  assert.equal(profile.children[0].rows[0].label, `Lessons on ${formatDate('2026-01-21', 'short')}`);
+  // "Today" and "Tomorrow" appear only as date labels that relativeDay checks, never inside a line.
+  const words = JSON.stringify(copy);
+  assert.doesNotMatch(words.replace(/"today":"Today"|"tomorrow":"Tomorrow"/g, ''), /\btomorrow\b|\btoday\b/i);
 });

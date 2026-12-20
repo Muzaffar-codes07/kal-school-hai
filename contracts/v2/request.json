@@ -1,0 +1,7 @@
+{
+  "day": "2027-01-08",
+  "children": [
+    { "ref": "p1", "grade": 7, "lessonScheduled": "YES", "exam": { "kind": "TERM", "originalDate": "2027-01-08", "scheduled": "NO" } },
+    { "ref": "p2", "grade": "KG", "lessonScheduled": "YES", "exam": { "kind": "TERM", "originalDate": "2027-01-08", "scheduled": "NO" } }
+  ]
+}

@@ -1,0 +1,195 @@
+{
+  "schoolId": "sample-campus",
+  "revision": 1,
+  "day": "2027-01-08",
+  "asOf": "2027-01-05",
+  "children": [
+    {
+      "ref": "p1",
+      "action": "GO_FOR_CLASS",
+      "reason": "ON_SITE_LESSONS",
+      "lessons": {
+        "state": "KNOWN",
+        "value": "IN_PERSON",
+        "evidence": [
+          "event-day-classes"
+        ]
+      },
+      "exam": {
+        "newDate": null,
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": [],
+        "applies": "NO",
+        "originalDate": "2027-01-08"
+      },
+      "transport": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "request": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "restriction": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "onlineAttendance": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "pickupTime": null,
+      "onlineLink": null,
+      "preparation": [
+        {
+          "activity": "School day",
+          "item": "snack",
+          "obligation": "OPTIONAL",
+          "audience": "CAMPUS",
+          "state": "KNOWN",
+          "value": "Extra snack",
+          "evidence": [
+            "event-day-snack"
+          ]
+        },
+        {
+          "activity": "School day",
+          "item": "uniform",
+          "obligation": "REQUIRED",
+          "audience": "CAMPUS",
+          "state": "KNOWN",
+          "value": "Winter uniform",
+          "evidence": [
+            "event-day-uniform"
+          ]
+        },
+        {
+          "activity": "Science exhibition",
+          "item": "cards",
+          "obligation": "PROVIDED",
+          "audience": "PARTICIPANTS",
+          "state": "KNOWN",
+          "value": "Display cards",
+          "evidence": [
+            "event-day-cards"
+          ]
+        },
+        {
+          "activity": "Science exhibition",
+          "item": "model",
+          "obligation": "REQUIRED",
+          "audience": "PARTICIPANTS",
+          "state": "KNOWN",
+          "value": "Science model",
+          "evidence": [
+            "event-day-model"
+          ]
+        }
+      ],
+      "journey": [
+        {
+          "direction": "FROM_SCHOOL",
+          "service": "DETOUR",
+          "state": "KNOWN",
+          "value": "Return bus leaves from the east gate",
+          "evidence": [
+            "event-day-out"
+          ]
+        },
+        {
+          "direction": "TO_SCHOOL",
+          "service": "CANCELLED",
+          "state": "KNOWN",
+          "value": "No morning bus",
+          "evidence": [
+            "event-day-in"
+          ]
+        }
+      ],
+      "hours": [],
+      "advice": {
+        "status": "PARTIAL",
+        "showTravel": true,
+        "items": [
+          {
+            "issuer": "roads",
+            "kind": "TRAFFIC",
+            "issuedAt": "2027-01-07T14:00:00Z",
+            "fetchedAt": "2027-01-07T14:01:00Z",
+            "expiresAt": "2027-01-08T04:00:00Z",
+            "refreshBy": "2027-01-07T14:16:00.000Z",
+            "headline": "Market Bridge will close for repairs. Follow the signed diversion via Library Road.",
+            "url": "https://roads.example.org/bridge",
+            "direction": "TO_SCHOOL",
+            "road": "Market Bridge",
+            "reference": "TRA-208",
+            "verifiedAt": "2027-01-07T14:02:00Z",
+            "startsAt": "2027-01-08T01:30:00Z"
+          }
+        ],
+        "unavailable": [
+          "district"
+        ]
+      }
+    },
+    {
+      "ref": "p2",
+      "action": "ONLINE",
+      "reason": "REMOTE_LESSONS",
+      "lessons": {
+        "state": "KNOWN",
+        "value": "ONLINE",
+        "evidence": [
+          "event-day-kg"
+        ]
+      },
+      "exam": {
+        "newDate": null,
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": [],
+        "applies": "NO",
+        "originalDate": "2027-01-08"
+      },
+      "transport": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "request": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "restriction": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "onlineAttendance": {
+        "state": "UNKNOWN",
+        "value": null,
+        "evidence": []
+      },
+      "pickupTime": null,
+      "onlineLink": null,
+      "preparation": [],
+      "journey": [],
+      "hours": [],
+      "advice": {
+        "status": "UNKNOWN",
+        "showTravel": false,
+        "items": [],
+        "unavailable": [
+          "district",
+          "roads"
+        ]
+      }
+    }
+  ]
+}

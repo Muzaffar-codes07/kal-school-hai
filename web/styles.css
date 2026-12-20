@@ -145,7 +145,7 @@ main { max-width: var(--page, 46rem); margin: 0 auto; padding: 1.1rem 1rem 0; di
 .note-item { box-shadow: none; background: var(--canvas); border-left-color: var(--line); }
 .task-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .task-who { font-weight: 600; color: var(--ink); }
-.chip { font-size: 0.8rem; font-weight: 600; border-radius: 999px; padding: 0.12rem 0.6rem; border: 2px solid var(--ink); color: var(--ink); }
+.chip { font-size: 0.8rem; font-weight: 600; border-radius: 999px; padding: 0.12rem 0.6rem; border: 2px solid var(--ink); color: var(--ink); white-space: nowrap; }
 .chip.is-alert { background: #121212; border-color: #121212; color: #fff; }
 @media (prefers-color-scheme: dark) { .chip.is-alert { background: #fff; border-color: #fff; color: #121212; } }
 .link-small { font-size: 0.92rem; }
@@ -234,6 +234,9 @@ main { max-width: var(--page, 46rem); margin: 0 auto; padding: 1.1rem 1rem 0; di
 .rows div { display: flex; justify-content: space-between; gap: 1rem; background: var(--inner); border-radius: 14px; padding: 0.55rem 0.8rem; }
 .rows dt { color: var(--ink-2); }
 .prepare .rows div { background: var(--canvas); } .rows dd { font-weight: 600; }
+.rows dd .row-note { display: block; font-weight: 400; font-size: 0.85rem; color: var(--ink-2); }
+.rows dd .chip { margin-left: 0.4rem; }
+.prep-block select { font: inherit; padding: 0.4rem 0.6rem; border-radius: 12px; border: 2px solid var(--ink); background: var(--surface); color: var(--ink); max-width: 100%; }
 
 .banner { background: var(--surface); border: 2px solid var(--ink); border-radius: 20px; padding: 0.8rem 1rem; display: flex; gap: 0.75rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .problem { background: #f9d4e2; }
@@ -296,10 +299,12 @@ body[data-page='you'] .meta-row { display: none; }
 }
 @media (min-width: 75rem) {
   body[data-page='family'] { --page: 72rem; }
-  body[data-page='family'] #content { grid-template-columns: minmax(0, 1fr) 24rem; grid-template-areas: 'widget cal' 'tasks cal'; grid-template-rows: auto 1fr; align-items: start; }
+  body[data-page='family'] #content { grid-template-columns: minmax(0, 1fr) 24rem; grid-template-areas: 'widget cal' 'tasks cal' 'advice cal' 'forward cal'; grid-template-rows: auto auto auto 1fr; align-items: start; }
   body[data-page='family'] .widget { grid-area: widget; }
   body[data-page='family'] .calendar { grid-area: cal; position: sticky; top: 1rem; }
   body[data-page='family'] .tasks { grid-area: tasks; }
+  body[data-page='family'] .advice { grid-area: advice; }
+  body[data-page='family'] .forward { grid-area: forward; }
 }
 
 /* ?view=widget: the widget alone, for a home screen. */
@@ -373,8 +378,21 @@ body[data-page='you'] .meta-row { display: none; }
 .setup-child > .btn, .setup-form > .btn { justify-self: start; }
 .form-error:empty { display: none; }
 .form-error { font-weight: 600; }
+/* #61: a missing answer is marked in more than colour, and the date field's calendar button shows focus too. */
+.setup-form input[aria-invalid='true']:not([type='radio']), .setup-form select[aria-invalid='true'] { border: 2px dashed var(--ink); }
+.choice:has(input[aria-invalid='true']) legend::after { content: ' · needed'; font-weight: 400; }
+.setup-form input[type='date']:focus-within { outline: 3px solid var(--ink); outline-offset: 3px; }
+.saved-note { font-weight: 600; }
 @media (prefers-color-scheme: dark) { .choice input { accent-color: #fff; } }
 .kid-phase { grid-column: 2; font-size: 0.88rem; font-weight: 600; }
+.kid-next { grid-column: 2; font-size: 0.88rem; line-height: 1.4; }
+.kid-next-note { display: block; color: var(--ink-2); }
+.kid-status { grid-column: 2; font-size: 0.88rem; font-weight: 600; }
+.kid-status.is-unknown { font-weight: 400; color: var(--ink-2); }
+.kid-final { grid-column: 2; font-size: 0.88rem; line-height: 1.35; }
+.kid-final.is-conflict, .final.is-conflict { font-weight: 700; border-left: 4px solid currentColor; padding-left: 0.5rem; }
+.final { margin: 0.75rem 0 0; } .prefs fieldset { border: 0; padding: 0; margin: 0.75rem 0; } .prefs legend { font-weight: 700; margin-bottom: 0.35rem; }
+.prefs .check { display: flex; gap: 0.5rem; align-items: center; min-height: 44px; } .prefs .time input { min-height: 44px; }
 
 /* The widget's short list (#74): attached under the child's row, its own tap target. */
 .kid-item { display: grid; }
@@ -402,7 +420,7 @@ body[data-page='you'] .meta-row { display: none; }
   .widget-head { flex-wrap: wrap; }
   .kid { grid-template-columns: 1fr; padding: 0.65rem 1.7rem 0.65rem 0.7rem; }
   .kid .avatar { display: none; }
-  .kid-change, .kid-phase, .kid-todo { grid-column: 1; }
+  .kid-change, .kid-phase, .kid-todo, .kid-final, .kid-status, .kid-next { grid-column: 1; }
   .kid-list { padding: 0.55rem 1.7rem 0.65rem 0.7rem; }
   .kid > *, .kid-list > * { min-width: 0; }
   .kid, .kid-list { overflow-wrap: anywhere; }
@@ -468,3 +486,25 @@ body[data-page='you'] .meta-row { display: none; }
 .drafts .suggest { font: inherit; text-align: left; color: var(--ink); background: var(--canvas); border: 1.5px dashed var(--ink-2); border-radius: 0.8rem; padding: 0.55rem 0.75rem; width: 100%; cursor: pointer; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 .drafts .suggest:hover { border-style: solid; }
 .draft-suggest-head .hint { font-weight: 400; }
+
+/* Area heads-ups (#67): plainer than the school's answer, so the two never read as one. */
+.advice { display: grid; gap: 0.6rem; min-width: 0; overflow-wrap: anywhere; }
+.advice h2 { font-size: 1.15rem; font-weight: 600; }
+.advice ul { display: grid; gap: 0.5rem; }
+.advice-item { background: var(--canvas); border: 2px dashed var(--line); border-radius: 18px; padding: 0.75rem 0.9rem; display: grid; gap: 0.3rem; justify-items: start; }
+.advice-item.is-conflict { border: 2px solid var(--ink); background: var(--surface); }
+.advice-badges { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.forward-rows { display: grid; gap: 0.35rem; padding-left: 1.1rem; list-style: disc; }
+
+/* Getting there, each way on its own (#66): bus leg and road advisories stack under the label. */
+.rows .leg { flex-direction: column; justify-content: flex-start; gap: 0.25rem; }
+.rows .leg dd { display: grid; gap: 0.35rem; margin: 0; text-align: left; font-weight: 400; }
+.leg .road { line-height: 1.4; }
+.leg .road .row-note { display: block; }
+.leg .road.is-recheck { color: var(--ink-2); }
+.travel-note { font-weight: 600; margin-top: 0.5rem; }
+
+/* The Hindi summary (#60), folded under the child's card. */
+.hindi { margin: 0.75rem 0; padding: 0.6rem 0.9rem; border-radius: 14px; background: var(--inner); }
+.hindi summary { cursor: pointer; font-weight: 600; }
+.hindi p { margin: 0.4rem 0 0; line-height: 1.6; }

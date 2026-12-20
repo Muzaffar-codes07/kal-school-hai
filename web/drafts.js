@@ -199,6 +199,7 @@ export function renderDrafts(pupil, day, { child = null, asOf = null } = {}) {
     for (const button of sendButtons) button.disabled = stale();
   };
   const clear = () => {
+    voice?.cancel(); // words still on their way must not refill a cleared draft
     reason.value = '';
     time.value = '';
     state.edited = false;
@@ -310,7 +311,7 @@ export function renderDrafts(pupil, day, { child = null, asOf = null } = {}) {
 
 // Voice for the reason (#64): only where the browser has speech recognition, only after the
 // parent has read where their voice may go, and always into the editable reason box.
-function renderVoice(reason, lang, changed, status) {
+export function renderVoice(reason, lang, changed, status) {
   const Speech = speechApi();
   if (!Speech) return null; // typing works everywhere
   const c = copy.drafts;
@@ -321,19 +322,25 @@ function renderVoice(reason, lang, changed, status) {
     h('div', { class: 'actions' },
       h('button', { type: 'button', class: 'btn small', onclick: () => { store.set(VOICE_KEY, true); note.hidden = true; start(); } }, c.voiceOk),
       h('button', { type: 'button', class: 'btn ghost small', onclick: () => { note.hidden = true; reason.focus(); } }, c.voiceNo)));
-  const stop = () => { rec?.stop(); };
+  // Stop cancels: abort() drops anything not yet delivered, and a late event from an old
+  // session is ignored, so a reason the parent has cleared is never filled again.
+  // Cancel keeps the status line, so "Copied" or "Cleared" stays after a hand-off.
+  const cancel = () => { const old = rec; rec = null; button.textContent = c.speak; old?.abort(); };
+  const stop = () => { cancel(); status.textContent = ''; };
   const start = () => {
-    rec = new Speech();
-    rec.lang = lang() === 'hi' ? 'hi-IN' : 'en-IN';
-    rec.interimResults = false;
-    rec.onresult = event => {
+    const mine = new Speech();
+    rec = mine;
+    mine.lang = lang() === 'hi' ? 'hi-IN' : 'en-IN';
+    mine.interimResults = false;
+    mine.onresult = event => {
+      if (rec !== mine) return;
       const said = [...event.results].map(r => r[0]?.transcript ?? '').join(' ');
       reason.value = [reason.value, said].map(s => s.trim()).filter(Boolean).join(' ').slice(0, MAX_REASON);
       changed();
     };
-    rec.onerror = () => { status.textContent = c.voiceFailed; };
-    rec.onend = () => { rec = null; button.textContent = c.speak; };
-    rec.start();
+    mine.onerror = () => { if (rec === mine) status.textContent = c.voiceFailed; };
+    mine.onend = () => { if (rec !== mine) return; rec = null; button.textContent = c.speak; };
+    mine.start();
     button.textContent = c.stop;
     status.textContent = c.listening;
   };
@@ -343,5 +350,7 @@ function renderVoice(reason, lang, changed, status) {
     note.hidden = false; // the provider note comes before the first use
     return undefined;
   });
-  return h('div', { class: 'voice' }, button, note);
+  const box = h('div', { class: 'voice' }, button, note);
+  box.cancel = cancel;
+  return box;
 }

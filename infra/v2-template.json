@@ -1,0 +1,353 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Transform": "AWS::Serverless-2016-10-31",
+  "Description": "Kal School Hai? v2 API for an isolated test stack. Its own table and one role per job. It shares nothing with template.yaml, the stack that serves families.",
+  "Parameters": {
+    "OrderWriterArn": {
+      "Type": "String",
+      "Default": "",
+      "NoEcho": true,
+      "AllowedPattern": "^$|^arn:aws:iam::[0-9]{12}:(role|user)/[A-Za-z0-9+=,.@_/-]+$",
+      "ConstraintDescription": "Empty, or one exact IAM role or user ARN. No wildcards.",
+      "Description": "Who may write official orders. Contains the account number, so never commit it. Empty means the role is not created."
+    },
+    "TrafficWriterArn": {
+      "Type": "String",
+      "Default": "",
+      "NoEcho": true,
+      "AllowedPattern": "^$|^arn:aws:iam::[0-9]{12}:(role|user)/[A-Za-z0-9+=,.@_/-]+$",
+      "ConstraintDescription": "Empty, or one exact IAM role or user ARN. No wildcards.",
+      "Description": "Who may write reviewed road bulletins. Contains the account number, so never commit it. Empty means the role is not created."
+    },
+    "PublicWriterArn": {
+      "Type": "String",
+      "Default": "",
+      "NoEcho": true,
+      "AllowedPattern": "^$|^arn:aws:iam::[0-9]{12}:(role|user)/[A-Za-z0-9+=,.@_/-]+$",
+      "ConstraintDescription": "Empty, or one exact IAM role or user ARN. No wildcards.",
+      "Description": "Who may write news and weather. Contains the account number, so never commit it. Empty means the role is not created."
+    },
+    "ReviewModelId": {
+      "Type": "String",
+      "Default": "",
+      "Description": "Bedrock model or inference profile for the private notice assistant. Empty means no assistant."
+    },
+    "ReviewModelArn": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^arn:aws:bedrock:[a-z0-9-]+:[0-9]{0,12}:(foundation-model|inference-profile|application-inference-profile)/[A-Za-z0-9._:-]+$",
+      "ConstraintDescription": "Empty, or exactly one Bedrock model or inference profile ARN. No wildcards and no lists.",
+      "Description": "The one ARN the chosen model needs. Required with ReviewModelId. A cross-region inference profile needs a separate review."
+    }
+  },
+  "Rules": {
+    "AssistantNeedsOneModelArn": {
+      "RuleCondition": {"Fn::Not": [{"Fn::Equals": [{"Ref": "ReviewModelId"}, ""]}]},
+      "Assertions": [{
+        "Assert": {"Fn::Not": [{"Fn::Equals": [{"Ref": "ReviewModelArn"}, ""]}]},
+        "AssertDescription": "Set ReviewModelArn to the one model ARN when ReviewModelId is set."
+      }]
+    }
+  },
+  "Conditions": {
+    "HasOrderWriter": {
+      "Fn::Not": [{"Fn::Equals": [{"Ref": "OrderWriterArn"}, ""]}]
+    },
+    "HasTrafficWriter": {
+      "Fn::Not": [{"Fn::Equals": [{"Ref": "TrafficWriterArn"}, ""]}]
+    },
+    "HasPublicWriter": {
+      "Fn::Not": [{"Fn::Equals": [{"Ref": "PublicWriterArn"}, ""]}]
+    },
+    "HasNoticeAssistant": {
+      "Fn::And": [
+        {"Fn::Not": [{"Fn::Equals": [{"Ref": "ReviewModelId"}, ""]}]},
+        {"Fn::Not": [{"Fn::Equals": [{"Ref": "ReviewModelArn"}, ""]}]}
+      ]
+    }
+  },
+  "Resources": {
+    "Table": {
+      "Type": "AWS::DynamoDB::Table",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "BillingMode": "PAY_PER_REQUEST",
+        "AttributeDefinitions": [{"AttributeName": "PK", "AttributeType": "S"}, {"AttributeName": "SK", "AttributeType": "S"}],
+        "KeySchema": [{"AttributeName": "PK", "KeyType": "HASH"}, {"AttributeName": "SK", "KeyType": "RANGE"}]
+      }
+    },
+    "ApiBoundary": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "The most the v2 API can ever do: this table and its own log group. Its role narrows this further",
+        "PolicyDocument": {"Version": "2012-10-17", "Statement": [
+          {"Sid": "OwnLogGroupOnly", "Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"], "Resource": {"Fn::GetAtt": ["ApiLogs", "Arn"]}},
+          {"Sid": "ThisTableOnly", "Effect": "Allow", "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:ConditionCheckItem"], "Resource": {"Fn::GetAtt": ["Table", "Arn"]}}
+        ]}
+      }
+    },
+    "AdminBoundary": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "The most the policy admin can ever do: this table and its own log group. Its role narrows this further",
+        "PolicyDocument": {"Version": "2012-10-17", "Statement": [
+          {"Sid": "OwnLogGroupOnly", "Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"], "Resource": {"Fn::GetAtt": ["AdminLogs", "Arn"]}},
+          {"Sid": "ThisTableOnly", "Effect": "Allow", "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:ConditionCheckItem"], "Resource": {"Fn::GetAtt": ["Table", "Arn"]}}
+        ]}
+      }
+    },
+    "AssistantBoundary": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Condition": "HasNoticeAssistant",
+      "Properties": {
+        "Description": "The most the notice assistant can ever do: one model and its own log group. No table",
+        "PolicyDocument": {"Version": "2012-10-17", "Statement": [
+          {"Sid": "OwnLogGroupOnly", "Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"], "Resource": {"Fn::GetAtt": ["AssistantLogs", "Arn"]}},
+          {"Sid": "OneModelOnly", "Effect": "Allow", "Action": ["bedrock:InvokeModel"], "Resource": {"Ref": "ReviewModelArn"}}
+        ]}
+      }
+    },
+    "Api": {
+      "Type": "AWS::Serverless::HttpApi",
+      "Properties": {
+        "CorsConfiguration": {
+          "AllowOrigins": ["http://127.0.0.1:4175", "http://localhost:4175"],
+          "AllowMethods": ["GET", "POST"],
+          "AllowHeaders": ["content-type"],
+          "ExposeHeaders": ["x-request-id"]
+        },
+        "DefaultRouteSettings": {"ThrottlingRateLimit": 10, "ThrottlingBurstLimit": 20},
+        "Auth": {"EnableIamAuthorizer": true}
+      }
+    },
+    "ApiFunction": {
+      "Type": "AWS::Serverless::Function",
+      "Properties": {
+        "Description": "Families and reviewers. Can't change a policy or a feed, and can't call a model",
+        "CodeUri": "..",
+        "Handler": "src/api/v2.handler",
+        "Runtime": "nodejs22.x",
+        "Architectures": ["arm64"],
+        "MemorySize": 256,
+        "Timeout": 10,
+        "LoggingConfig": {"LogGroup": {"Ref": "ApiLogs"}},
+        "PermissionsBoundary": {"Ref": "ApiBoundary"},
+        "Environment": {"Variables": {"KSH_V2_TABLE": {"Ref": "Table"}}},
+        "Policies": [
+          {
+            "Statement": [
+              {
+                "Sid": "ReadPolicyFeedsAndMarker",
+                "Effect": "Allow",
+                "Action": ["dynamodb:GetItem"],
+                "Resource": {"Fn::GetAtt": ["Table", "Arn"]},
+                "Condition": {
+                  "ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["POLICY#*", "PUBLIC#*", "ORDER#*", "TRAFFIC#*", "TABLE#GENERATION"]},
+                  "Null": {"dynamodb:LeadingKeys": "false"}
+                }
+              },
+              {
+                "Sid": "CheckPolicyAndMarkerWhilePublishing",
+                "Effect": "Allow",
+                "Action": ["dynamodb:ConditionCheckItem"],
+                "Resource": {"Fn::GetAtt": ["Table", "Arn"]},
+                "Condition": {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["POLICY#*", "TABLE#GENERATION"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
+              },
+              {
+                "Sid": "ReadAndWriteSchoolsAndReceipts",
+                "Effect": "Allow",
+                "Action": ["dynamodb:GetItem", "dynamodb:PutItem"],
+                "Resource": {"Fn::GetAtt": ["Table", "Arn"]},
+                "Condition": {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["SCHOOL#*", "REQUEST#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
+              },
+              {
+                "Sid": "UpdateDrafts",
+                "Effect": "Allow",
+                "Action": ["dynamodb:UpdateItem"],
+                "Resource": {"Fn::GetAtt": ["Table", "Arn"]},
+                "Condition": {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["SCHOOL#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
+              }
+            ]
+          }
+        ],
+        "Events": {
+          "Status": {"Type": "HttpApi", "Properties": {"ApiId": {"Ref": "Api"}, "Method": "GET", "Path": "/v2/schools/{schoolId}/status"}},
+          "Plans": {"Type": "HttpApi", "Properties": {"ApiId": {"Ref": "Api"}, "Method": "POST", "Path": "/v2/schools/{schoolId}/plans/resolve"}},
+          "Evidence": {
+            "Type": "HttpApi",
+            "Properties": {"ApiId": {"Ref": "Api"}, "Method": "GET", "Path": "/v2/schools/{schoolId}/revisions/{revision}/evidence/{clauseId}"}
+          },
+          "CreateNotice": {
+            "Type": "HttpApi",
+            "Properties": {"ApiId": {"Ref": "Api"}, "Method": "POST", "Path": "/v2/schools/{schoolId}/notices", "Auth": {"Authorizer": "AWS_IAM"}}
+          },
+          "ReadNotice": {
+            "Type": "HttpApi",
+            "Properties": {"ApiId": {"Ref": "Api"}, "Method": "GET", "Path": "/v2/schools/{schoolId}/notices/{noticeId}", "Auth": {"Authorizer": "AWS_IAM"}}
+          },
+          "PublishNotice": {
+            "Type": "HttpApi",
+            "Properties": {
+              "ApiId": {"Ref": "Api"},
+              "Method": "POST",
+              "Path": "/v2/schools/{schoolId}/notices/{noticeId}/publish",
+              "Auth": {"Authorizer": "AWS_IAM"}
+            }
+          }
+        }
+      }
+    },
+    "PolicyAdminFunction": {
+      "Type": "AWS::Serverless::Function",
+      "Properties": {
+        "Description": "Private: no route and no URL. Activates a reviewed policy and nothing else",
+        "CodeUri": "..",
+        "Handler": "src/api/policy-admin.handler",
+        "Runtime": "nodejs22.x",
+        "Architectures": ["arm64"],
+        "MemorySize": 256,
+        "Timeout": 10,
+        "LoggingConfig": {"LogGroup": {"Ref": "AdminLogs"}},
+        "PermissionsBoundary": {"Ref": "AdminBoundary"},
+        "Environment": {"Variables": {"KSH_V2_TABLE": {"Ref": "Table"}}},
+        "Policies": [
+          {
+            "Statement": [
+              {
+                "Sid": "WritePolicies",
+                "Effect": "Allow",
+                "Action": ["dynamodb:PutItem"],
+                "Resource": {"Fn::GetAtt": ["Table", "Arn"]},
+                "Condition": {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["POLICY#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
+              },
+              {
+                "Sid": "CheckMarker",
+                "Effect": "Allow",
+                "Action": ["dynamodb:ConditionCheckItem"],
+                "Resource": {"Fn::GetAtt": ["Table", "Arn"]},
+                "Condition": {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["TABLE#GENERATION"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "NoticeAssistantFunction": {
+      "Type": "AWS::Serverless::Function",
+      "Properties": {
+        "Description": "Private: no route and no URL. Suggests notes for a human reviewer. No table access",
+        "CodeUri": "..",
+        "Handler": "src/api/notice-assistant.handler",
+        "Runtime": "nodejs22.x",
+        "Architectures": ["arm64"],
+        "MemorySize": 256,
+        "Timeout": 60,
+        "LoggingConfig": {"LogGroup": {"Ref": "AssistantLogs"}},
+        "PermissionsBoundary": {"Ref": "AssistantBoundary"},
+        "Environment": {"Variables": {"KSH_REVIEW_MODEL_ID": {"Ref": "ReviewModelId"}}},
+        "Policies": [{"Statement": [{"Sid": "CallTheReviewModel", "Effect": "Allow", "Action": ["bedrock:InvokeModel"], "Resource": {"Ref": "ReviewModelArn"}}]}]
+      },
+      "Condition": "HasNoticeAssistant"
+    },
+    "OrderWriterRole": {
+      "Type": "AWS::IAM::Role",
+      "Condition": "HasOrderWriter",
+      "Properties": {
+        "Description": "Writes ORDER# records only. No reads and no other partition",
+        "AssumeRolePolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"AWS": {"Ref": "OrderWriterArn"}}, "Action": "sts:AssumeRole"}]},
+        "Policies": [
+          {
+            "PolicyName": "write-one-feed",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Sid": "WriteOwnFeed",
+                  "Effect": "Allow",
+                  "Action": ["dynamodb:PutItem"],
+                  "Resource": {"Fn::GetAtt": ["Table", "Arn"]},
+                  "Condition": {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["ORDER#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "TrafficWriterRole": {
+      "Type": "AWS::IAM::Role",
+      "Condition": "HasTrafficWriter",
+      "Properties": {
+        "Description": "Writes TRAFFIC# records only. No reads and no other partition",
+        "AssumeRolePolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"AWS": {"Ref": "TrafficWriterArn"}}, "Action": "sts:AssumeRole"}]},
+        "Policies": [
+          {
+            "PolicyName": "write-one-feed",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Sid": "WriteOwnFeed",
+                  "Effect": "Allow",
+                  "Action": ["dynamodb:PutItem"],
+                  "Resource": {"Fn::GetAtt": ["Table", "Arn"]},
+                  "Condition": {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["TRAFFIC#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "PublicWriterRole": {
+      "Type": "AWS::IAM::Role",
+      "Condition": "HasPublicWriter",
+      "Properties": {
+        "Description": "Writes PUBLIC# records only. No reads and no other partition",
+        "AssumeRolePolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"AWS": {"Ref": "PublicWriterArn"}}, "Action": "sts:AssumeRole"}]},
+        "Policies": [
+          {
+            "PolicyName": "write-one-feed",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Sid": "WriteOwnFeed",
+                  "Effect": "Allow",
+                  "Action": ["dynamodb:PutItem"],
+                  "Resource": {"Fn::GetAtt": ["Table", "Arn"]},
+                  "Condition": {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["PUBLIC#*"]}, "Null": {"dynamodb:LeadingKeys": "false"}}
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "ApiLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {"RetentionInDays": 7}
+    },
+    "AdminLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {"RetentionInDays": 7}
+    },
+    "AssistantLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Condition": "HasNoticeAssistant",
+      "Properties": {"RetentionInDays": 7}
+    }
+  },
+  "Outputs": {
+    "ApiUrl": {
+      "Value": {"Fn::Sub": "https://${Api}.execute-api.${AWS::Region}.amazonaws.com"}
+    },
+    "TableName": {
+      "Value": {"Ref": "Table"}
+    },
+    "PolicyAdminName": {
+      "Value": {"Ref": "PolicyAdminFunction"}
+    }
+  }
+}

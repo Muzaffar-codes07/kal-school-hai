@@ -17,6 +17,7 @@
     "test:races": "node tests/integration/check-races.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1193.0",
     "@aws-sdk/client-dynamodb": "^3.1193.0",
     "@aws-sdk/lib-dynamodb": "^3.1193.0"
   },

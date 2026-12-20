@@ -9,11 +9,15 @@ import { h } from './dom.js';
 
 const ANSWERS = ['YES', 'NO', 'UNKNOWN'];
 const REFS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const SAVED_KEY = 'ksh:setup-saved';
+// Saving reloads the page: this page load says, on every redraw, that the family was saved.
+const saved = store.get(SAVED_KEY) === true;
+if (saved) store.set(SAVED_KEY, null);
 
 // A new family must not inherit what the last one saw or ticked.
 function forgetPlans() {
   try {
-    for (const key of Object.keys(localStorage)) if (/^ksh:(seen|read|shown|ticks|mine|last|marks|changes):/.test(key)) localStorage.removeItem(key);
+    for (const key of Object.keys(localStorage)) if (/^ksh:(seen|read|shown|ticks|mine|last|marks|changes|advice):/.test(key)) localStorage.removeItem(key);
   } catch { /* storage blocked: nothing was kept */ }
 }
 
@@ -52,6 +56,32 @@ function childFields(child, n, onRemove, canRemove) {
     }, copy.setup.remove.replace(' {name}', '')));
 }
 
+// What a child's details still need, in form order, so the first gap gets focus (#61).
+export function missingFields(child) {
+  return [
+    !child?.name && 'name',
+    !(Number.isInteger(child?.grade) && child.grade >= 1 && child.grade <= 12) && 'grade',
+    !ANSWERS.includes(child?.lessonScheduled) && 'lessons',
+    !ANSWERS.includes(child?.exam?.scheduled) && 'test',
+    !/^\d{4}-\d{2}-\d{2}$/.test(child?.exam?.originalDate ?? '') && 'date',
+  ].filter(Boolean);
+}
+
+// The controls for one field of one child: radios for an answer, else the single control.
+const controlsFor = (form, ref, field) => (field === 'lessons' || field === 'test'
+  ? [...form.querySelectorAll(`input[name="s-${ref}-${field}"]`)]
+  : [form.querySelector(`#s-${ref}-${field}`)].filter(Boolean));
+
+// "a, b and c"
+const listOf = words => (words.length > 1 ? `${words.slice(0, -1).join(', ')}${copy.setup.and}${words.at(-1)}` : words[0] ?? '');
+
+// The message for the gaps, naming each child and what it needs.
+export function gapsMessage(children) {
+  const gaps = children.map((child, i) => ({ n: i + 1, ref: child.ref, fields: missingFields(child) })).filter(g => g.fields.length);
+  const text = gaps.map(g => fill(copy.setup.missing, { n: g.n, fields: listOf(g.fields.map(f => copy.setup.fields[f])) })).join(' ');
+  return { gaps, text };
+}
+
 // Read the form back into the family shape, then let parseFamily decide if it is usable.
 function readForm(form) {
   const children = [...form.querySelectorAll('.setup-child')].map(set => {
@@ -70,25 +100,32 @@ function readForm(form) {
 
 export function renderSetup() {
   const panel = h('section', { class: 'panel setup', 'aria-labelledby': 'p-family' });
-  const showSummary = () => {
-    panel.replaceChildren(
+  const showSummary = (justSaved = false) => {
+    panel.replaceChildren(...[
       h('h2', { id: 'p-family' }, copy.setup.heading),
+      justSaved && h('p', { class: 'saved-note', role: 'status' }, copy.setup.saved),
       h('p', { class: 'muted' }, isReplayFamily ? copy.setup.replay : copy.setup.own),
       h('div', { class: 'actions' },
-        h('button', { type: 'button', class: 'btn', onclick: showForm }, copy.setup.edit),
-        !isReplayFamily && h('button', { type: 'button', class: 'btn ghost', onclick: useReplayFamily }, copy.setup.useReplay)));
+        h('button', { type: 'button', class: 'btn', onclick: () => showForm() }, copy.setup.edit),
+        !isReplayFamily && h('button', { type: 'button', class: 'btn ghost', onclick: useReplayFamily }, copy.setup.useReplay)),
+    ].filter(Boolean));
   };
   const showForm = () => {
     let draft = pupils.map(p => ({ ...p, exam: { ...p.exam } }));
     const status = h('p', { class: 'form-error', role: 'alert' });
+    const said = h('p', { class: 'visually-hidden', role: 'status' }); // removals, said politely
+    const alertWith = text => { status.textContent = ''; setTimeout(() => { status.textContent = text; }, 50); };
     const list = h('div', { class: 'setup-list' });
     const form = h('form', { class: 'setup-form', novalidate: true });
     const draw = focusLast => {
       draft = readForm(form).children.length ? readForm(form).children : draft; // keep what was typed
       list.replaceChildren(...draft.map((child, i) => childFields(child, i + 1, () => {
+        const who = readForm(form).children[i]?.name || fill(copy.setup.child, { n: i + 1 });
         draft = readForm(form).children.filter(c => c.ref !== child.ref);
         list.replaceChildren(); draw();
-        list.querySelector('input')?.focus();
+        said.textContent = fill(copy.setup.removed, { who });
+        // Focus the child that took its place, or the last one.
+        list.children[Math.min(i, list.children.length - 1)]?.querySelector('input')?.focus();
       }, draft.length > 1)));
       add.hidden = draft.length >= MAX_CHILDREN;
       if (focusLast) list.lastElementChild.querySelector('input').focus();
@@ -100,21 +137,38 @@ export function renderSetup() {
       draft.push({ ref, name: '', grade: null, lessonScheduled: null, exam: { kind: 'UNIT', originalDate: '', scheduled: null } });
       list.replaceChildren(); draw(true);
     } }, copy.setup.add);
+    // A field the parent changes is no longer marked as missing.
+    const settle = event => {
+      const el = event.target;
+      const group = el.type === 'radio' ? form.querySelectorAll(`input[name="${el.name}"]`) : [el];
+      group.forEach(x => x.removeAttribute('aria-invalid'));
+    };
+    form.addEventListener('input', settle);
+    form.addEventListener('change', settle);
     form.addEventListener('submit', event => {
       event.preventDefault();
       const family = readForm(form);
-      if (!parseFamily(family)) { status.textContent = copy.setup.invalid; return; }
+      form.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
+      const { gaps, text } = gapsMessage(family.children);
+      if (gaps.length) {
+        for (const g of gaps) for (const f of g.fields) controlsFor(form, g.ref, f).forEach(el => el.setAttribute('aria-invalid', 'true'));
+        alertWith(text);
+        controlsFor(form, gaps[0].ref, gaps[0].fields[0])[0]?.focus();
+        return;
+      }
+      if (!parseFamily(family)) { alertWith(copy.setup.invalid); return; }
+      store.set(SAVED_KEY, true);
       store.set(FAMILY_KEY, family);
       forgetPlans();
       location.reload();
     });
-    form.append(list, add, status, h('div', { class: 'actions' },
+    form.append(list, add, status, said, h('div', { class: 'actions' },
       h('button', { type: 'submit', class: 'btn' }, copy.setup.save),
       h('button', { type: 'button', class: 'btn ghost', onclick: () => { showSummary(); panel.querySelector('button').focus(); } }, copy.setup.cancel)));
     panel.replaceChildren(h('h2', { id: 'p-family' }, copy.setup.heading), form);
     draw();
     list.querySelector('input').focus();
   };
-  showSummary();
+  showSummary(saved);
   return panel;
 }

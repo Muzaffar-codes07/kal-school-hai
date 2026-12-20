@@ -16,7 +16,7 @@ async function commit(store, command) {
   try {
     return await store.commitRevision(command);
   } catch (error) {
-    if (!['STALE_DRAFT', 'STALE_REVISION', 'STORE_UNAVAILABLE'].includes(error.code)) throw error;
+    if (!['STALE_DRAFT', 'STALE_REVISION', 'STALE_POLICY', 'STORE_UNAVAILABLE'].includes(error.code)) throw error;
     const saved = await store.readReceipt(command);
     if (saved) return saved;
     throw error;

@@ -97,3 +97,35 @@ aws logs filter-log-events --log-group-name "$GROUP" --filter-pattern '"<request
 In Git Bash on Windows, run `export MSYS_NO_PATHCONV=1` first.
 
 To delete everything: `sam delete --stack-name kal-school-hai --region ap-southeast-2`.
+
+## v2 test stack
+
+**Not deployed, and not checked on AWS yet.** `v2-template.json` is a separate stack for the [v2 contract](../contracts/v2/AWS.md). It has its own table and shares nothing with `template.yaml`. It is JSON so that `npm test` can read it without a YAML package.
+
+| Role | May do |
+|---|---|
+| API | Read policies, feeds, schools, receipts and the marker. Write schools and receipts |
+| Policy admin, no route | Write `POLICY#` and check the marker |
+| Order, road and news writers | Write `ORDER#`, `TRAFFIC#` or `PUBLIC#`, each only its own |
+| Notice assistant, no route | Call the chosen Bedrock model. No table |
+
+Each function also has a permissions boundary: the most it can ever do, whatever its role says. It caps the log writes SAM adds on its own to the function's own log group. The table is kept if the stack is deleted or the table replaced. Writer and model inputs take one exact ARN each: no wildcards and no lists.
+
+Deploy in this order, so nothing else can write to the table before it is marked:
+
+1. Deploy with every writer input empty and the assistant off. Only the API and the policy admin exist.
+2. Mark the table and create each campus. The marker goes in as pending, the table is scanned again, and only then does it become ready. If anything else got in, the marker is withdrawn and the table refused.
+3. Deploy again with the writer ARNs that need to exist. Then run the role check.
+
+```sh
+sam validate --lint --template infra/v2-template.json
+sam build -t infra/v2-template.json
+sam deploy --stack-name kal-school-hai-v2 --region ap-southeast-2 --capabilities CAPABILITY_IAM --resolve-s3
+KSH_V2_TABLE=<TableName> node infra/init-v2.mjs <schoolId>
+sam deploy --stack-name kal-school-hai-v2 --region ap-southeast-2 --capabilities CAPABILITY_IAM --resolve-s3 \
+  --parameter-overrides OrderWriterArn=<arn> TrafficWriterArn=<arn> PublicWriterArn=<arn>
+```
+
+The notice assistant needs both `ReviewModelId` and `ReviewModelArn`. Leave both empty to keep it off.
+
+Still to verify with real identities: each writer is refused on the other partitions, the policy admin on `SCHOOL#`, unsigned calls on the three reviewer routes, and every v2 route while the marker is missing.

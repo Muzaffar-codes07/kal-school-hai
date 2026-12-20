@@ -34,7 +34,7 @@ Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {
   clipboard: { writeText: async t => { if (refuse) throw new Error('refused'); clipboard = t; } },
   share: async ({ text }) => { shared = text; },
 } });
-globalThis.SpeechRecognition = class { start() { speech = this; } stop() {} };
+globalThis.SpeechRecognition = class { start() { speech = this; } stop() {} abort() { this.aborted = true; } };
 let speech = null;
 
 const { renderDrafts, addReason, suggestReasons, needsSampleMark, outgoingText } = await import('./drafts.js');
@@ -379,4 +379,20 @@ test('an edited draft is never sent as a different letter from the one chosen', 
   page.pick('lang', 'hi');
   await page.press(copy.copy);
   assert.equal(clipboard, null);
+});
+
+// Codex's review of #103: speaking, then Clear (or Copy), must not refill the empty draft.
+test('words still on their way after Clear or Copy never refill the draft', async () => {
+  for (const how of [copy.clear, copy.copy]) {
+    const page = open();
+    page.type(page.reason, 'Thick fog here');
+    await page.press(copy.speak);
+    await page.press(copy.voiceOk);
+    const late = speech;
+    await page.press(how);
+    assert.equal(late.aborted, true, how);
+    late.onresult({ results: [[{ transcript: 'and the car is slow' }]] });
+    assert.equal(page.reason.value, '', how);
+    assert.doesNotMatch(page.letter.value, /car is slow/, how);
+  }
 });

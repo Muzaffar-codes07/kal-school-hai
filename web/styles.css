@@ -299,11 +299,12 @@ body[data-page='you'] .meta-row { display: none; }
 }
 @media (min-width: 75rem) {
   body[data-page='family'] { --page: 72rem; }
-  body[data-page='family'] #content { grid-template-columns: minmax(0, 1fr) 24rem; grid-template-areas: 'widget cal' 'tasks cal' 'advice cal'; grid-template-rows: auto auto 1fr; align-items: start; }
+  body[data-page='family'] #content { grid-template-columns: minmax(0, 1fr) 24rem; grid-template-areas: 'widget cal' 'tasks cal' 'advice cal' 'forward cal'; grid-template-rows: auto auto auto 1fr; align-items: start; }
   body[data-page='family'] .widget { grid-area: widget; }
   body[data-page='family'] .calendar { grid-area: cal; position: sticky; top: 1rem; }
   body[data-page='family'] .tasks { grid-area: tasks; }
   body[data-page='family'] .advice { grid-area: advice; }
+  body[data-page='family'] .forward { grid-area: forward; }
 }
 
 /* ?view=widget: the widget alone, for a home screen. */
@@ -484,3 +485,5 @@ body[data-page='you'] .meta-row { display: none; }
 .advice ul { display: grid; gap: 0.5rem; }
 .advice-item { background: var(--canvas); border: 2px dashed var(--line); border-radius: 18px; padding: 0.75rem 0.9rem; display: grid; gap: 0.3rem; justify-items: start; }
 .advice-item.is-conflict { border: 2px solid var(--ink); background: var(--surface); }
+.advice-badges { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.forward-rows { display: grid; gap: 0.35rem; padding-left: 1.1rem; list-style: disc; }

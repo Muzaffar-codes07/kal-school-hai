@@ -374,6 +374,8 @@ export const profile = {
 // Area heads-ups (#67, #70, #66), sample until #68. Each topic is a fixed code: an item is
 // never free text. campus: only fits a day a child goes in. conflict: an order that can
 // disagree with the school's answer, so it always shows and can't be hidden.
+export { forward } from './copy-forward.js';
+
 export const advice = {
   heading: 'Area heads-ups',
   note: 'Not from the school, and they never change its answer. Each says who issued it and until when.',
@@ -389,9 +391,14 @@ export const advice = {
   more: 'Show {n} more',
   and: ' and ',
   conflictLabel: 'Differs from the school',
-  conflict: 'The school’s answer for {names} says otherwise. Ask the school before you go.',
+  conflict: 'The school’s answer for {names} says otherwise. Check both sources before you go.',
+  checkSchool: 'Not from your school. Check with the school.',
+  badges: { official: 'Official', news: 'News, not from your school' },
+  scopes: { city: 'Whole city', district: 'This district', area: 'Near the school' },
+  open: 'Open the source',
+  failed: 'Couldn’t check {names}. Nothing is assumed from it.',
   delay: 'Delays of about {n} min reported.',
-  issuers: { weatherService: 'weather service', trafficPolice: 'traffic police', districtAdmin: 'district administration', airBoard: 'air quality board' },
+  issuers: { weatherService: 'weather service', trafficPolice: 'traffic police', districtAdmin: 'district administration', airBoard: 'air quality board', cityNews: 'city news desk' },
   topics: {
     fog: { title: 'Dense fog warning', action: 'Allow extra time for the trip.', campus: true },
     cold: { title: 'Cold wave warning', action: 'Warm layers for the trip and the school day.', campus: true },

@@ -10,9 +10,30 @@
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Mukta:wght@600&display=swap">
+  <!-- Fonts load without holding up the page: a pending stylesheet stops every script from
+       running, so the plan would wait for Google. Text shows in the fallback font until then. -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Mukta:wght@600&display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.js"></script>
+  <!-- Every module app.js imports, fetched at once rather than one import level at a time.
+       web/preload.test.mjs keeps this list in step with the imports. -->
+  <link rel="modulepreload" href="config.js">
+  <link rel="modulepreload" href="family.js">
+  <link rel="modulepreload" href="copy.js">
+  <link rel="modulepreload" href="copy-forward.js">
+  <link rel="modulepreload" href="view.js">
+  <link rel="modulepreload" href="dom.js">
+  <link rel="modulepreload" href="calendar.js">
+  <link rel="modulepreload" href="api.js">
+  <link rel="modulepreload" href="store.js">
+  <link rel="modulepreload" href="prepare.js">
+  <link rel="modulepreload" href="sample.js">
+  <link rel="modulepreload" href="forward.js">
+  <link rel="modulepreload" href="advice.js">
+  <link rel="modulepreload" href="drafts.js">
+  <link rel="modulepreload" href="setup.js">
+  <link rel="modulepreload" href="widget.js">
+  <link rel="modulepreload" href="why.js">
 </head>
 <body>
   <a class="skip" href="#view-title">Skip to the plan</a>

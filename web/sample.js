@@ -23,3 +23,38 @@ export const sampleAdvice = [
   { id: 'cold', reason: 'cold', issuer: 'weatherService', at: '06:00', until: '18:00' },
   { id: 'road', reason: 'roadClosed', issuer: 'trafficPolice', at: '07:30', until: '12:00', kind: 'late' },
 ];
+
+// News and official feeds (#65), SAMPLE until #68: generic sources, no links, nothing real.
+// sampleSources is the allow-list: kind, expiry (ttl) and how old a feed may be (maxAge), in
+// minutes, and the hosts a link may point to. Code alerts above count as official.
+export const sampleSources = {
+  weatherService: { kind: 'official' }, trafficPolice: { kind: 'official' }, airBoard: { kind: 'official' },
+  districtAdmin: { kind: 'official', ttl: 720, maxAge: 180, hosts: [] },
+  cityNews: { kind: 'news', ttl: 360, maxAge: 120, hosts: [] },
+};
+export const sampleFeeds = [
+  { source: 'districtAdmin', fetchedAt: '07:35', items: [] },
+  { source: 'cityNews', fetchedAt: '07:40', items: [{ id: 'n1', headline: 'Fog slows morning traffic on main roads', at: '07:20', scope: 'city' }] },
+];
+
+// Forwarded notice check (#72), SAMPLE until A publishes the trusted list and the comparison.
+// Each notice the school published, the file name it was published under, its fingerprint
+// (SHA-256 of the school's own PDF; null until computed, so it matches nothing) and its
+// clauses: [id, topic, from, through, classes]. Kept in step with contracts/notices by a test.
+// The campus token and Apr–Mar academic periods below are fictional reviewed-index fixtures.
+// They establish no real school's calendar. A must supply reviewed scope in production.
+export const sampleNoticeIndex = {
+  campusId: 'sample-campus',
+  revision: 2, // the plan revision this list was made for
+  notices: [
+    { document: 'S14', schoolId: 'sanskriti', campusId: 'sample-campus', period: { from: '2025-04-01', through: '2026-03-31', sample: true }, issued: '2025-12-14', file: 'DECEMBER 14,2025.pdf', digest: null, clauses: [
+      ['S14-lessons', 'lessons', '2025-12-15', '2025-12-15', [1, 2, 3, 4, 5, 6, 7, 8, 9, 11]], ['S14-exam', 'exam', '2025-12-15', '2025-12-15', [8]],
+      ['S14-onlineAttendance', 'onlineAttendance', '2025-12-15', '2025-12-15', [1, 2, 3, 4, 5, 6, 7, 8, 9, 11]]] },
+    { document: 'S18', schoolId: 'sanskriti', campusId: 'sample-campus', period: { from: '2025-04-01', through: '2026-03-31', sample: true }, issued: '2026-01-18', file: 'January18.pdf', digest: null, clauses: [
+      ['S18-lessons', 'lessons', '2026-01-19', '2026-01-22', [1, 2, 3, 4, 5, 6, 7, 8, 9, 11]], ['S18-exam', 'exam', '2026-01-19', '2026-01-22', [8]]] },
+    { document: 'S20', schoolId: 'sanskriti', campusId: 'sample-campus', period: { from: '2025-04-01', through: '2026-03-31', sample: true }, issued: '2026-01-20', file: 'JAN 20_School _Offline Class Advisory.pdf', digest: null, clauses: [
+      ['S20-junior', 'lessons', '2026-01-21', '2026-01-22', [1, 2, 3, 4, 5]], ['S20-request', 'request', '2026-01-21', '2026-01-22', [1, 2, 3, 4, 5]],
+      ['S20-senior', 'lessons', '2026-01-21', '2026-01-22', [6, 7, 8, 9, 11]], ['S20-exam', 'exam', '2026-01-21', '2026-01-22', [8]],
+      ['S20-transport', 'transport', '2026-01-21', '2026-01-22', [1, 2, 3, 4, 5, 6, 7, 8, 9, 11]]] },
+  ],
+};

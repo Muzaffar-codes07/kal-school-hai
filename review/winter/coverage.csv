@@ -1,0 +1,45 @@
+clause_id,for,topic,in_scenarios,alone_for_every_class,drop_is_noticed,coverage
+B092-01,family,lessons,NOI-1a,yes,yes,SCENARIO
+B092-02,family,lessons,NOI-1d,yes,yes,SCENARIO
+B092-03,family,lesson_start,NOI-1d,yes,yes,SCENARIO
+B092-04,family,lesson_end,NOI-1d,yes,yes,SCENARIO
+B092-05,family,lessons,NOI-1b,yes,yes,SCENARIO
+B092-06,family,lesson_start,NOI-1b,yes,yes,SCENARIO
+B092-07,family,lesson_end,NOI-1b,yes,yes,SCENARIO
+B092-08,family,lessons,NOI-1c NOI-2 GRD-3 GRD-4 PRB-GRD-ANCHOR PRB-GRD-SOURCE PRB-SEQ-ONE PRB-SEQ-BUS,yes,yes,SCENARIO
+B092-09,family,lesson_start,NOI-1c NOI-2 GRD-3 GRD-4 PRB-GRD-ANCHOR PRB-GRD-SOURCE PRB-GRD-LOST PRB-SEQ-ONE PRB-SEQ-BUS,yes,yes,SCENARIO
+B092-10,family,lesson_end,NOI-1c NOI-2 GRD-3 GRD-4 PRB-GRD-ANCHOR PRB-GRD-SOURCE PRB-GRD-LOST PRB-SEQ-ONE PRB-SEQ-BUS,yes,yes,SCENARIO
+B092-11,family,bus_offset,NOI-1c NOI-2 GRD-4 PRB-GRD-ANCHOR PRB-GRD-SOURCE PRB-SEQ-ONE,yes,yes,SCENARIO
+B092-12,family,bus_offset,NOI-1c NOI-2 GRD-4 PRB-GRD-ANCHOR PRB-GRD-SOURCE PRB-SEQ-ONE PRB-SEQ-BUS,yes,yes,SCENARIO
+B092-13,family,private_drop_off,NOI-1c NOI-2 GRD-3 GRD-4 PRB-GRD-ANCHOR PRB-GRD-SOURCE PRB-GRD-LOST PRB-SEQ-ONE PRB-SEQ-BUS,yes,yes,SCENARIO
+B092-14,family,private_pick_up,NOI-1c NOI-2 GRD-3 GRD-4 PRB-GRD-ANCHOR PRB-GRD-SOURCE PRB-GRD-LOST PRB-SEQ-ONE PRB-SEQ-BUS,yes,yes,SCENARIO
+B092-15,staff,staff_hours,,no,no,NOT_FOR_PARENTS
+B092-16,family,next_routine,NOI-3a NOI-3b PRB-TBA-18,yes,yes,SCENARIO
+LDK1-01,family,lessons,KAR-1a PRB-KAR-TYPE,yes,yes,SCENARIO
+LDK1-02,family,vacation_exception,,no,no,NOT_CARRIED_BY_API
+LDK1-03,family,remedial_instruction,KAR-1b,yes,yes,SCENARIO
+HP3-01,family,hostel_return,SHI-1a SHI-1b PRB-SHI-ASK,yes,yes,SCENARIO
+HP3-02,family,lessons,SHI-2a PRB-SHI-LESSON,yes,yes,SCENARIO
+HP3-03,staff,staff_report,,no,no,NOT_FOR_PARENTS
+HP3-04,family,session_start,PRB-SHI-17,yes,yes,SCENARIO
+HP3-05,family,session_start,,yes,yes,ALONE_ONLY
+HP3-06,family,session_start,,yes,yes,ALONE_ONLY
+HP3-07,family,session_start,,yes,yes,ALONE_ONLY
+HP3-08,family,session_start,,yes,yes,ALONE_ONLY
+RJ1-01,family,lesson_start,JAI-2,yes,yes,SCENARIO
+RJ1-02,family,lesson_end,JAI-2,yes,yes,SCENARIO
+RJ1-03,family,lesson_start,JAI-1,yes,yes,SCENARIO
+RJ1-04,family,lesson_end,JAI-1,yes,yes,SCENARIO
+RJ1-05,family,lesson_start,PRB-JAI-PP,yes,yes,SCENARIO
+RJ1-06,family,lesson_end,PRB-JAI-PP,yes,yes,SCENARIO
+RJ1-07,family,bus_schedule,,no,no,NOT_CARRIED_BY_API
+RJ1-08,family,uniform,JAI-1 JAI-2 JAI-3 PRB-JAI-XI PRB-JAI-PP,yes,yes,SCENARIO
+RJ1-09,family,requested_arrival,JAI-1 JAI-2 JAI-3 PRB-JAI-XI PRB-JAI-PP,yes,yes,SCENARIO
+RJ1-10,family,gate_close,JAI-1 JAI-2 JAI-3 PRB-JAI-XI PRB-JAI-PP,yes,yes,SCENARIO
+S14-01,family,lessons,DEL-1a DEL-1b,yes,yes,SCENARIO
+S14-02,family,lessons,,yes,yes,ALONE_ONLY
+D1056-01,family,physical_classes,DEL-1a PRB-DEL-1056 PRB-OPEN-ORDER,yes,yes,SCENARIO
+D1056-02,family,online_classes,DEL-1a PRB-DEL-1056 PRB-OPEN-ORDER,yes,yes,SCENARIO
+D56-01,family,lessons,PRB-DEL-56-VI,yes,yes,SCENARIO
+D56-02,family,lessons,PRB-DEL-56-III,yes,yes,SCENARIO
+D56-03,family,lessons,PRB-DEL-56-X,yes,yes,SCENARIO

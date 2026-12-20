@@ -1,5 +1,5 @@
 {
-  "about": "Differences we accept for now. Each one must still occur, or the replay fails and the entry must go.",
+  "about": "Differences we accept for now. extra: lines the API adds. now: the whole answer it gives today. Each one must still occur, or the replay fails and the entry must go.",
   "api": "#100 at 9bd7e50",
   "cases": {
     "GRD-1": {
@@ -23,6 +23,44 @@
           "END 15:00 FAMILY_PICK_UP RULE <B092-14>",
           "REPORT 09:00 FAMILY_DROP_OFF RULE <B092-13>",
           "START 09:00 <B092-09>"
+        ]
+      }
+    },
+    "PRB-TBA-18": {
+      "owner": "Vedanshu",
+      "why": "\"To be announced\" can be sent for one day only, so the next day says nothing at all.",
+      "now": {
+        "http": 422,
+        "error": "UNSUPPORTED_DAY",
+        "imports": [
+          "B092 200"
+        ]
+      }
+    },
+    "PRB-OPEN-ORDER": {
+      "owner": "Vedanshu",
+      "why": "\"Till further orders\" needs an end date. The day after the one we chose, the order is gone although nobody withdrew it.",
+      "now": {
+        "http": 422,
+        "error": "UNSUPPORTED_DAY"
+      }
+    },
+    "PRB-KAR-TYPE": {
+      "owner": "Vedanshu",
+      "why": "The answer can't say that this is a press release and not the signed order.",
+      "now": {
+        "http": 200,
+        "action": "CHECK_SCHOOL",
+        "lessons": "UNKNOWN",
+        "asOf": null,
+        "revision": 0,
+        "authority": "NO_CLASS",
+        "advice": "AVAILABLE",
+        "orders": [
+          "LDK1-01 VACATION kargil 2025-12-15..2026-03-10"
+        ],
+        "never": [
+          "REMEDIAL"
         ]
       }
     }

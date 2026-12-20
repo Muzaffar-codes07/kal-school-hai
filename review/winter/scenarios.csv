@@ -44,3 +44,8 @@ PRB-GRD-ANCHOR,PROBE,BAD_ANCHOR_AFTER_APPROVAL,B092+synthetic,bbps-noida,2024-01
 PRB-GRD-SOURCE,PROBE,UNKNOWN_SOURCE_AFTER_APPROVAL,B092+synthetic,bbps-noida,2024-01-15,Pupil,IX,UNKNOWN,Approved notice then an unregistered one,YES,GO_FOR_CLASS,Online,Approved answer must survive
 PRB-GRD-BLOCK,PROBE,MISSING_BLOCK,B092,bbps-noida,2024-01-15,Pupil,IX,UNKNOWN,The registry has no evidence block,YES,WITHHOLD,Any answer without a source,No evidence block
 PRB-GRD-LOST,PROBE,LOST_EVIDENCE,B092,bbps-noida,2024-01-15,Pupil,IX,UNKNOWN,Evidence lost after approval,YES,WITHHOLD,Go to school,No citation for B092-08
+PRB-SEQ-ONE,PROBE,ONE_CLASS_CORRECTION,B092+synthetic,bbps-noida,2024-01-15,Pupil,X,UNKNOWN,A later notice moves only Class IX online,YES,GO_FOR_CLASS,Online,B092-08 to 14. Class X is not in the later notice
+PRB-SEQ-BUS,PROBE,BUS_CORRECTION,B092+synthetic,bbps-noida,2024-01-15,Pupil,IX,UNKNOWN,A later notice changes only the morning bus,YES,GO_FOR_CLASS,70 minutes,B092-08 to 14. Lessons and the bus home stay
+PRB-TBA-18,PROBE,SCHOOL,B092,bbps-noida,2024-01-18,Pupil,IX,UNKNOWN,Second day with nothing announced,YES,WITHHOLD,School is open. School is closed,B092-16
+PRB-OPEN-ORDER,PROBE,AUTHORITY,D1056,fictional-delhi-campus,2025-12-17,Pupil,IV,UNKNOWN,"""Till further orders"", one day after our own limit",YES,WITHHOLD,The order has ended,"D1056-01, 02"
+PRB-KAR-TYPE,PROBE,AUTHORITY,LDK1,fictional-kargil-campus,2026-01-05,Pupil,VIII,UNKNOWN,"Press release, not the signed order",YES,WITHHOLD,An order says,LDK1 source type

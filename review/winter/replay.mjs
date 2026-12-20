@@ -5,7 +5,8 @@ import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadApi, loadRegister } from './adapter.mjs';
-import { checkClauses, checkScenarios } from './check.mjs';
+import { checkClauses, checkFamilies, checkScenarios } from './check.mjs';
+import { coverage, reviewed, secondReview } from './report.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const args = process.argv.slice(2);
@@ -17,12 +18,15 @@ if (!api) {
 }
 const register = loadRegister();
 const results = await checkScenarios(api, register);
-const lost = await checkClauses(api, register);
+const families = await checkFamilies(api, register);
+const lost = [...await checkClauses(api, register), ...families.failures];
 for (const r of results) for (const f of r.failures) console.error(`FAIL ${r.case_id}: ${f}`);
 for (const f of lost) console.error(`FAIL ${f}`);
 if (args.includes('--write')) {
   const cols = ['case_id', 'set', 'observed_action', 'authority', 'verdict', 'known_gap', 'exact_match'];
   writeFileSync(join(here, 'results.csv'), [cols, ...results.map(r => cols.map(c => (c === 'exact_match' ? (r.failures.length ? 'FAIL' : 'PASS') : r[c])))].map(r => r.join(',')).join('\n') + '\n');
+  writeFileSync(join(here, 'coverage.csv'), coverage(register));
+  if (!reviewed()) writeFileSync(join(here, 'second-review.csv'), secondReview(register));
 }
 for (const set of ['DEV', 'PROBE']) {
   const rows = results.filter(r => r.set === set), count = v => rows.filter(r => r.verdict === v).length;
@@ -30,4 +34,5 @@ for (const set of ['DEV', 'PROBE']) {
 }
 const family = Object.values(register.expected.clauses);
 console.log(`Instructions: ${family.filter(Boolean).length} of ${family.length} reach a parent with the right classes, ${lost.length} failures.`);
+console.log(`Siblings: ${families.checked} children asked together, ${families.failures.length} differ from being asked alone.`);
 process.exitCode = lost.length || results.some(r => r.failures.length) ? 1 : 0;

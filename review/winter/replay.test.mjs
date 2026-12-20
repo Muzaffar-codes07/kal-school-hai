@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadApi, loadRegister } from './adapter.mjs';
-import { checkClauses, checkScenarios } from './check.mjs';
+import { checkClauses, checkFamilies, checkScenarios } from './check.mjs';
+import { coverage, reviewed, secondReview } from './report.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const api = await loadApi(resolve(process.env.KSH_V2_CHECKOUT ?? join(here, '../..')));
@@ -37,6 +38,18 @@ it('results.csv is what a fresh run gives', async () => {
   const fresh = (await checkScenarios(api, loadRegister())).map(r =>
     [r.case_id, r.set, r.observed_action, r.authority, r.verdict, r.known_gap, r.failures.length ? 'FAIL' : 'PASS'].join(','));
   assert.deepEqual(saved, fresh);
+});
+
+it('siblings asked together each get their own answer', async () => {
+  const { checked, failures } = await checkFamilies(api, loadRegister());
+  assert.deepEqual(failures, []);
+  assert.ok(checked >= 12, String(checked));
+});
+
+test('the coverage table and the review sheet are up to date', () => {
+  const register = loadRegister(), file = name => readFileSync(join(here, name), 'utf8');
+  assert.equal(file('coverage.csv'), coverage(register));
+  if (!reviewed()) assert.equal(file('second-review.csv'), secondReview(register));
 });
 
 it('1. a changed value fails: morning bus delay 70 to 40', async () => {
@@ -103,6 +116,8 @@ it('a request turned into a rule, or a boarder line shown to a day pupil, fails'
 });
 
 it('a known gap that closes must be taken off the list', async () => {
+  assert.match(await mutate(r => { r.gaps.cases['PRB-TBA-18'].now = { http: 422, error: 'INVALID_REQUEST', imports: ['B092 200'] }; }), /PRB-TBA-18: error/);
+  assert.match(await mutate(r => { r.gaps.cases['NOI-1c'] = { now: r.expected.cases['NOI-1c'] }; }), /NOI-1c: known gap is gone/);
   assert.match(await mutate(r => { r.gaps.cases['NOI-1a'] = { extra: { hours: ['END 15:00 <B092-10>'] } }; }), /NOI-1a: known gap is gone/);
 });
 

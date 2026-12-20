@@ -6,10 +6,21 @@ const NONE = { hours: [], journey: [], pack: [], packIfAttending: [], events: []
 const META = ['never', 'neverOnDevice', 'imports', 'guard'];
 const WITHHELD = new Set(['CHECK_SCHOOL', 'CHECK_TIMETABLE', 'UNSUPPORTED_DAY', 'UNSUPPORTED_GRADE']);
 
-function synthetic(doc, day, issued, value) {
+// Made-up later notices, built from a real fact so that only the named part differs.
+function synthetic(doc, issued, from, change) {
   const id = `SYN${issued.replaceAll('-', '')}`;
-  const { weekdays, ...base } = doc.facts.find(f => f.topic === 'lessons' && f.value === 'IN_PERSON');
-  return entry(id, 'https://synthetic.example.org/notice', 'a'.repeat(64), issued, [{ ...base, id: `${id}-1`, issued, value, from: day, through: day }]);
+  const { weekdays, ...base } = from;
+  return entry(id, 'https://synthetic.example.org/notice', 'a'.repeat(64), issued, [{ ...base, id: `${id}-1`, issued, ...change }]);
+}
+function laterNotice(s, doc, day) {
+  const campusLessons = doc.facts.find(f => f.topic === 'lessons' && f.value === 'IN_PERSON');
+  const today = { from: day, through: day };
+  switch (s.kind) {
+    case 'SAME_DAY_CONFLICT': return synthetic(doc, doc.issued, campusLessons, { ...today, value: 'ONLINE' });
+    case 'ONE_CLASS_CORRECTION': return synthetic(doc, day, campusLessons, { ...today, value: 'ONLINE', grades: [campusLessons.grades[0]] });
+    case 'BUS_CORRECTION': return synthetic(doc, day, doc.facts.find(f => f.topic === 'journey' && f.direction === 'TO_SCHOOL'), { ...today, value: '20 minutes later than the usual schedule' });
+    default: return /CORRECTION|AFTER_APPROVAL/.test(s.kind) ? synthetic(doc, day, campusLessons, { ...today, value: 'ONLINE' }) : null;
+  }
 }
 const badAnchor = n => ({ ...n, clauses: n.clauses.map((c, i) => (i ? c : { ...c, anchor: 'Not in the notice' })) });
 
@@ -21,7 +32,7 @@ async function run(api, register, s) {
     return { campus, done, answer: await campus.plan(gradeOf(s.grade), s.lesson_scheduled) };
   }
   const doc = documentOf(register, first, s.campus_id);
-  const later = /CORRECTION|AFTER_APPROVAL/.test(s.kind) ? synthetic(doc, day, day, 'ONLINE') : s.kind === 'SAME_DAY_CONFLICT' ? synthetic(doc, day, doc.issued, 'ONLINE') : null;
+  const later = laterNotice(s, doc, day);
   const order = s.kind === 'CORRECTION_THEN_OLD' ? [later, doc] : [doc, later].filter(Boolean);
   const registered = order.filter(d => !(s.kind === 'UNKNOWN_SOURCE' || (s.kind === 'UNKNOWN_SOURCE_AFTER_APPROVAL' && d === later)))
     .map(d => (s.kind === 'MISSING_BLOCK' ? { ...d, blocks: d.blocks.slice(1) } : d));
@@ -95,7 +106,9 @@ export async function checkScenarios(api, register) {
       if (!cases[s.case_id]) throw new Error('no expected answer');
       const { campus, done, guard, answer } = await run(api, register, s);
       seen = { ...linesOf(api, answer, s.boarding), imports: done, guard };
-      failures = compare(cases[s.case_id], seen, register.gaps.cases[s.case_id]);
+      const gap = register.gaps.cases[s.case_id];
+      failures = compare(cases[s.case_id], seen, gap);
+      if (gap?.now) failures = failures.length ? compare({ ...gap.now, never: cases[s.case_id].never }, seen) : ['known gap is gone, remove it'];
       if (answer.http === 200 && s.kind !== 'LOST_EVIDENCE') failures.push(...await checkCitations(register, campus, answer, seen));
     } catch (error) { failures = [`stopped: ${error.message}`]; }
     const action = seen.action ?? seen.error ?? 'NO_ANSWER', withheld = WITHHELD.has(action);
@@ -104,6 +117,28 @@ export async function checkScenarios(api, register) {
     results.push({ case_id: s.case_id, set: s.set, observed_action: action, authority: seen.authority ?? '', verdict, known_gap: register.gaps.cases[s.case_id] ? 'yes' : '', failures, seen });
   }
   return results;
+}
+
+// Siblings in one request must each get what they get alone.
+export async function checkFamilies(api, register) {
+  const failures = [], groups = Map.groupBy(register.scenarios.filter(s => ['SCHOOL', 'AUTHORITY'].includes(s.kind)), s => `${s.campus_id} ${s.target_day}`);
+  let checked = 0;
+  for (const [name, all] of groups) {
+    const family = all.slice(0, 5);
+    if (family.length < 2) continue;
+    const { campus } = await run(api, register, family[0]);
+    const together = await campus.family(family.map(s => [gradeOf(s.grade), s.lesson_scheduled]));
+    for (const [i, s] of family.entries()) {
+      const alone = await run(api, register, s);
+      const part = together.http === 200 ? { http: 200, data: { ...together.data, children: [together.data.children[i]] } } : together;
+      if (alone.answer.http !== 200 && together.http === 200) {
+        const { authorityAction, items } = part.data.children[0].advice;
+        if (authorityAction || items.length) failures.push(`${name}: ${s.case_id} gets a sibling's order`);
+      } else if (!isDeepStrictEqual(linesOf(api, part, s.boarding), linesOf(api, alone.answer, s.boarding))) failures.push(`${name}: ${s.case_id} differs when asked with siblings`);
+      checked++;
+    }
+  }
+  return { checked, failures };
 }
 
 const days = (from, through) => Array.from({ length: Math.min(8, (Date.parse(through) - Date.parse(from)) / 86400000 + 1) }, (_, i) => new Date(Date.parse(from) + i * 86400000).toISOString().slice(0, 10));

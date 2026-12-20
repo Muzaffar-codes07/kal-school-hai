@@ -149,6 +149,8 @@ export async function openCampus(api, register, campusId, day, { documents = [],
   };
   const command = (doc, draftVersion, expectedRevision) => ['POST', 'notices/{noticeId}/publish', { noticeId: doc.document },
     { draftVersion, expectedRevision, reviewedClauses: doc.facts.map(f => f.id) }, `${doc.document}-key`];
+  const family = children => call('POST', 'plans/resolve', {}, { day, children: children.map(([grade, lessonScheduled], i) => (
+    { ref: `child${i}`, grade, lessonScheduled, exam: { kind: 'UNIT', originalDate: day, scheduled: 'NO' } })) });
   return {
     seam, head: () => store.readHead(campusId),
     async publish(doc, change = n => n) {
@@ -157,7 +159,8 @@ export async function openCampus(api, register, campusId, day, { documents = [],
       return draft.http === 201 ? call(...command(doc, draft.data.draftVersion, (await store.readHead(campusId)).revision)) : draft;
     },
     retry: (doc, draftVersion, expectedRevision) => call(...command(doc, draftVersion, expectedRevision)),
-    plan: (grade, lessonScheduled) => call('POST', 'plans/resolve', {}, { day, children: [{ ref: 'child', grade, lessonScheduled, exam: { kind: 'UNIT', originalDate: day, scheduled: 'NO' } }] }),
+    family,
+    plan: (grade, lessonScheduled) => family([[grade, lessonScheduled]]),
     evidence: (revision, clauseId) => call('GET', 'revisions/{revision}/evidence/{clauseId}', { revision: String(revision), clauseId }),
   };
 }
@@ -179,7 +182,7 @@ export function linesOf(api, { http, data }, boarding) {
     pack: child.preparation.map(pack).sort(), packIfAttending: (child.conditionalPreparation ?? []).map(pack).sort(),
     events: (child.events ?? []).map(e => words(value(e), e.day, e.audience) + cite(e)).sort(),
     authority: child.advice.authorityAction ?? null, advice: child.advice.status, travel: child.advice.showTravel,
-    orders: child.advice.items.map(o => words(o.id, o.effects?.join('+') ?? o.effect, o.qualifier, o.area, `${o.from}..${o.through}`)).sort(),
+    orders: child.advice.items.map(o => words(o.id, o.effects?.join('+') ?? o.effect, o.qualifier, o.area, `${o.from}..${o.through ?? ''}`, o.sourceType)).sort(),
     // What the phone shows. Boarding is decided there and is never sent to the API.
     device: api.nightBefore(child, { boarding: known, now: new Date(`${data.day}T01:00:00Z`) }).map(l => `${l.label}: ${l.text}${cite(l)}`),
   };

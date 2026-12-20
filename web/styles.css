@@ -386,6 +386,7 @@ body[data-page='you'] .meta-row { display: none; }
 @media (prefers-color-scheme: dark) { .choice input { accent-color: #fff; } }
 .kid-phase { grid-column: 2; font-size: 0.88rem; font-weight: 600; }
 .kid-status { grid-column: 2; font-size: 0.88rem; font-weight: 600; }
+.kid-status.is-unknown { font-weight: 400; color: var(--ink-2); }
 .kid-final { grid-column: 2; font-size: 0.88rem; line-height: 1.35; }
 .kid-final.is-conflict, .final.is-conflict { font-weight: 700; border-left: 4px solid currentColor; padding-left: 0.5rem; }
 .final { margin: 0.75rem 0 0; } .prefs fieldset { border: 0; padding: 0; margin: 0.75rem 0; } .prefs legend { font-weight: 700; margin-bottom: 0.35rem; }

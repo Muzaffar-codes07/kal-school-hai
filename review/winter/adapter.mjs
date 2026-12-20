@@ -78,7 +78,7 @@ const sourceOf = (register, id) => {
   if (!found) throw new Error(`${id} is not in sources.csv`);
   return found;
 };
-// Printed end date first, then the reviewed limit. Never the day being asked about.
+// For a school notice: printed end date first, then the reviewed limit. Never the day being asked about.
 const endOf = (c, s) => c.effective_through || s.reviewed_through;
 
 // The whole reviewed document, whatever day is asked about.
@@ -113,7 +113,11 @@ export function ordersOf(register, sourceId, day) {
     const { grades, excluded } = classes(c.grade_or_group);
     return {
       id: c.clause_id, issuer: sourceId, status: 'ACTIVE', day, area: s.area, institutionTypes: listOf(s.institution_types),
-      grades, ...(excluded.length ? { excludedGrades: excluded } : {}), from: dated.effective_from, through: endOf(dated, s),
+      grades, ...(excluded.length ? { excludedGrades: excluded } : {}), from: dated.effective_from,
+      // An order with no printed end says so. Only the feed can end it.
+      ...(dated.effective_through ? { through: dated.effective_through } : { openEnded: true }),
+      // Left out unless it is known not to be the order itself. A signed order is for a person to confirm.
+      ...(s.source_type === 'authority press release' ? { sourceType: 'PRESS_RELEASE' } : {}),
       effects: [ORDER[`${c.topic} ${c.value}`]], ...(c.other_condition === 'online wherever feasible' ? { qualifier: 'ONLINE_WHERE_FEASIBLE' } : {}),
       headline: c.verified_quote.slice(0, 240), url: s.official_url,
       issuedAt: `${s.printed_issue_date}T12:00:00Z`, fetchedAt: `${day}T00:30:00Z`, expiresAt: `${day}T18:00:00Z`,
@@ -172,7 +176,7 @@ const words = (...parts) => parts.filter(Boolean).join(' ');
 
 // Every fact in the answer as one line with its evidence. Nothing is dropped, so nothing can hide.
 export function linesOf(api, { http, data }, boarding) {
-  if (http !== 200) return { http, error: data.error };
+  if (http !== 200) return { http, ...data };
   const child = data.children[0];
   const pack = p => words(p.item, value(p), p.obligation, p.condition === 'IF_ATTENDING_CAMPUS' || !p.condition ? '' : p.condition) + cite(p);
   const known = boarding === 'UNKNOWN' ? undefined : boarding;
@@ -183,7 +187,7 @@ export function linesOf(api, { http, data }, boarding) {
     pack: child.preparation.map(pack).sort(), packIfAttending: (child.conditionalPreparation ?? []).map(pack).sort(),
     events: (child.events ?? []).map(e => words(value(e), e.day, e.audience) + cite(e)).sort(),
     authority: child.advice.authorityAction ?? null, advice: child.advice.status, travel: child.advice.showTravel,
-    orders: child.advice.items.map(o => words(o.id, o.effects?.join('+') ?? o.effect, o.qualifier, o.area, `${o.from}..${o.through ?? ''}`, o.sourceType)).sort(),
+    orders: child.advice.items.map(o => words(o.id, o.effects?.join('+') ?? o.effect, o.qualifier, o.area, `${o.from}..${o.through ?? (o.openEnded ? '' : 'NO_END')}`, o.sourceType, o.supersedes && `replaces ${o.supersedes}`)).sort(),
     // What the phone shows. Boarding is decided there and is never sent to the API.
     device: api.nightBefore(child, { boarding: known, now: new Date(`${data.day}T01:00:00Z`) }).map(l => `${l.label}: ${l.text}${cite(l)}`),
   };

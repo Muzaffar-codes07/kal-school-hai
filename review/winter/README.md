@@ -15,7 +15,7 @@ orders needed for #65. Test data only. Nothing here is published, and nothing he
 | `feed.test.mjs` | What parents see when the order feed is late, down, withdrawn or replaced |
 | `coverage.csv` | Which scenarios and checks cover each instruction. Generated |
 | `second-review.csv` | Every scenario with its quotes and the answer we expect, and empty columns for an independent reader. Generated until someone fills it in |
-| `API_PROPOSAL.md`, `api-proposal.patch` | Four proposed fixes for #100, with tests, and what is still open |
+| `API_PROPOSAL.md` | What was agreed with Vedanshu for #100, three things found since, and what is still open |
 | `mapping.csv` | Each of the 42 family instructions against the v2 API: what it fits, what is missing, a proposed shape and the risk |
 | `wording.csv` | What to say to a parent, in English and Hindi, and what never to say |
 
@@ -43,29 +43,28 @@ To check the quotes against the originals, which are not in git, put them in one
 cd src/ingest && KSH_WINTER_ORIGINALS=<folder> uv run pytest tests/test_winter_handoff.py
 ```
 
-## Result on `9bd7e50` (#100), 20 December 2026
+## Result on `c82e568` (#100), 20 December 2026
 
 | | Cases | Right action | Right to withhold | Wrong confident | Whole answer as expected |
 |---|---|---|---|---|---|
-| `DEV` | 26 | 11 | 15 | 0 | 26, two of them with a known gap |
-| `PROBE` | 24 | 4 | 20 | 0 | 24, three of them with a known gap |
+| `DEV` | 26 | 11 | 15 | 0 | 26 |
+| `PROBE` | 24 | 4 | 20 | 0 | 24 |
 
 "Whole answer" means every time, direction, class, order, date and citation, and what the phone shows. Nothing may
 be extra. These are development cases written by the same person who read the notices, **not a blind test**.
 
-The four facts that went missing on `c06fc72` are back: the New Shimla hostel return and the winter uniform in three
-Jaipur cases. 40 of the 42 family instructions now reach a parent. 11 fit fully and 29 in part.
+The five gaps accepted at `9bd7e50` are fixed there and removed here. 40 of the 42 family instructions reach a
+parent: 17 fit fully and 23 in part.
 
-**Known gaps**
+**Still not carried**
 
 | Gap | Where | Effect |
 |---|---|---|
-| Old campus hours stay after a correction moves the class online | GRD-1, GRD-2 | The parent could still see "drop off at 09:00", marked as a rule |
-| No open end date | PRB-OPEN-ORDER, and RJ1, S14, D56 | We send a reviewed limit. An order shows it as if it were printed, and the day after it the order is gone |
-| "To be announced" lasts one day | PRB-TBA-18 | From 18 January the answer is "day not covered" |
-| A press release can't be told from a signed order | PRB-KAR-TYPE | The parent sees a district order |
 | Bus change with no time | RJ1-07 | Not sent. The parent isn't told that bus times moved |
 | "The break does not apply to X and XII" | LDK1-02 | Not said by itself. X and XII are left out of the break and told to check the remedial timetable |
+| No end date on a school notice | RJ1, S14, B092-16 | We send a limit a person chose. After it the answer is "day not covered" |
+
+Three more things found while checking are in `API_PROPOSAL.md`.
 
 Siblings asked about in one request get the same answers as when asked alone (23 children). Later notices that
 change one class, or only the morning bus, leave everything else as it was.
@@ -76,8 +75,11 @@ disagree. Claude Code wrote the rows, the adapter and the expected answers, so t
 **One expected answer changed on review.** KAR-1a was `NO_CLASS`. It is now `CHECK_SCHOOL` with the district's
 `NO_CLASS` shown beside it, because the school itself has said nothing.
 
-**Dates we chose, not printed.** They are in `sources.csv` with the reason. The one to check is Jaipur: the circular
-number says 23-24, and we end that session on 31 March 2024.
+**Dates we chose, not printed.** They are in `sources.csv` with the reason, and only for school notices. An order has
+its printed end or none. Two to check:
+
+- Jaipur: the circular number says 23-24, and we end that session on 31 March 2024.
+- Noida: "to be announced" from 17 January is kept to 18 January 2024. It isn't a reopening date.
 
 ## Still open
 

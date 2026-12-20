@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadApi, loadRegister } from './adapter.mjs';
+import { documentOf, entry, linesOf, loadApi, loadRegister, openCampus } from './adapter.mjs';
 import { checkClauses, checkFamilies, checkScenarios } from './check.mjs';
 import { coverage, reviewed, secondReview } from './report.mjs';
 
@@ -116,9 +116,31 @@ it('a request turned into a rule, or a boarder line shown to a day pupil, fails'
 });
 
 it('a known gap that closes must be taken off the list', async () => {
-  assert.match(await mutate(r => { r.gaps.cases['PRB-TBA-18'].now = { http: 422, error: 'INVALID_REQUEST', imports: ['B092 200'] }; }), /PRB-TBA-18: error/);
+  // Made up, so this doesn't lean on a real gap: the last line of the Noida notice ends a day early.
+  const early = gap => r => {
+    row(r, 'B092-16').effective_through = '2024-01-17';
+    r.gaps.cases['PRB-TBA-18'] = { now: { http: 422, imports: ['B092 200'], ...gap } };
+  };
+  const register = loadRegister();
+  early({ error: 'UNSUPPORTED_DAY' })(register);
+  assert.deepEqual(await failuresOf(register), []);
+  assert.match(await mutate(early({ error: 'INVALID_REQUEST' })), /PRB-TBA-18: error/);
   assert.match(await mutate(r => { r.gaps.cases['NOI-1c'] = { now: r.expected.cases['NOI-1c'] }; }), /NOI-1c: known gap is gone/);
   assert.match(await mutate(r => { r.gaps.cases['NOI-1a'] = { extra: { hours: ['END 15:00 <B092-10>'] } }; }), /NOI-1a: known gap is gone/);
+});
+
+it('today: an extended break leaves the old return date and session start on the phone', async () => {
+  const register = loadRegister(), school = 'dav-new-shimla', calendar = documentOf(register, 'HP3', school);
+  const lesson = calendar.facts.find(f => f.topic === 'lessons');
+  const issued = '2025-02-10', longer = { ...lesson, id: 'LONGER-1', issued, value: 'HOLIDAY', from: issued, through: '2025-02-28' };
+  const notice = entry('LONGER', 'https://synthetic.example.org/notice', 'a'.repeat(64), issued, [longer]);
+  for (const [day, line] of [['2025-02-13', 'Hostel return: 2025-02-13 <HP3-01>'], ['2025-02-17', 'New session: 2025-02-17 <HP3-04>']]) {
+    const campus = await openCampus(api, register, school, day, { documents: [calendar, notice] });
+    for (const doc of [calendar, notice]) assert.equal((await campus.publish(doc)).http, 200);
+    const got = linesOf(api, await campus.plan(10, 'YES'), 'BOARDER');
+    // A boarder could travel back for nothing. We would ask the parent to check. See API_PROPOSAL.md.
+    assert.deepEqual([got.action, got.device], ['NO_CLASS', [line]]);
+  }
 });
 
 it('dropping any one instruction that reaches a parent is noticed', async () => {

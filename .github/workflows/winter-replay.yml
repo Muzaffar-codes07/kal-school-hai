@@ -9,16 +9,20 @@ permissions:
 jobs:
   replay:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 9bd7e5021c035fba5e01dacd8da3d77e6109f9a3
+          persist-credentials: false
+          ref: c82e568482673e6a0ca6610367ad7a68c92a8a7e
           path: contract
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci
+      - run: npm ci --ignore-scripts
         working-directory: contract
       - run: node --test review/winter/replay.test.mjs review/winter/feed.test.mjs
         env:

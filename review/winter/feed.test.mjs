@@ -1,11 +1,11 @@
 // What a parent sees when the order feed is late, down, withdrawn or replaced. Real Delhi orders 1056
 // and 56, a school with its own notice (Sanskriti, 14 December 2025), and one without any.
-// The made-up part is only the state of the feed. Needs the winter contract from #100.
+// The made-up part is only the state of the feed, and the link between two orders where a test says so. Needs the winter contract from #100.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { documentOf, linesOf, loadApi, loadRegister, openCampus } from './adapter.mjs';
+import { documentOf, linesOf, loadApi, loadRegister, openCampus, ordersOf } from './adapter.mjs';
 
 const api = await loadApi(resolve(process.env.KSH_V2_CHECKOUT ?? fileURLToPath(new URL('../..', import.meta.url))));
 const skip = !api && !process.env.KSH_REQUIRE_REPLAY && 'the winter contract is in #100';
@@ -34,7 +34,9 @@ const broken = {
 };
 for (const [state, change] of Object.entries(broken)) {
   it(`orders ${state}: no order is shown, and the school's own answer stays`, async () => {
-    assert.deepEqual({ ...await alone(change), unavailable: 0 }, { http: 422, error: 'UNSUPPORTED_DAY', unavailable: 0 });
+    // Only a feed that fails outright is named. One that is late or expired still looks like a day nobody covers.
+    const failed = state === 'down' ? { orderCheck: 'UNAVAILABLE' } : {};
+    assert.deepEqual({ ...await alone(change), unavailable: 0 }, { http: 422, error: 'UNSUPPORTED_DAY', ...failed, unavailable: 0 });
     const got = await withNotice(change);
     assert.equal(got.action, 'HYBRID');
     assert.deepEqual(got.orders, []);
@@ -52,21 +54,21 @@ it('the same feed in good order does show the orders', async () => {
 
 it('one order withdrawn and one kept: only the kept one is used, and the gap is named', async () => {
   const got = await alone(each(r => (r.id === 'D1056-02' ? { status: 'WITHDRAWN' } : {})));
-  assert.deepEqual(got.orders, ['D1056-01 STOP_IN_PERSON delhi 2025-12-15..2025-12-16']);
+  assert.deepEqual(got.orders, ['D1056-01 STOP_IN_PERSON delhi 2025-12-15..']);
   assert.equal(got.authority, 'CHECK_SCHOOL');
   assert.equal(got.advice, 'PARTIAL');
 });
 
-// 20 January 2026: circular 56 replaces 1056 for Nursery to V. 1056 printed no end, so it is kept running here.
+// 20 January 2026: circular 56 says hybrid for classes up to V. 1056 said online "till further orders". Neither names the other.
 const january = (grade, change = () => ({})) => ask('fictional-delhi-campus', '2026-01-21', grade, { orders: ['D1056', 'D56'],
-  feed: each(r => ({ ...(r.issuer === 'D1056' ? { through: '2026-01-31' } : {}), ...change(r) })) });
+  feed: each(change) });
 
 it('the replaced order is withdrawn: only the new one counts', async () => {
   const got = await january(3, r => (r.issuer === 'D1056' ? { status: 'WITHDRAWN' } : {}));
   assert.equal(got.authority, 'HYBRID');
-  // Today a proper withdrawal still reads as a source that could not be used. See API_PROPOSAL.md.
+  // A withdrawn record still reads as a source that could not be used, so the feed should drop it.
   assert.deepEqual([got.advice, got.unavailable], ['PARTIAL', ['D1056']]);
-  assert.deepEqual(got.orders, ['D56-02 REQUIRE_HYBRID ONLINE_WHERE_FEASIBLE delhi 2026-01-20..2026-01-21']);
+  assert.deepEqual(got.orders, ['D56-02 REQUIRE_HYBRID ONLINE_WHERE_FEASIBLE delhi 2026-01-20..']);
 });
 
 it('the replaced order is left in: the parent is told to check, never given one of the two', async () => {
@@ -84,8 +86,38 @@ it('the same holds when both come from one issuer', async () => {
 
 it('a replacement for some classes does not touch the others', async () => {
   const seven = await january(7), ten = await january(10);
-  assert.deepEqual([seven.authority, seven.orders], ['IN_PERSON', ['D56-01 IN_PERSON delhi 2026-01-20..2026-01-21']]);
-  assert.deepEqual([ten.authority, ten.orders], ['IN_PERSON', ['D56-03 IN_PERSON delhi 2026-01-20..2026-01-21']]);
+  assert.deepEqual([seven.authority, seven.orders], ['IN_PERSON', ['D56-01 IN_PERSON delhi 2026-01-20..']]);
+  assert.deepEqual([ten.authority, ten.orders], ['IN_PERSON', ['D56-03 IN_PERSON delhi 2026-01-20..']]);
+});
+
+// Made up: both circulars under one issuer, and a link that 56 does not print. A person would have to confirm it.
+const linked = (grade, change = () => ({})) => ask('fictional-delhi-campus', '2026-01-21', grade, { orders: ['D56'], feed: feed => {
+  const { origin } = new URL(feed.records[0].url);
+  const old = ordersOf(register, 'D1056', '2026-01-21').map(r => ({ ...r, issuer: 'D56', url: origin + new URL(r.url).pathname }));
+  const records = [...old, ...feed.records.map(r => (r.id === 'D56-02' ? { ...r, supersedes: old.map(o => o.id) } : r))];
+  return { ...feed, records: records.map(r => ({ ...r, ...change(r) })) };
+} });
+
+it('a named replacement ends the older order, for its own classes only', async () => {
+  const three = await linked(3), seven = await linked(7);
+  assert.deepEqual([three.authority, three.advice, three.orders], ['HYBRID', 'AVAILABLE',
+    ['D56-02 REQUIRE_HYBRID ONLINE_WHERE_FEASIBLE delhi 2026-01-20.. replaces D1056-01,D1056-02']]);
+  assert.deepEqual([seven.authority, seven.orders], ['IN_PERSON', ['D56-01 IN_PERSON delhi 2026-01-20..']]);
+  const nursery = await linked('Nursery', r => (r.id === 'D56-02' ? { grades: [1, 2, 3, 4, 5] } : {}));
+  assert.equal(nursery.authority, 'ONLINE');
+});
+
+it('a press release does not replace a signed order', async () => {
+  const got = await linked(3, r => ({ sourceType: r.id === 'D56-02' ? 'PRESS_RELEASE' : 'SIGNED_ORDER' }));
+  assert.equal(got.authority, 'CHECK_BOTH_SOURCES');
+});
+
+it('today: a replacement that is withdrawn or expired brings the older order back', async () => {
+  for (const change of [{ status: 'WITHDRAWN' }, { expiresAt: '2026-01-21T00:45:00Z' }]) {
+    const got = await linked(3, r => (r.id === 'D56-02' ? change : {}));
+    // Not what we would choose: only PARTIAL hints at it. See API_PROPOSAL.md.
+    assert.deepEqual([got.authority, got.advice], ['ONLINE', 'PARTIAL']);
+  }
 });
 
 it('two different versions under one id: neither is used', async () => {

@@ -106,8 +106,12 @@ def test_an_end_date_we_chose_says_why():
         if source["reviewed_through"] or source["academic_through"]:
             assert source["limits_basis"], source["source_id"]
     for clause in CLAUSES:
-        if not clause["effective_through"] and clause["effective_from"]:
-            assert SOURCES[clause["source_id"]]["reviewed_through"] >= clause["effective_from"]
+        source = SOURCES[clause["source_id"]]
+        if source["source_type"].startswith("authority"):
+            # An order has a printed end or none. A limit of ours would look printed.
+            assert not source["reviewed_through"], clause["source_id"]
+        elif not clause["effective_through"] and clause["effective_from"]:
+            assert source["reviewed_through"] >= clause["effective_from"]
 
 
 def test_weekdays_are_explicit_numbers():
@@ -126,7 +130,7 @@ def test_every_family_instruction_is_mapped_and_matches_what_the_replay_expects(
     assert set(EXPECTED["clauses"]) == set(mapping)
     for clause in family:
         row = mapping[clause["clause_id"]]
-        support = row["support_at_9bd7e50"]
+        support = row["support_at_c82e568"]
         assert row["printed_instruction"] == clause["verified_quote"]
         assert (support != "NONE") == bool(EXPECTED["clauses"][clause["clause_id"]])
         assert bool(row["missing_field"]) == (support != "FULL"), clause["clause_id"]

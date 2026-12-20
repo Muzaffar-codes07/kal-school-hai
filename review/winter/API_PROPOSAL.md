@@ -1,58 +1,49 @@
-# Proposal for the winter API (#100)
+# The winter API (#100): what was agreed, and what is still open
 
-Written against #100 at `9bd7e50`. These are proposals. Vedanshu decides, and nothing on that branch was changed.
+Checked against #100 at `c82e568`. Vedanshu owns the contract. Nothing on that branch was changed from here.
 
-## Four fixes, with a patch
+## Agreed and fixed
 
-[`api-proposal.patch`](api-proposal.patch) changes 3 files and adds 4 tests. It applies cleanly to `9bd7e50`.
+Vedanshu accepted these four on 20 December and built them in `c82e568`. The replay confirms each one, so
+`known-gaps.json` is empty.
 
-| Problem today | Case | Fix |
+| Was wrong | Case | Now |
 |---|---|---|
-| A later notice moves the class online, but the old campus hours stay, with "drop off at 09:00" as a rule | GRD-1, GRD-2 | Leave out hours from an older notice once a later one makes the day online or a holiday. Hours in the newer notice stay, because they can be an online timetable |
-| "Till further orders" needs an end date. Parents see a date nobody printed, and the day after it the order is gone | PRB-OPEN-ORDER | `openEnded: true` in place of `through`. One of the two is required, never both |
-| "To be announced" lasts one day | PRB-TBA-18 | Let `ROUTINE_PENDING` cover several days |
-| A press release looks like a signed order | PRB-KAR-TYPE | Optional `sourceType`: `SIGNED_ORDER` or `PRESS_RELEASE`, returned with the order |
+| Old campus hours stayed after a later notice moved the class online | GRD-1, GRD-2 | Gone for the classes the later notice covers. Other classes keep theirs |
+| "Till further orders" needed an end date nobody printed | PRB-OPEN-ORDER | `openEnded: true`, and no date is shown |
+| "To be announced" lasted one day | PRB-TBA-18 | `ROUTINE_PENDING` can cover several days, up to a limit a person chose |
+| A press release looked like a signed order | PRB-KAR-TYPE | `sourceType`. Left out when nobody has confirmed it |
 
-| Check, run on separate copies | Result |
-|---|---|
-| #100's own tests with the patch | 225 tests, 223 pass, 0 fail, 2 skipped |
-| Our 50 scenarios with the patch and no accepted gaps | All 50 exact, 0 wrong confident |
-| What changed in the expected answers for that run | Only order labels: no invented end date, and the source type |
+Also new there: `supersedes` for an order that replaces another, and `orderCheck: UNAVAILABLE` when the feed is
+down and nothing else covers the day.
 
-**Before taking it:** an open-ended order stays until the feed withdraws it. If Delhi's circular 1056 stays in the feed next to circular 56, parents get `CHECK_BOTH_SOURCES`. So whoever adds a replacement must also mark the old order withdrawn.
+## Found while checking `c82e568`
 
-## Questions for Vedanshu
+The last two are pinned as "today" tests, and the first inside the test for each broken feed, so a fix will show up as a failing line here.
 
-1. **A school notice with no end date** (Jaipur hours and uniform, Sanskriti hybrid). We send a date by which someone must look again. After it, the instruction stops and the parent gets "day not covered". We suggest `openEnded` with a `reviewBy` date that gives `CHECK_SCHOOL` once it has passed. Not in the patch, because it changes how coverage works.
-2. **Replacing an order:** is marking it withdrawn enough, or do you want a `supersedes` field?
-   Today a withdrawn order counts as a source we couldn't use, so the answer stays `PARTIAL` even when the new order is fine.
-3. **The order feed is down and the school has no notice.** The parent gets `UNSUPPORTED_DAY`, the same as for a day nobody covers. Should it say that orders couldn't be checked?
-4. **The smaller gaps below:** now, later or never?
-
-[`feed.test.mjs`](feed.test.mjs) shows what happens today when orders are late, down, withdrawn or replaced. No old or
-broken order is ever shown, and the school's own answer always stays.
-
-## What we would test once questions 2 and 3 are decided
-
-These describe what a parent must and must not be told. The field names are yours to choose. `feed.test.mjs` pins today's behaviour, so those lines will fail and need changing when it changes.
-
-| | Given | Then | Never |
+| | What happens | Test | Suggestion |
 |---|---|---|---|
-| W1 | Circular 1056 is withdrawn, 56 is active. Class III, 21 January 2026 | Only 56 is in force. The answer is not marked partial for that reason | 1056 shown as in force |
-| W2 | The only order is withdrawn, and the school has its own notice | The school's answer, and no order | "Orders couldn't be checked" |
-| W3 | The only order is withdrawn, and the school has no notice | Whatever you choose for a day nobody covers | The withdrawn order, or "school is open" |
-| W4 | An order is withdrawn, and the feed for another issuer is down | The second issuer is named as not checked | The two states mixed up |
-| F1 | The feed is down or too old, and the school has no notice | The parent learns that orders couldn't be checked | Words that mean "no restrictions" |
-| F2 | The feed is down, and the school has a notice | The school's answer, and that orders couldn't be checked. Today: yes | The last order we saw |
-| F3 | The feed works and holds no order for this class and day | A different answer from F1 | "Couldn't be checked" |
+| 1 | The school has no notice, and the order feed is too old, expired or for another day. The parent gets the same answer as for a day nobody covers. Only a feed that fails outright is named | `feed.test.mjs`, first group | Give `orderCheck: UNAVAILABLE` whenever the feed can't be used. Keep the plain answer for a fresh feed with no order |
+| 2 | A later notice extends the break. The answer is `NO_CLASS`, but the phone still says "Hostel return: 13 February" or "New session: 17 February" | `replay.test.mjs`, "an extended break" | Show "check with the school" in place of the old date. Don't just drop it: boarders can be due back on the last day of a break |
+| 3 | Order B replaces order A. B is then withdrawn or expires, and A comes back as the answer, marked only `PARTIAL` | `feed.test.mjs`, "brings the older order back" | `CHECK_SCHOOL`, until someone decides which one holds |
 
-Also for you to decide: is a withdrawn order kept anywhere a parent or reviewer can see it?
+A smaller one: with `sourceType` left out, a press release can replace the older order. Only one marked
+`SIGNED_ORDER` is protected.
+
+## Questions
+
+1. **Delhi circulars 1056 and 56.** Same office, both with a signature on the PDF. 56 does not say that it replaces
+   1056. Linking them is our reading, so nothing is linked here and parents would get `CHECK_BOTH_SOURCES`. Who
+   confirms such a link, and where is that written down?
+2. **School notices with no end date** (Jaipur, Sanskriti) still stop at a limit we chose. Agreed for now, since the
+   answer doesn't show that date. After it the parent gets "day not covered".
+3. **The smaller gaps below:** now, later or never?
 
 ## Where each kind of instruction stands
 
 | Instruction | In #100 today | Still missing |
 |---|---|---|
-| District order without a school notice | `authorityAction`, with the school's own answer kept apart | Nothing |
+| District order without a school notice | `authorityAction`, with the school's own answer kept apart. `openEnded` and `sourceType` | Nothing |
 | School decision against an order | `CHECK_BOTH_SOURCES` | Nothing |
 | Boarders return | `HOSTEL_RETURN`, filtered on the phone | Nothing |
 | Requested or required arrival | `REQUEST`, `RULE`, `STATED` | Nothing |

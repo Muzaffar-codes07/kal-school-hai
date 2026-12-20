@@ -255,7 +255,7 @@ export const HUES = ['lilac', 'butter', 'mint', 'sky', 'rose'];
 export const hueOf = index => HUES[index % HUES.length];
 
 // Tones that settle the day. "check" means the notices leave it open.
-const SETTLED = new Set(['go', 'test', 'hybrid']);
+const SETTLED = new Set(['go', 'test', 'hybrid', 'online', 'holiday']);
 export const isSettled = view => SETTLED.has(view.tone);
 
 const names = views => new Intl.ListFormat('en-IN', { type: 'conjunction' }).format(views.map(v => v.name));
@@ -423,7 +423,7 @@ export function calendarEvents(plan, views) {
   views.forEach((view, i) => {
     const who = { ref: view.ref, name: view.name, hue: hueOf(i) };
     // How sure the day is comes from the evidence, never from how far away it is (#58).
-    const basis = view.facts.some(f => f.conflict) ? copy.calendar.basis.conflict
+    const basis = view.conflict || view.facts.some(f => f.conflict) ? copy.calendar.basis.conflict
       : isSettled(view) ? copy.calendar.basis.confirmed : copy.calendar.basis.open;
     events.push({ ...who, iso: plan.day, kind: 'plan', title: `${view.name} · ${view.stamp}`, text: view.reason, settled: isSettled(view), basis });
     const raw = plan.children.find(c => c.ref === view.ref)?.exam;

@@ -40,25 +40,33 @@ const at = (iso, day) => {
   return c.date === day ? clock12(c.time) : `${clock12(c.time)}, ${formatDate(c.date, 'short')}`;
 };
 
-function advisory(item, day, now, clock, route) {
+// The same response can outlive its refresh window while the parent is reading it.
+// Use the supplied clock, including for a replay. A previous day never revives a report.
+export function freshness(item, now) {
+  const issued = ms(item.issuedAt), expires = ms(item.expiresAt);
+  const refresh = ms(item.refreshBy);
+  if (!Number.isFinite(now) || !(issued <= now && now < expires)) return 'invalid';
+  const fetched = item.sample === true ? issued : ms(item.fetchedAt);
+  if (!(issued <= fetched && fetched <= now && fetched < refresh)) return 'invalid';
+  if (item.kind === 'TRAFFIC') {
+    const verified = ms(item.verifiedAt);
+    if (!(fetched <= verified && verified < expires)) return 'invalid';
+    if (verified > now) return 'recheck';
+  }
+  return now < refresh ? 'current' : 'recheck';
+}
+
+function advisory(item, day, now, route) {
   const t = copy.travel;
   const issuer = t.sources[item.issuer] ?? copy.advice.issuers[item.issuer];
   const headline = typeof item.headline === 'string' ? item.headline.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+  const status = freshness(item, now);
+  if (!issuer || !headline || status === 'invalid') return null;
+  if (status === 'recheck') return { recheck: fill(t.recheck, { issuer }) };
   const issued = ms(item.issuedAt);
-  const verified = ms(item.verifiedAt);
-  const expires = ms(item.expiresAt);
-  const refresh = ms(item.refreshBy);
-  // No source, no time or no expiry: not shown at all.
-  if (!issuer || !headline || !Number.isFinite(issued) || !Number.isFinite(verified) || !Number.isFinite(expires) || expires <= issued) return null;
   const reference = typeof item.reference === 'string' && item.reference.trim() ? item.reference.trim().slice(0, 40) : null;
   const time = at(item.issuedAt, day);
   const source = fill(reference ? t.source : t.sourceNoRef, { issuer, reference, time });
-  // A day already past (the replay) keeps its advisories as they stood. On or before the day,
-  // an expired one is gone, and one past its refresh time only asks for a fresh check.
-  if (clock.date <= day) {
-    if (now >= expires || now < issued) return null; // gone, or not issued yet
-    if (now < verified || !(now < refresh)) return { recheck: fill(t.recheck, { issuer }) };
-  }
   const starts = ms(item.startsAt);
   const when = Number.isFinite(starts) && starts > issued
     ? fill(t.window, { from: at(item.startsAt, day), until: at(item.expiresAt, day) })
@@ -81,7 +89,7 @@ export function describeTravel(child, { day, now, stale = false, way = null, rou
   const when = now instanceof Date && Number.isFinite(now.getTime()) ? now : new Date();
   const clock = schoolClock(when);
   const journey = Array.isArray(child.journey) ? child.journey : [];
-  const items = Array.isArray(advice.items) ? advice.items : [];
+  const items = advice.showTravel && ['PARTIAL', 'AVAILABLE'].includes(advice.status) && Array.isArray(advice.items) ? advice.items : [];
   const legs = DIRECTIONS.map(direction => {
     const leg = journey.find(j => j?.direction === direction);
     const bus = way !== 'bus' || journey.length === 0 ? null
@@ -89,7 +97,7 @@ export function describeTravel(child, { day, now, stale = false, way = null, rou
         ? { value: leg.value, from: t.fromNotice, service: leg.service ?? null }
         : { value: t.legUnknown, from: null, service: null };
     const roads = items.filter(i => i?.kind === 'TRAFFIC' && i.direction === direction)
-      .map(i => advisory(i, day ?? clock.date, when.getTime(), clock, Array.isArray(route) ? route : [])).filter(Boolean)
+      .map(i => advisory(i, day ?? clock.date, when.getTime(), Array.isArray(route) ? route : [])).filter(Boolean)
       .sort((a, b) => rank(a) - rank(b)); // on your route first, then possibly
     return { direction, label: t.legs[direction], bus, roads };
   }).filter(leg => leg.bus || leg.roads.length);

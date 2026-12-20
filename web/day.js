@@ -52,15 +52,15 @@ export function latestReports(history) {
 export function dayState({ view, day, now, events, times, stale, local, conflict, trip, todo, weather, changes = [], next, addons }) {
   const clock = schoolClock(now);
   const today = clock.date === day;
-  const withholdSamples = !local && (view.closed || view.tone === 'check' || conflict || view.facts.some(f => f.conflict));
+  const withholdSamples = !local && (view.closed || ['check', 'online', 'holiday'].includes(view.tone) || conflict || view.facts.some(f => f.conflict));
   const history = stale || !today || withholdSamples ? [] : observations(events, view.ref, day, now);
   const latest = latestReports(history);
   const { attendance, journey, transport, pickup, dismissal, route, alert } = latest;
   const operation = local ? latest.operation?.key ?? 'pending'
-    : view.closed ? 'closed' : view.tone === 'check' ? 'pending' : view.tone === 'hybrid' ? 'hybrid' : 'campus';
+    : ['online', 'holiday'].includes(view.tone) ? view.tone : view.closed ? 'closed' : view.tone === 'check' ? 'pending' : view.tone === 'hybrid' ? 'hybrid' : 'campus';
   const start = operation === 'delayed' ? latest.operation.start : times?.start;
   const end = times?.end;
-  const allowed = !stale && !conflict && !view.closed && !view.facts.some(f => f.conflict)
+  const allowed = !stale && !conflict && !view.closed && !['online', 'holiday'].includes(view.tone) && !view.facts.some(f => f.conflict)
     && (local ? ['open', 'delayed'].includes(operation) : view.tone !== 'check');
   const scheduled = allowed && today && clock12(start) && clock12(end) && start < end;
   const phase = !scheduled ? null : clock.time < start ? 'before' : clock.time < end ? 'during' : 'after';

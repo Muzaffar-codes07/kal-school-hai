@@ -19,7 +19,7 @@ const morning = new Date('2027-01-08T08:00:00+05:30');
 const advisory = direction => ({
   issuer: 'roads', kind: 'TRAFFIC', direction, road: 'Market Bridge', reference: `TRA-${direction}`,
   headline: `Market Bridge diversion (${direction}).`, url: 'https://roads.example.org/bridge',
-  issuedAt: '2027-01-08T07:00:00+05:30', verifiedAt: '2027-01-08T07:05:00+05:30',
+  issuedAt: '2027-01-08T07:00:00+05:30', fetchedAt: '2027-01-08T07:04:00+05:30', verifiedAt: '2027-01-08T07:05:00+05:30',
   refreshBy: '2027-01-08T10:00:00+05:30', expiresAt: '2027-01-08T18:00:00+05:30',
 });
 const journey = [

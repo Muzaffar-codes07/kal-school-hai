@@ -17,9 +17,10 @@ import { store, storedMap } from './store.js';
 import { describeDayStatus, replayClock } from './status.js';
 import { clock12, describeDayPhase, describePrepare, describeWidgetTodo, relativeDay, renderPrepare, schoolClock, travelHistory } from './prepare.js';
 import { sample, sampleAdvice, sampleTravel, sampleFeeds, sampleNoticeIndex, sampleSources, sampleStatus } from './sample.js';
+import { freshness } from './travel.js';
 import { dayState, actionCentre } from './day.js';
 import { following, household, householdKey, historyKey, localView, logKey, renderHousehold, renderLog, renderSummary, upcoming } from './household.js';
-import { describeNextDay } from './nextday.js';
+import { nextPreparation } from './nextday.js';
 import { renderForward } from './forward.js';
 import { adviceFromPlan, carriesAdvice, describeAdvice, hiddenToday, renderSources } from './advice.js';
 import { describeFinal, loadPrefs, mayAlert, renderFinal } from './final.js';
@@ -58,7 +59,7 @@ const local = store.get(historyKey) === true ? null : household();
 const pupils = local ?? apiPupils;
 const request = local ? { day: schoolClock(new Date()).date } : apiRequest;
 const demo = !local && isReplayFamily;
-const extraFor = ref => demo ? sample[ref] : null;
+const extraFor = ref => demo && !carriesAdvice(shown) ? sample[ref] : null;
 const scope = local ? 'daily:' + request.day : `${API_BASE}:${school.id}:${request.day}`;
 const seenKey = `ksh:seen:${scope}`; // the last plan shown, so a later visit can say what changed
 const readKey = `ksh:read:${scope}`; // identities of individual opened updates
@@ -81,18 +82,17 @@ const isLocalHost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostna
 function nowForPhase() {
   const now = new Date();
   const asked = demo && isLocalHost && new URLSearchParams(location.search).get('now');
-  return demo ? replayClock(request.day, now, asked) : now;
+  return demo && (!carriesAdvice(shown) || asked) ? replayClock(request.day, now, asked) : now;
 }
 // The widget's rows, dated "Today · …" or "Tomorrow · …" only on that exact date (#59), and
 // flagged with its age when it couldn't be checked again.
-function widgetFor(plan, views, now, finals) {
+function widgetFor(plan, views, now, finals, advice) {
   const { addons } = loadPrefs();
   const widget = describeWidget(plan, views, shownMap(), {}, {}, storedMap(marksKey));
   const ticks = storedMap(prepKeys.ticks);
   const mine = storedMap(prepKeys.mine);
   const ways = storedMap(prepKeys.way);
   const roads = storedMap(prepKeys.route);
-  const advice = demo && adviceFor(plan, views);
   for (const [i, kid] of widget.children.entries()) {
     const view = views[i];
     const pupil = pupils[i];
@@ -100,48 +100,42 @@ function widgetFor(plan, views, now, finals) {
       day: plan.day, now, stale, ticks, mine: mine[kid.ref],
       trip: local ? null : tripOf(plan, finals, kid.ref), way: ways[kid.ref], route: roads[kid.ref],
     });
-    const next = demo && describeNextDay(plan, views, view);
     kid.todo = addons.todo && !stale ? describeWidgetTodo(prep) : null;
-    if (demo) {
+    if (!local) {
       const final = finals[kid.ref];
       kid.final = final.tone === 'conflict' || addons.news ? final : null;
       if (addons.phase && !stale && final.tone !== 'conflict') kid.phase = describeDayPhase(view, extraFor(kid.ref), plan.day, now)?.text;
-      if (addons.status) {
-        const events = view.closed || view.tone === 'check' || final.tone === 'conflict' || view.facts.some(f => f.conflict) ? [] : sampleStatus;
+      if (demo && addons.status && !carriesAdvice(plan)) {
+        const events = view.closed || ['check', 'online', 'holiday'].includes(view.tone) || final.tone === 'conflict' || view.facts.some(f => f.conflict) ? [] : sampleStatus;
         const report = describeDayStatus(view, plan, { now, events, stale });
         if (report.key !== 'scheduledEnd') kid.status = { ...report, time: report.at && clock12(schoolClock(new Date(report.at)).time) };
         if (report.next) {
           kid.phase = null;
           kid.todo = null;
-          kid.next = next;
         }
       }
     }
     const tomorrow = following(plan.day);
     kid.state = dayState({ view, day: plan.day, now, local, stale, addons, changes: kid.changes,
       times: local ? pupil : extraFor(kid.ref)?.times, trip: prep.trip, todo: describeWidgetTodo(prep),
-      events: local ? store.get(logKey(kid.ref, plan.day)) : demo ? sampleStatus : [],
+      events: local ? store.get(logKey(kid.ref, plan.day)) : demo && !carriesAdvice(plan) ? sampleStatus : [],
       weather: advice && view.tone === 'go' && advice.items.find(item => item.id === 'cold')?.lines[0],
       conflict: finals[kid.ref]?.tone === 'conflict',
-      next: local ? localView(pupil, tomorrow, now).stamp : next?.iso === tomorrow && next.notes.length ? next.notes[0] + ' · plan pending' : 'Check school calendar',
+      next: local ? localView(pupil, tomorrow, now).stamp : 'Check school calendar',
     });
-    if (demo && !stale) {
-      const state = kid.state;
-      if (kid.next) {
-        const prediction = replayOutlook(plan, [view], pupils, kid.next.iso, sampleNoticeIndex)[0];
-        if (prediction) kid.next.answer = prediction.label + ' · check the timetable';
-      }
+    const state = kid.state;
+    kid.next = !local && !stale && !state.urgent && addons.status
+      && (state.stamp === 'Tomorrow' || state.latest.dismissal?.key === 'ended');
+    if (!local && !stale) {
       if (addons.status && kid.status?.key === 'unknown') {
         kid.status = state.phase === 'during' ? { key: 'unknown', label: 'Attendance pending · no confirmation' }
           : state.phase === 'after' ? { key: 'unknown', label: 'Dismissal unconfirmed' } : null;
       }
-      if (state.urgent || (addons.status && (state.phase || state.latest.transport))) {
+      if (kid.next || state.urgent || (addons.status && (state.phase || state.latest.transport))) {
         kid.stamp = state.stamp;
         if (state.stamp !== view.stamp) kid.line = view.stamp + ' · ' + view.reason;
-        if (state.stamp === 'Tomorrow' && kid.next?.iso === tomorrow) {
-          kid.line = kid.next.answer;
-          if (kid.next.notes.length || kid.next.later) kid.next.answer = 'Preparation';
-          else kid.next = null;
+        if (state.stamp === 'Tomorrow') {
+          kid.line = '';
           kid.settled = false;
         }
         if (state.stamp === 'Attendance pending' || state.stamp === 'End unconfirmed') kid.settled = false;
@@ -151,6 +145,7 @@ function widgetFor(plan, views, now, finals) {
         kid.status = { key: 'unknown', label: 'Dismissal unconfirmed' };
       }
     }
+    if (kid.next) kid.todo = null;
     if (stale) {
       kid.line = 'Last plan · ' + view.stamp;
       kid.stamp = 'Out of date';
@@ -177,17 +172,17 @@ function widgetFor(plan, views, now, finals) {
 const adviceKey = `ksh:advice:${scope}`;
 // One source for every screen (#111 review): a plan that carries its own advice (contracts/v2) is
 // read as it is, with nothing filled in; only the v1 replay, which has none, uses the samples.
-const adviceFor = (plan, views) => (carriesAdvice(plan) ? adviceFromPlan(plan, views, { stale })
-  : describeAdvice(demo ? sampleAdvice : [], views, { day: plan.day, now: nowForPhase(), stale, hidden: hiddenToday(store.get(adviceKey), nowForPhase()), feeds: demo ? sampleFeeds : [], sources: sampleSources, grades: gradesOf() }));
+const adviceFor = (plan, views, now) => (!demo || carriesAdvice(plan) ? adviceFromPlan(plan, views, { stale, now })
+  : describeAdvice(sampleAdvice, views, { day: plan.day, now, stale, hidden: hiddenToday(store.get(adviceKey), now), feeds: sampleFeeds, sources: sampleSources, grades: gradesOf() }));
 const gradesOf = () => Object.fromEntries(pupils.map(p => [p.ref, p.grade]));
-const finalsFor = (plan, views) => describeFinal(views, adviceFor(plan, views), { stale, planAdvice: Object.fromEntries(plan.children.map(c => [c.ref, c.advice])) });
+const finalsFor = (plan, views, advice) => describeFinal(views, advice, { stale, planAdvice: Object.fromEntries(plan.children.map(c => [c.ref, c.advice])) });
 // The trip (#66): the plan's own action, bus legs and advice, as the backend gives them (#100).
 // A denial from either side wins: the plan's own, or an official order that disagrees (#98).
 // The sample road advisory stands in only for the replay plan, which carries no advice at all.
 const tripOf = (plan, finals, ref) => {
   const child = plan.children.find(c => c.ref === ref) ?? {};
   // A v2 plan always carries advice (contracts/v2); only the v1 replay has none.
-  const advice = 'advice' in child ? child.advice ?? {} : demo ? sampleTravel : {};
+  const advice = 'advice' in child ? child.advice ?? {} : demo && !carriesAdvice(plan) ? sampleTravel : {};
   return {
     action: child.action,
     journey: child.journey ?? [],
@@ -316,6 +311,23 @@ function renderPending() {
     h('span', { class: 'bar-s w35' }), h('span', { class: 'bar-s w60 tall' }), h('span', { class: 'bar-s w90' }), h('span', { class: 'bar-s w80' })));
 }
 
+// Recheck on the report boundary, even with an explanation open. A preview
+// with a fixed demo time advances only when its clock is changed.
+const dates = new WeakMap();
+let boundaryTimer;
+let renderedAdvice;
+function watchAdvice(plan, now) {
+  clearTimeout(boundaryTimer);
+  if (stale || !carriesAdvice(plan)) return null;
+  const items = plan.children.flatMap(c => Array.isArray(c.advice?.items) ? c.advice.items.filter(Boolean) : []);
+  if (!(isLocalHost && demo && new URLSearchParams(location.search).get('now'))) {
+    const times = items.flatMap(item => [item.fetchedAt, item.verifiedAt, item.refreshBy, item.expiresAt].map(Date.parse));
+    const delay = Math.min(...times.filter(t => t > now)) - now;
+    if (delay <= 15 * 60_000) boundaryTimer = setTimeout(tick, delay);
+  }
+  return JSON.stringify([plan.children.map(c => c.advice), items.map(item => freshness(item, now.getTime()))]);
+}
+
 function render({ fresh = false, focus = false, partial = false, logChanged = false } = {}) {
   const plan = shown;
   const at = route();
@@ -325,32 +337,58 @@ function render({ fresh = false, focus = false, partial = false, logChanged = fa
   const header = describeHeader(plan);
   const now = nowForPhase();
   const views = pupils.map(pupil => local ? localView(pupil, plan.day, now) : describeChild(plan.children.find(c => c.ref === pupil.ref), pupil));
-  const finals = local ? {} : finalsFor(plan, views);
-  const widget = widgetFor(plan, views, now, finals);
+  const familyAdvice = local ? null : adviceFor(plan, views, now);
+  const signature = watchAdvice(plan, now);
+  const updateChild = partial && at.page === 'child' && signature !== renderedAdvice;
+  const expanded = updateChild ? [...content.querySelectorAll('details[open]')].map(el => el.classList[0]).filter(Boolean) : [];
+  const inputs = new Map();
+  if (updateChild) for (const input of content.querySelectorAll('.prepare input[type=text]')) {
+    inputs.set(input.id, { value: input.value, focused: document.activeElement === input,
+      start: input.selectionStart, end: input.selectionEnd });
+  }
+  if (updateChild) partial = false;
+  renderedAdvice = signature;
+  const finals = local ? {} : finalsFor(plan, views, familyAdvice);
+  const widget = widgetFor(plan, views, now, finals, familyAdvice);
   // One decision context per child (context.js): the card's line, "How we decided", the widget
   // note and the family's heads-ups all read the same sources, so they can't disagree.
-  const familyAdvice = local ? null : adviceFor(plan, views);
   const contexts = local ? [] : views.map((v, i) => describeContext({ view: v, state: widget.children[i].state,
     advice: familyAdvice, final: finals[v.ref], changes: changes?.children.find(c => c.ref === v.ref)?.items ?? [],
     asOf: plan.asOf, stale, demo }));
+  if ($('context').open) {
+    const active = contexts.find(c => c.ref === $('context').dataset.ref);
+    if (active) openContext(active);
+  }
   widget.children.forEach((kid, i) => { kid.note = local ? null : widgetNote(kid, views[i], contexts[i]); });
-  const outlook = async iso => {
-    const query = dateRequest(request, iso);
-    let resolved;
-    try {
-      const { body } = await fetchJson('/plans/resolve', {
+  // Share the same date lookup between siblings, including on a minute tick.
+  if (!dates.has(plan)) dates.set(plan, new Map());
+  const pending = dates.get(plan);
+  const readDay = iso => {
+    if (!pending.has(iso)) {
+      const query = dateRequest(request, iso);
+      const read = fetchJson('/plans/resolve', {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(query),
+      }).then(({ body }) => checkedDate(body, query, plan)).catch(error => {
+        if (error.status === 422) return null;
+        pending.delete(iso);
+        throw error;
       });
-      resolved = checkedDate(body, query, plan);
-    } catch (error) {
-      if (error.status !== 422) throw error;
+      pending.set(iso, read);
     }
-    return replayOutlook(plan, views, pupils, iso, demo ? sampleNoticeIndex : null, resolved);
+    return pending.get(iso);
+  };
+  const outlook = async iso => replayOutlook(views, pupils, await readDay(iso));
+  const showNext = kid => {
+    const slot = h('span', { class: 'kid-note next-prep', 'aria-live': 'polite' }, 'Checking the next date…');
+    nextPreparation(plan, kid.ref, readDay).then(text => {
+      if (slot.isConnected && !stale && shown.revision === plan.revision) slot.textContent = text;
+    });
+    return slot;
   };
   // Use the same decision words in both the selected-day and weekly agendas.
   const calendarViews = views.map((v, i) => {
     const state = widget.children[i].state;
-    return { ...v, stamp: stale ? v.stamp : schoolAnswer(v, state),
+    return { ...v, conflict: state.conflict, stamp: stale ? v.stamp : schoolAnswer(v, state),
       tone: state.conflict ? 'check' : v.tone };
   });
   const tasks = stale ? [] : describeTasks(views);
@@ -385,7 +423,7 @@ function render({ fresh = false, focus = false, partial = false, logChanged = fa
   document.body.dataset.page = widgetOnly ? 'widget' : at.page;
   applySeason(plan.day); // decorative only (#62)
   if (widgetOnly) {
-    content.replaceChildren(widgetDetail() ? renderWidget(widget, childHref) : renderGenericWidget(describeGenericWidget(widget, { stale: stale ? ageOf(checkedAt) : null, closed: views.some(v => v.closed) })));
+    content.replaceChildren(widgetDetail() ? renderWidget(widget, childHref, showNext) : renderGenericWidget(describeGenericWidget(widget, { stale: stale ? ageOf(checkedAt) : null, closed: views.some(v => v.closed) })));
   } else if (at.page === 'child') {
     const index = pupils.findIndex(p => p.ref === at.ref);
     const child = views[index];
@@ -395,6 +433,7 @@ function render({ fresh = false, focus = false, partial = false, logChanged = fa
     const summary = local && renderSummary(child, kid, renderLog(pupil, plan.day, now, () => render({ partial: true, logChanged: true })));
     const prepare = () => renderPrepare(child, extraFor(child.ref), { day: plan.day, keys: prepKeys,
       site: local ? null : school.site, trip: local ? null : tripOf(plan, finals, child.ref), now, stale, state: kid.state, local: !!local });
+    if (partial && !!kid.next !== !!content.querySelector('.next-prep')) partial = false;
     if (partial) {
       if (!local) {
         const reports = content.querySelector('.report-slot');
@@ -429,6 +468,7 @@ function render({ fresh = false, focus = false, partial = false, logChanged = fa
     const ctx = contexts[index];
     const stack = h('div', { class: 'plan-stack' },
       local ? summary : renderChild(child, kid, plan.revision, index, fresh, updated),
+      kid.next && h('section', { class: 'panel' }, h('h3', {}, 'Next date'), showNext(kid)),
       ctx && h('details', { class: 'fold context-fold' },
         h('summary', {}, copy.context.open, h('span', { class: 'ctx-brief-sum' }, ctx.line.join(' · '))),
         renderContext(ctx)),
@@ -441,6 +481,18 @@ function render({ fresh = false, focus = false, partial = false, logChanged = fa
     );
     content.replaceChildren(stack, local ? upcoming([pupil], plan.day, now)
       : renderCalendar(plan, calendarViews, child.ref, why, { outlook, stale }));
+    if (updateChild) {
+      for (const name of expanded) content.querySelectorAll('details.' + name).forEach(el => { el.open = true; });
+      content.querySelectorAll('.prepare input[type=text]').forEach(input => {
+        const saved = inputs.get(input.id);
+        if (!saved) return;
+        input.value = saved.value;
+        if (saved.focused) {
+          input.focus({ preventScroll: true });
+          input.setSelectionRange(saved.start, saved.end);
+        }
+      });
+    }
     if (!local) markShown(child);
   } else if (at.page === 'you') {
     if (keepEditor) return;
@@ -481,7 +533,7 @@ function render({ fresh = false, focus = false, partial = false, logChanged = fa
     const stack = h('div', { class: 'plan-stack' }, home());
     const stream = h('div', { class: 'stream-stack' }, reminders(),
       demo && renderForward({ plan, pupils, schoolId: school.id, stale, index: sampleNoticeIndex, site: school.site }),
-      demo && renderSources(sampleSources)); // where heads-ups come from (#68)
+      demo && !carriesAdvice(plan) && renderSources(sampleSources)); // where heads-ups come from (#68)
     content.replaceChildren(stack, stream, local ? upcoming(pupils, plan.day, now, evening)
       : renderCalendar(plan, calendarViews, null, why, { outlook, stale, evening }));
   }
@@ -519,6 +571,7 @@ function markShown(child) {
 // Level 3 for the family page: one child's sources, in a sheet over the page.
 function openContext(ctx) {
   const sheet = $('context');
+  sheet.dataset.ref = ctx.ref;
   $('context-title').textContent = fill(copy.context.sheetTitle, { name: ctx.name });
   $('context-body').replaceChildren(renderContext(ctx));
   if (!sheet.open) sheet.showModal();
@@ -739,7 +792,7 @@ function tick() {
     if (!refresh.disabled) load();
     return;
   }
-  if (widgetOnly || (!editing() && route().page !== 'you')) render({ partial: true });
+  if (widgetOnly || ((!editing() || carriesAdvice(shown)) && route().page !== 'you')) render({ partial: true });
 }
 setInterval(tick, 60_000);
 document.addEventListener('visibilitychange', tick);

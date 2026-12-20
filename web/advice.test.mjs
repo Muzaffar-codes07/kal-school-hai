@@ -299,5 +299,5 @@ test('the heads-up section lists its allowed sources in words (#68)', async () =
   const src = readFileSync(new URL('./advice.js', import.meta.url), 'utf8');
   assert.match(src, /sourceList\(sources, t\)/, 'the list is rendered under the heads-ups');
   const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
-  assert.match(app, /demo && renderSources\(sampleSources\)/, 'the family page shows the list');
+  assert.match(app, /demo && !carriesAdvice\(plan\) && renderSources\(sampleSources\)/, 'only the sample replay shows the list');
 });

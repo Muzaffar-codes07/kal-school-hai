@@ -6,9 +6,9 @@ export const final = {
   headsUp: 'No disagreeing official order in these sample feeds. {n} area heads-up for the whole family to read.',
   headsUps: 'No disagreeing official order in these sample feeds. {n} area heads-ups for the whole family to read.',
   // The plan's own advice (contracts/v2): real checks, so no "sample" in the words.
-  calmPlan: 'No official order disagrees with the school for this day. The school’s answer is the one to follow.',
-  headsUpPlan: 'No official order disagrees with the school. {n} area heads-up to read.',
-  headsUpsPlan: 'No official order disagrees with the school. {n} area heads-ups to read.',
+  coverageUnknown: 'Area updates unknown. Check the latest official advice.',
+  headsUpPlan: '{n} area heads-up to read.',
+  headsUpsPlan: '{n} area heads-ups to read.',
   conflict: '{title} ({source}). The school still says “{stamp}”. Check both sources.',
   planConflict: 'The plan says an official order may disagree with the school, which still says “{stamp}”. Check both sources.',
   unchecked: 'Couldn’t check {names}. That isn’t an all clear.',

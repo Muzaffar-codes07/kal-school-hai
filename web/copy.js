@@ -3,6 +3,8 @@
 // {to}, {kind}, {time}, {asOf}, {revision}, {status}, {host} and {value}.
 
 export const actions = {
+  ONLINE: { stamp: 'Online', tone: 'online' },
+  NO_CLASS: { stamp: 'No class', tone: 'holiday' },
   GO_FOR_CLASS: { stamp: 'Goes in', tone: 'go' },
   GO_FOR_TEST: { stamp: 'Goes in for the test', tone: 'test' },
   HYBRID: { stamp: 'Hybrid day', tone: 'hybrid' },
@@ -22,6 +24,8 @@ export const actions = {
 };
 
 export const reasons = {
+  REMOTE_LESSONS: 'Lessons for this class are online.',
+  SCHOOL_HOLIDAY: 'The school notice gives this class a holiday.',
   ON_SITE_LESSONS_AND_MOVED_TEST: 'Lessons are on campus. The rescheduled test is on this day. Check that it includes {name}’s class.',
   MOVED_TEST_TODAY: 'The rescheduled test is on this day. Check the timetable for the time and venue.',
   ON_SITE_LESSONS: 'Lessons for this class are back on campus.',
@@ -52,8 +56,8 @@ export const labels = {
 };
 
 export const values = {
-  lessons: { IN_PERSON: 'On campus', HYBRID: 'Hybrid mode. The notice doesn’t say who attends on which day.' },
-  transport: { REGULAR: 'Buses run at regular timings', SUSPENDED: 'Buses are not running' },
+  lessons: { ONLINE: 'Online', HOLIDAY: 'No class', IN_PERSON: 'On campus', HYBRID: 'Hybrid mode. The notice doesn’t say who attends on which day.' },
+  transport: { FOLLOWS_NEW_HOURS: 'Buses follow revised school hours. Stop times are unknown.', REGULAR: 'Buses run at regular timings', SUSPENDED: 'Buses are not running' },
   request: { PREFER_CAMPUS: 'The school requests parents of junior classes to send their children. This is a request, not a rule.' },
   onlineAttendance: { CAMERA_EACH_LESSON: 'Keep the camera on in every lesson.' },
   restriction: { CAMPUS_CLOSED: 'The campus is closed' },

@@ -7,22 +7,21 @@ import { h, icon } from './dom.js';
 // The first thing on a phone, and much simpler than the app (#59): for each child, the status
 // right now, one line, and at most one note on what to do. Each row opens that child's page.
 // A status about arrival or attendance shows only when a named source reported it (#99).
-export function renderWidget(widget, href) {
+export function renderWidget(widget, href, showNext) {
   // No entrance animation here: it would lift the tilted card behind the widget above it.
   return h('article', { class: 'widget is-glance', 'aria-labelledby': 'widget-label' },
     h('div', { class: 'widget-head' },
       h('span', { class: 'icon-dot', 'aria-hidden': 'true' }, icon('day')),
       h('h2', { class: 'widget-label', id: 'widget-label' }, copy.widget.label),
-      h('span', { class: 'widget-date' }, widget.date),
+      h('span', { class: 'widget-date' }, widget.children.some(k => k.next) && 'Plan · ', widget.date),
     ),
     h('ul', { class: 'widget-kids' }, widget.children.map(kid => {
       // A conflicting order outranks everything; then a named report; then after school, the next day.
       // In the evening the next school day leads; during the day, the latest named report.
-      const next = kid.next && `${kid.next.heading} · ${kid.next.answer}`;
       const report = kid.status && [kid.status.label, kid.status.time && kid.status.source && fill(copy.widget.reported, { time: kid.status.time, source: kid.status.source })].filter(Boolean).join(' · ');
       // Under "Tomorrow" the line is the next day's answer: today's reports are done with.
       const line = kid.final?.tone === 'conflict' ? kid.final.line
-        : kid.stamp === 'Tomorrow' ? kid.line || next : report || next || kid.line;
+        : kid.stamp === 'Tomorrow' ? kid.line : report || kid.line;
       const note = kid.note && kid.note.text !== line ? kid.note : null;
       return h('li', { class: 'kid-item' },
         h('a', { class: `kid hue-${kid.hue}`, href: href(kid.ref) },
@@ -31,8 +30,8 @@ export function renderWidget(widget, href) {
             h('span', { class: 'kid-name' }, kid.name, h('span', { class: 'visually-hidden' }, `, ${kid.grade}:`)),
             h('span', { class: `stamp${kid.settled ? '' : ' is-open'}` }, kid.stamp),
           ),
-          h('span', { class: 'kid-line' }, line),
-          note && h('span', { class: 'kid-note' }, note.text, note.sample && h('span', { class: 'chip is-sample' }, copy.widget.sample)),
+          line && h('span', { class: 'kid-line' }, line),
+          kid.next ? showNext(kid) : note && h('span', { class: 'kid-note' }, note.text, note.sample && h('span', { class: 'chip is-sample' }, copy.widget.sample)),
           h('span', { class: 'chev', 'aria-hidden': 'true' }, '›'),
         ));
     })),

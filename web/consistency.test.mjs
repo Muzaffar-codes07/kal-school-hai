@@ -23,7 +23,7 @@ const planWith = (byRef, revision = replay.revision) => ({
 });
 const screens = plan => {
   const views = pupils.map(p => describeChild(plan.children.find(c => c.ref === p.ref), p));
-  const advice = adviceFromPlan(plan, views);
+  const advice = adviceFromPlan(plan, views, { now: new Date('2027-01-07T14:05:00Z') });
   const finals = describeFinal(views, advice, { planAdvice: Object.fromEntries(plan.children.map(c => [c.ref, c.advice])) });
   const contexts = views.map(view => describeContext({ view, advice, final: finals[view.ref], asOf: plan.asOf, demo: true }));
   const held = new Set(Object.entries(finals).filter(([, f]) => f.tone === 'conflict').map(([ref]) => ref));
@@ -59,7 +59,7 @@ test('a conflicting order for Kabir only: every screen says so for him, and Mira
   assert.ok(kabir.uncertain.some(u => /official order differs/i.test(u)));
   // Mira's day is her own.
   assert.notEqual(finals.M.tone, 'conflict');
-  assert.equal(area(mira, 'directive').status, 'none');
+  assert.equal(area(mira, 'directive').status, 'unavailable');
   assert.ok(!heads.some(h => h.ref === 'K' && travelWords.test(h.text)), 'no trip reminder for Kabir');
 });
 
@@ -68,7 +68,7 @@ test('the same order for Mira only: the mirror image', () => {
   assert.equal(finals.M.tone, 'conflict');
   assert.notEqual(finals.K.tone, 'conflict');
   assert.equal(area(contexts[1], 'directive').effect, 'decides');
-  assert.equal(area(contexts[0], 'directive').effect, 'none');
+  assert.equal(area(contexts[0], 'directive').status, 'unavailable');
 });
 
 test('failed checks are named for the child they failed for, never filled with examples', () => {
@@ -79,11 +79,11 @@ test('failed checks are named for the child they failed for, never filled with e
   assert.equal(area(mira, 'directive').status, 'outdated');
   assert.equal(area(mira, 'roads').status, 'outdated');
   assert.ok(mira.uncertain.some(u => /Couldn’t check/.test(u)));
-  // Kabir's checks worked: his card is calm and says so without a Sample label.
-  assert.equal(finals.K.tone, 'calm');
+  // An empty list is not evidence that any particular source was checked.
+  assert.equal(finals.K.tone, 'unchecked');
   assert.equal(finals.K.sample, false);
-  assert.equal(area(kabir, 'directive').status, 'none');
-  assert.equal(area(kabir, 'roads').status, 'none');
+  assert.equal(area(kabir, 'directive').status, 'unavailable');
+  assert.equal(area(kabir, 'roads').status, 'unavailable');
 });
 
 test('a stale refresh drops all advice: nothing reads as checked', () => {
@@ -101,7 +101,7 @@ test('a correction that clears the conflict clears it everywhere', () => {
   const before = screens(planWith({ K: conflict }, 3));
   const after = screens(planWith({ K: calm }, 4));
   assert.equal(before.finals.K.tone, 'conflict');
-  assert.equal(after.finals.K.tone, 'calm');
+  assert.equal(after.finals.K.tone, 'unchecked');
   assert.notEqual(area(after.contexts[0], 'directive').effect, 'decides');
   assert.ok(!after.contexts[0].line.includes('Official order differs'));
 });
@@ -111,4 +111,32 @@ test('widget note: no trip advice under a conflicting order', () => {
   const kid = { state: { phase: 'before', latest: {}, urgent: false }, changes: [] };
   const note = widgetNote(kid, views[0], contexts[0]);
   assert.ok(!note || !travelWords.test(note.text), JSON.stringify(note));
+});
+
+test('missing coverage and UNKNOWN never imply a successful provider check', () => {
+  const road = read('../contracts/v2/response.json').children[0].advice;
+  const { advice, finals, contexts } = screens(planWith({ K: { ...road, status: 'UNKNOWN', unavailable: [] }, M: null }));
+  assert.deepEqual(advice.items, []);
+  for (const ctx of contexts) {
+    assert.equal(area(ctx, 'roads').status, 'unavailable');
+    assert.equal(finals[ctx.ref].tone, 'unchecked');
+  }
+});
+
+test('a failed refresh drops the headline on every surface while preserving a conflict hold', () => {
+  const road = read('../contracts/v2/response.json').children[0].advice;
+  const plan = planWith({ K: road, M: conflict });
+  const { views } = screens(plan);
+  const at = time => adviceFromPlan(plan, views, { now: new Date(time) });
+  assert.ok(at('2027-01-07T14:05Z').items.some(i => i.title.includes('Market Bridge')));
+  for (const time of ['2027-01-07T13:59Z', '2027-01-07T14:16Z', '2027-01-08T04:00Z']) {
+    const advice = at(time);
+    const finals = describeFinal(views, advice, { planAdvice: { K: road, M: conflict } });
+    assert.equal(finals.K.tone, 'unchecked');
+    assert.equal(finals.M.tone, 'conflict');
+    assert.ok(advice.failedFor.K.includes('traffic police'));
+    assert.ok(!advice.failedFor.M.includes('traffic police'));
+    const ctx = describeContext({ view: views[0], advice, final: finals.K, asOf: plan.asOf, demo: true });
+    assert.doesNotMatch(JSON.stringify([ctx, advice, finals]), /Market Bridge/);
+  }
 });

@@ -1,34 +1,55 @@
-// After school (#99): once a child's dismissal is confirmed, the widget turns to the next weekday.
-// That day is never called a school day: there is no verified school calendar, and a weekday can
-// be a holiday (26 Jan, Republic Day) or have a programme of its own. So it says the day isn't
-// confirmed and the school's answer isn't out, and lists what the notices already say about this
-// child: that day, then the next dated notice after it, kept apart. Nothing is guessed: no answer,
-// no times, and no to-do list (today's list and reminders aren't that day's).
-import { nextDay as words } from './copy-status.js';
-import { describeCalendar, fill, formatDate } from './view.js';
+// A day of the week is never evidence of school. Stop at the first gap in coverage.
+// Only skip a cited holiday, and only for the child it covers.
+import { formatDate } from './view.js';
 
-// The next weekday after `day`. Only a date to look at, never a school day by itself.
-export function nextSchoolDay(day) {
-  const d = new Date(`${day}T12:00:00Z`);
-  if (Number.isNaN(d.getTime())) return null;
-  do d.setUTCDate(d.getUTCDate() + 1); while (d.getUTCDay() === 0 || d.getUTCDay() === 6);
-  return d.toISOString().slice(0, 10);
-}
+const cited = fact => fact?.state === 'KNOWN' && fact.evidence?.length > 0;
+const moved = (exam, day) => cited(exam) && exam.value === 'MOVED' && exam.applies === 'YES' && exam.newDate === day;
+const modes = { IN_PERSON: 'On campus', HYBRID: 'Hybrid', ONLINE: 'Online' };
 
-const mine = (day, ref) => (day?.items ?? []).filter(item => item.ref === ref && typeof item.text === 'string').map(item => item.text);
-
-export function describeNextDay(plan, views, view) {
-  const iso = nextSchoolDay(plan?.day);
-  if (!iso || !view) return null;
-  const agenda = describeCalendar(plan, views, { ref: view.ref }).agenda ?? [];
-  const notes = mine(agenda.find(d => d.iso === iso), view.ref).slice(0, 2);
-  // A known date further on (a moved test, say), with its own date, never folded into that day.
-  const after = agenda.filter(d => d.iso > iso).sort((a, b) => a.iso.localeCompare(b.iso)).find(d => mine(d, view.ref).length);
-  return {
-    iso,
-    heading: fill(words.heading, { date: formatDate(iso, 'short') }),
-    answer: words.notOut,
-    notes,
-    later: after ? fill(words.later, { date: formatDate(after.iso, 'short'), text: mine(after, view.ref)[0] }) : null,
-  };
+export async function nextPreparation(plan, ref, read) {
+  const original = plan.children.find(c => c.ref === ref);
+  const days = [];
+  for (let n = 1; n <= 7; n++) {
+    const iso = new Date(Date.parse(plan.day) + n * 86400000).toISOString().slice(0, 10);
+    const date = formatDate(iso, 'short');
+    const test = moved(original?.exam, iso);
+    let result;
+    try { result = await read(iso); } catch { /* A failed check leaves this date unknown. */ }
+    const child = result?.children?.find(c => c.ref === ref);
+    if (!child) {
+      days.push(date + ' · School day unknown' + (test ? ' · Test moved here, confirm time and venue' : ' · Check the calendar'));
+      break;
+    }
+    const { lessons, exam, action, advice } = child;
+    const conflict = advice?.status === 'CHECK_BOTH_SOURCES' || child.reason === 'CONFLICTING_INSTRUCTIONS'
+      || [lessons, exam, child.restriction].some(f => f?.state === 'CONFLICT');
+    if (conflict || (cited(child.restriction) && child.restriction.value === 'CAMPUS_CLOSED')) {
+      days.push(date + (conflict ? ' · Conflicting notices' : ' · Campus closed') + ' · Check with school');
+      break;
+    }
+    if (action === 'NO_CLASS' && cited(lessons) && lessons.value === 'HOLIDAY') {
+      if (test || moved(exam, iso)) {
+        days.push(date + ' · No class but a test is listed · Check with school');
+        break;
+      }
+      days.push(date + ' · No class');
+      continue;
+    }
+    const mode = cited(lessons) && Object.hasOwn(modes, lessons.value) && modes[lessons.value];
+    const tasks = [];
+    if (moved(exam, iso)) tasks.push('Test moved here, confirm time and venue');
+    if (mode && action !== 'GO_FOR_TEST') tasks.push('Check the class timetable');
+    const campus = action === 'GO_FOR_TEST' ? cited(exam)
+      : ['GO_FOR_CLASS', 'HYBRID'].includes(action) && mode && lessons.value !== 'ONLINE';
+    if (campus && advice?.showTravel !== false && Array.isArray(child.preparation)) {
+      const required = child.preparation.filter(p => cited(p) && p.obligation === 'REQUIRED' && p.audience === 'CAMPUS');
+      if (required.length) tasks.push((action === 'HYBRID' ? 'If attending campus, prepare ' : 'Prepare ') + required.map(p => p.value).join(', '));
+    }
+    const answer = action === 'GO_FOR_TEST' && cited(exam) ? 'Go in for the test'
+      : mode ? mode + ' lessons' : 'School day unknown';
+    if (action === 'CHECK_SCHOOL' || !tasks.length) tasks.push('Check with school');
+    days.push([date, answer, ...tasks].join(' · '));
+    break;
+  }
+  return days.join(' / ');
 }

@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { plan as resolveDay } from '../src/domain/plan.mjs';
 import { describeChild } from './view.js';
 import { pupils, request } from './family.js';
-import { sampleNoticeIndex } from './sample.js';
 import { checkedDate, dateRequest, emptyOutlook, replayOutlook, weekdayOutlook } from './outlook.js';
 
 const read = path => JSON.parse(readFileSync(new URL('../contracts/' + path, import.meta.url)));
@@ -16,7 +15,7 @@ const snapshot = {
 };
 const tomorrow = '2026-01-22';
 const resolve = day => resolveDay(snapshot, { schoolId: plan.schoolId, ...dateRequest(request, day) });
-const forecast = (day, result) => replayOutlook(plan, views, pupils, day, sampleNoticeIndex, result);
+const forecast = (day, result) => replayOutlook(views, pupils, result);
 
 test('selecting a date keeps the original test date but never assumes daily lessons', () => {
   const query = dateRequest(request, tomorrow);
@@ -41,15 +40,11 @@ test('the older hybrid notice applies on the 19th, the newer grade scopes apply 
   assert.deepEqual(forecast(tomorrow, blocked).filter(e => e.ref === 'K').map(e => e.label), ['Check with school']);
 });
 
-test('a missing date fixture keeps matching citations in scope and labels short projections', () => {
-  assert.ok(forecast(tomorrow).every(e => e.basis.startsWith('Lesson mode by notice')));
-  const friday = forecast('2026-01-23');
-  assert.equal(friday.length, 2);
-  assert.ok(friday.every(e => e.basis === 'Forecast · unconfirmed' && e.fact.key === 'lessons'));
-  for (const date of ['2026-01-24', '2026-01-25', '2026-01-26', '2026-02-01']) assert.deepEqual(forecast(date), []);
-  assert.match(emptyOutlook({ iso: '2026-01-24' }), /Weekend/);
-  const closed = views.map(view => ({ ...view, closed: true }));
-  assert.deepEqual(replayOutlook(plan, closed, pupils, tomorrow, sampleNoticeIndex), []);
+test('unsupported dates never borrow a mode, even within the replay window', () => {
+  for (const iso of [tomorrow, '2026-01-23', '2026-01-24', '2026-01-26']) {
+    assert.deepEqual(forecast(iso), []);
+    assert.match(emptyOutlook({ iso }), /unknown/);
+  }
 });
 
 test('a local forecast needs matching previous weekdays, no counterexample and a short horizon', () => {

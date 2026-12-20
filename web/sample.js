@@ -67,3 +67,15 @@ export const sampleNoticeIndex = {
       ['S20-transport', 'transport', '2026-01-21', '2026-01-22', [1, 2, 3, 4, 5, 6, 7, 8, 9, 11]]] },
   ],
 };
+
+// Road advisories for the trip (#66), SAMPLE until #68 verifies a road source: the v2 plan
+// contract's shape (contracts/v2 in #100), matching the sample road closure above.
+export const sampleTravel = {
+  status: 'PARTIAL', showTravel: true, unavailable: [],
+  items: [{
+    issuer: 'trafficPolice', kind: 'TRAFFIC', direction: 'TO_SCHOOL', reference: 'SAMPLE-1', sample: true,
+    headline: 'A road near the school is closed for repairs. Follow the signed diversion.',
+    issuedAt: '2026-01-21T07:30:00+05:30', verifiedAt: '2026-01-21T07:32:00+05:30',
+    refreshBy: '2026-01-21T09:30:00+05:30', expiresAt: '2026-01-21T12:00:00+05:30',
+  }],
+};

@@ -492,3 +492,11 @@ body[data-page='you'] .meta-row { display: none; }
 .advice-item.is-conflict { border: 2px solid var(--ink); background: var(--surface); }
 .advice-badges { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 .forward-rows { display: grid; gap: 0.35rem; padding-left: 1.1rem; list-style: disc; }
+
+/* Getting there, each way on its own (#66): bus leg and road advisories stack under the label. */
+.rows .leg { flex-direction: column; justify-content: flex-start; gap: 0.25rem; }
+.leg dd { display: grid; gap: 0.35rem; margin: 0; }
+.leg .road { line-height: 1.4; }
+.leg .road .row-note { display: block; }
+.leg .road.is-recheck { color: var(--ink-2); }
+.travel-note { font-weight: 600; margin-top: 0.5rem; }

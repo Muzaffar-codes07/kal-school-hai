@@ -378,6 +378,7 @@ export const profile = {
 // disagree with the school's answer, so it always shows and can't be hidden.
 export { forward } from './copy-forward.js';
 export { final } from './copy-final.js';
+export { travel } from './copy-travel.js';
 
 export const advice = {
   heading: 'Area heads-ups',

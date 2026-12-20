@@ -6,6 +6,7 @@ import * as copy from './copy.js';
 import { fill, formatDate } from './view.js';
 import { store, storedMap } from './store.js';
 import { h } from './dom.js';
+import { describeTravel } from './travel.js';
 
 const MAX_MINE = 10;
 const MAX_TEXT = 80;
@@ -83,7 +84,8 @@ function busRow(view) {
   return { label: copy.prepare.bus, value: fact.text, note: fact.note ?? null, from: copy.prepare.fromNotice };
 }
 
-export function describePrepare(view, extra, { day, ticks = {}, mine = [], way = null } = {}) {
+// trip: this child's legs and road advisories in the v2 plan's shape (web/travel.js).
+export function describePrepare(view, extra, { day, ticks = {}, mine = [], way = null, trip = null, now, stale = false } = {}) {
   const mode = view.tone === 'go' || view.tone === 'test' ? 'campus' : view.tone === 'hybrid' ? 'if' : 'check';
   const bring = mode === 'check' ? [] : (extra?.bring ?? []).map(text => {
     const id = `${view.ref}|${day}|${text}`;
@@ -96,11 +98,12 @@ export function describePrepare(view, extra, { day, ticks = {}, mine = [], way =
   const start = clock12(t.start);
   const end = clock12(t.end);
   const usual = WAYS.includes(way) ? way : null;
+  const legs = mode === 'check' || !trip ? null : describeTravel(trip, { day, now, stale, way: usual });
   // Getting there only for a day a child goes in, or may (#66): nothing about the trip otherwise.
   const travel = mode === 'check' ? [] : [
     clock12(t.gate) && { label: copy.prepare.gate, value: clock12(t.gate), sample: true },
     start && end && { label: copy.prepare.day, value: fill(copy.prepare.range, { start, end }), sample: true },
-    usual === 'bus' && busRow(view),
+    usual === 'bus' && !legs?.legs.some(leg => leg.bus) && busRow(view),
   ].filter(Boolean);
   // Only what is certainly needed counts on the widget: things to bring for a child going in,
   // and the parent's own reminders.
@@ -115,6 +118,7 @@ export function describePrepare(view, extra, { day, ticks = {}, mine = [], way =
     getting: mode !== 'check',
     way: usual,
     travel,
+    trip: legs,
     left,
   };
 }
@@ -131,10 +135,21 @@ const check = (item, onchange, extra) => h('li', { class: `check${item.done ? ' 
   extra);
 
 // keys: { ticks, mine } storage keys for this school and day; way: the family's usual ways.
-export function renderPrepare(view, extra, { day, keys, site }) {
+// One way of the trip (#66): the school's bus leg, then each road advisory with its source and time.
+const renderLeg = leg => h('div', { class: 'leg' },
+  h('dt', {}, leg.label),
+  h('dd', {},
+    leg.bus && [leg.bus.value, leg.bus.from && h('span', { class: 'row-note' }, leg.bus.from)],
+    leg.roads.map(road => (road.recheck
+      ? h('span', { class: 'road is-recheck' }, road.recheck)
+      : h('span', { class: 'road' }, h('strong', {}, `${copy.travel.road}: `), road.headline,
+        road.sample && [' ', h('span', { class: 'chip is-sample' }, copy.travel.sample)],
+        h('span', { class: 'row-note' }, `${road.source} · ${road.when}`))))));
+
+export function renderPrepare(view, extra, { day, keys, site, trip = null, now, stale = false }) {
   const mineAll = () => storedMap(keys.mine);
   const saveMine = list => store.set(keys.mine, { ...mineAll(), [view.ref]: list });
-  const read = () => describePrepare(view, extra, { day, ticks: storedMap(keys.ticks), mine: mineAll()[view.ref], way: storedMap(keys.way)[view.ref] });
+  const read = () => describePrepare(view, extra, { day, ticks: storedMap(keys.ticks), mine: mineAll()[view.ref], way: storedMap(keys.way)[view.ref], trip, now, stale });
   const prep = read();
 
   const tick = id => done => {
@@ -170,11 +185,18 @@ export function renderPrepare(view, extra, { day, keys, site }) {
   };
   drawMine();
 
-  const rows = h('dl', { class: 'rows' });
-  const drawRows = () => rows.replaceChildren(...read().travel.map(row => h('div', {},
-    h('dt', {}, row.label),
-    h('dd', {}, row.value, row.note && h('span', { class: 'row-note' }, row.note), row.from && h('span', { class: 'row-note' }, row.from),
-      row.sample && h('span', { class: 'chip is-sample' }, copy.prepare.sample)))));
+  const rows = h('div', {});
+  const drawRows = () => {
+    const cur = read();
+    rows.replaceChildren(...[
+      h('dl', { class: 'rows' }, cur.travel.map(row => h('div', {},
+        h('dt', {}, row.label),
+        h('dd', {}, row.value, row.note && h('span', { class: 'row-note' }, row.note), row.from && h('span', { class: 'row-note' }, row.from),
+          row.sample && h('span', { class: 'chip is-sample' }, copy.prepare.sample)))),
+        cur.trip?.legs.map(renderLeg)),
+      cur.trip?.note && h('p', { class: 'travel-note' }, cur.trip.note),
+      cur.trip?.unavailable && h('p', { class: 'muted small' }, cur.trip.unavailable)].filter(Boolean));
+  };
   const wayId = `way-${view.ref}`;
   const waySelect = h('select', { id: wayId, onchange: event => {
     const ways = storedMap(keys.way);

@@ -13,7 +13,7 @@ import { renderCalendar, resetCalendar } from './calendar.js';
 import { fetchJson } from './api.js';
 import { store, storedMap } from './store.js';
 import { describeDayPhase, describePrepare, describeWidgetTodo, clock12, relativeDay, renderPrepare, schoolClock } from './prepare.js';
-import { sample, sampleAdvice, sampleFeeds, sampleNoticeIndex, sampleSources, sampleStatus } from './sample.js';
+import { sample, sampleAdvice, sampleTravel, sampleFeeds, sampleNoticeIndex, sampleSources, sampleStatus } from './sample.js';
 import { describeDayStatus } from './status.js';
 import { renderForward } from './forward.js';
 import { describeAdvice, hiddenToday, renderAdvice } from './advice.js';
@@ -89,6 +89,12 @@ const adviceKey = `ksh:advice:${scope}`;
 const adviceFor = (plan, views) => describeAdvice(sampleAdvice, views, { day: plan.day, now: nowForPhase(), stale, hidden: hiddenToday(store.get(adviceKey), nowForPhase()), feeds: sampleFeeds, sources: sampleSources, grades: gradesOf() });
 const gradesOf = () => Object.fromEntries(pupils.map(p => [p.ref, p.grade]));
 const finalsFor = (plan, views) => describeFinal(views, adviceFor(plan, views), { stale });
+// The trip (#66): the plan's own bus legs once it carries them, the sample road advisory until
+// #68 verifies a source, and nothing about the trip while an official order disagrees (#98).
+const tripOf = (plan, views, ref) => ({
+  journey: plan.children.find(c => c.ref === ref)?.journey ?? [],
+  advice: finalsFor(plan, views)[ref]?.tone === 'conflict' ? { status: 'CHECK_BOTH_SOURCES', showTravel: false } : sampleTravel,
+});
 // The school day as its named sources report it (#99). Only reports, never a guess; the
 // scheduled end is already the phase line, so it isn't said twice.
 const statusOf = (plan, views) => Object.fromEntries(views.map(v => {
@@ -237,7 +243,7 @@ function render({ fresh = false, focus = false } = {}) {
       renderChild(child, plan.revision, index, fresh, updated),
       renderFinal(finalsFor(plan, views)[child.ref]),
       at.day && at.day !== plan.day && h('p', { class: 'stale-link', role: 'status' }, fill(copy.widget.staleLink, { link: formatDate(at.day, 'short'), day: formatDate(plan.day, 'short') })),
-      renderPrepare(child, sample[child.ref], { day: plan.day, keys: prepKeys, site: school.site }),
+      renderPrepare(child, sample[child.ref], { day: plan.day, keys: prepKeys, site: school.site, trip: tripOf(plan, views, child.ref), now: nowForPhase(), stale }),
       renderDrafts(pupils[index], plan.day, { child: plan.children.find(c => c.ref === child.ref), asOf: plan.asOf }),
       renderCalendar(plan, views, child.ref, why),
     ].filter(Boolean));

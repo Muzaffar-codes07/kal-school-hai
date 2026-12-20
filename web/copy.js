@@ -375,6 +375,7 @@ export const profile = {
 // never free text. campus: only fits a day a child goes in. conflict: an order that can
 // disagree with the school's answer, so it always shows and can't be hidden.
 export { forward } from './copy-forward.js';
+export { final } from './copy-final.js';
 
 export const advice = {
   heading: 'Area heads-ups',

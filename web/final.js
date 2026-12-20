@@ -1,0 +1,92 @@
+// One final answer per child (#98): the school's answer first, then one line on whether
+// anything official could change it. The news never decides that school is off (G1): it only
+// says what disagrees, from whom, and sends the parent to both sources.
+// Also the parent's choices: which alerts, quiet hours, and which widget add-ons.
+import * as copy from './copy.js';
+import { fill } from './view.js';
+import { ATTENDS } from './advice.js';
+import { store } from './store.js';
+import { h } from './dom.js';
+
+export const PREFS_KEY = 'ksh:prefs';
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const DEFAULT_PREFS = Object.freeze({
+  alerts: { plan: true, headsUp: true, morning: false },
+  quiet: { on: false, from: '21:00', to: '07:00' },
+  addons: { todo: true, phase: true, news: true },
+});
+
+// Stored choices, checked one by one; anything unreadable falls back to the default.
+export function readPrefs(raw) {
+  const pick = (group, key, test) => (test(raw?.[group]?.[key]) ? raw[group][key] : DEFAULT_PREFS[group][key]);
+  const bool = v => typeof v === 'boolean';
+  const time = v => typeof v === 'string' && TIME.test(v);
+  const each = (group, test) => Object.fromEntries(Object.keys(DEFAULT_PREFS[group]).map(k => [k, pick(group, k, test)]));
+  return {
+    alerts: each('alerts', bool),
+    quiet: { on: pick('quiet', 'on', bool), from: pick('quiet', 'from', time), to: pick('quiet', 'to', time) },
+    addons: each('addons', bool),
+  };
+}
+export const loadPrefs = () => readPrefs(store.get(PREFS_KEY));
+
+// Quiet hours may run past midnight (21:00 to 07:00). Equal ends mean no quiet time.
+export function inQuiet(quiet, time) {
+  if (!quiet?.on || !TIME.test(time ?? '') || quiet.from === quiet.to) return false;
+  return quiet.from < quiet.to ? time >= quiet.from && time < quiet.to : time >= quiet.from || time < quiet.to;
+}
+
+// May this alert go out now? kind: conflict | answer (the school's answer for the day changed)
+// | plan (another line of the plan changed) | headsUp | morning.
+export function mayAlert(kind, prefs, time) {
+  if (kind === 'conflict') return true; // always on, never held
+  if (kind === 'answer') return prefs.alerts.plan; // switchable, but quiet hours never hold it
+  const on = kind === 'plan' ? prefs.alerts.plan : prefs.alerts[kind];
+  return Boolean(on) && !inQuiet(prefs.quiet, time);
+}
+
+// views: describeChild results with ref, name, stamp and tone. advice: describeAdvice's result,
+// or null when the plan couldn't be checked again. Returns { [ref]: { tone, line } }.
+export function describeFinal(views, advice, { stale = false } = {}) {
+  const t = copy.final;
+  return Object.fromEntries(views.map(view => {
+    if (stale || !advice) return [view.ref, { tone: 'unchecked', line: t.stale }];
+    const conflict = ATTENDS.has(view.tone) ? advice.items.find(a => a.conflict) : null;
+    if (conflict) return [view.ref, { tone: 'conflict', line: fill(t.conflict, { title: conflict.title, source: conflict.source, stamp: view.stamp }) }];
+    // A failed or old feed is named; it never reads as all clear.
+    if (advice.failed.length) return [view.ref, { tone: 'unchecked', line: fill(t.unchecked, { names: advice.failed.join(copy.advice.and) }) }];
+    const n = advice.items.length + advice.more.length;
+    return [view.ref, n ? { tone: 'headsUp', line: fill(n === 1 ? t.headsUp : t.headsUps, { n }) } : { tone: 'calm', line: t.calm }];
+  }));
+}
+
+// The child page's line, under the school's answer.
+export const renderFinal = final => final && h('p', { class: `final is-${final.tone}`, role: final.tone === 'conflict' ? 'alert' : null },
+  h('strong', {}, `${copy.final.label} `), final.line, ' ', h('span', { class: 'chip is-sample' }, copy.final.sample));
+
+// The You page panel: alert kinds, quiet hours, widget add-ons. Every change saves at once.
+export function renderPrefs(onChange = () => {}) {
+  const t = copy.final;
+  let prefs = loadPrefs();
+  const status = h('p', { role: 'status', class: 'small muted' });
+  const save = next => { prefs = next; store.set(PREFS_KEY, prefs); status.textContent = t.saved; onChange(prefs); };
+  const box = (id, label, checked, onToggle, disabled = false) => h('label', { class: 'check' },
+    h('input', { type: 'checkbox', id, checked, disabled, onchange: e => onToggle(e.target.checked) }), ' ', label);
+  const set = (group, key) => v => save({ ...prefs, [group]: { ...prefs[group], [key]: v } });
+  const time = (key, label) => h('label', { class: 'time' }, `${label} `,
+    h('input', { type: 'time', value: prefs.quiet[key], onchange: e => TIME.test(e.target.value) && set('quiet', key)(e.target.value) }));
+  return h('section', { class: 'panel prefs', 'aria-labelledby': 'p-prefs' },
+    h('h2', { id: 'p-prefs' }, t.heading),
+    h('p', { class: 'muted' }, t.explain),
+    h('fieldset', {}, h('legend', {}, t.alertsLegend),
+      box('pref-conflict', `${t.kinds.conflict} · ${t.always}`, true, () => {}, true),
+      ...Object.keys(DEFAULT_PREFS.alerts).map(k => box(`pref-${k}`, t.kinds[k], prefs.alerts[k], set('alerts', k)))),
+    h('fieldset', {}, h('legend', {}, t.quietLegend),
+      box('pref-quiet', t.quietOn, prefs.quiet.on, set('quiet', 'on')),
+      h('div', { class: 'actions' }, time('from', t.quietFrom), time('to', t.quietTo)),
+      h('p', { class: 'small muted' }, t.quietNote)),
+    h('fieldset', {}, h('legend', {}, t.addonsLegend),
+      ...Object.keys(DEFAULT_PREFS.addons).map(k => box(`addon-${k}`, t.addons[k], prefs.addons[k], set('addons', k))),
+      h('p', { class: 'small muted' }, t.addonsNote)),
+    status);
+}

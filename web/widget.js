@@ -21,6 +21,8 @@ export function renderWidget(widget, href) {
           h('span', { class: `stamp${kid.settled ? '' : ' is-open'}` }, kid.stamp),
         ),
         h('span', { class: 'kid-line' }, kid.line),
+        // The final answer's second line (#98): under the school's answer, never above it.
+        kid.final && h('span', { class: `kid-final is-${kid.final.tone}` }, kid.final.line),
         kid.phase && h('span', { class: 'kid-phase' }, kid.phase, h('span', { class: 'muted' }, ` · ${copy.phase.sample}`)),
         kid.changes.map(change => h('span', { class: 'kid-change' },
           h('span', { class: 'chip is-alert' }, copy.widget.changed), ' ',

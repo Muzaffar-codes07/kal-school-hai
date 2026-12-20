@@ -11,7 +11,7 @@ import { h } from './dom.js';
 
 export const MAX_ITEMS = 3;
 // A child who goes in, or may (a hybrid day): only then does advice for the trip or the campus fit.
-const ATTENDS = new Set(['go', 'test', 'hybrid']);
+export const ATTENDS = new Set(['go', 'test', 'hybrid']);
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const validNow = now => now instanceof Date && !Number.isNaN(now.getTime());
 const minutes = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));

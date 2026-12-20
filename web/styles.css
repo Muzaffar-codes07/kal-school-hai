@@ -460,3 +460,10 @@ body[data-page='you'] .meta-row { display: none; }
 .voice-note { background: var(--canvas); border-radius: 0.8rem; padding: 0.75rem; display: grid; gap: 0.5rem; }
 .draft-status:empty { display: none; }
 .draft-status { font-weight: 600; }
+.draft-suggest:empty { display: none; }
+.draft-suggest { display: grid; gap: 0.45rem; }
+.draft-suggest-head { font-weight: 600; margin: 0; }
+.draft-suggest ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.drafts .suggest { font: inherit; text-align: left; color: var(--ink); background: var(--canvas); border: 1.5px dashed var(--ink-2); border-radius: 0.8rem; padding: 0.55rem 0.75rem; width: 100%; cursor: pointer; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.drafts .suggest:hover { border-style: solid; }
+.draft-suggest-head .hint { font-weight: 400; }

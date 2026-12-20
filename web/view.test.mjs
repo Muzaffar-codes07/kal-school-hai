@@ -5,8 +5,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import * as copy from './copy.js';
 import { pupils, request, school } from './family.js';
 import {
-  ApiError, describeChild, describeError, describeHeader, diffPlans, formatDate,
-  isSafeUrl, validateEvidence, validatePlan,
+  ApiError, describeCalendar, describeChild, describeError, describeEvidence, describeHeader, describeNotifications, describeProfile,
+  ageOf, changeId, describeGenericWidget, describeTasks, describeWidget, deviceAlert, diffPlans, formatDate, hueOf,
+  isSafeUrl, isSettled, mainLine, mergeMarks, validateEvidence, validatePlan,
 } from './view.js';
 
 const load = path => JSON.parse(readFileSync(new URL(`../contracts/${path}`, import.meta.url), 'utf8'));

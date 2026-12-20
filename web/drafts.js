@@ -131,6 +131,21 @@ export function addReason(current, item, items, lang = 'en') {
   return next.length > MAX_REASON ? cleanReason(current) : next;
 }
 
+// The letter changed language: each untouched suggestion changes with it. Anything the parent
+// typed or reworded stays as it is. If the new text doesn't fit, nothing changes.
+export function switchReasons(current, from, to, lang) {
+  let next = current;
+  for (const item of from) {
+    const old = cleanReason(item.text);
+    const other = to.find(i => i.id === item.id);
+    const at = next.indexOf(old);
+    if (!other || at < 0) continue;
+    const rest = next.slice(at + old.length).replace(/^[.।]/, lang === 'hi' ? '।' : '.');
+    next = next.slice(0, at) + cleanReason(other.text) + rest;
+  }
+  return next.length > MAX_REASON ? current : next;
+}
+
 const speechApi = () => globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition || null;
 
 // pupil: family.js entry. day: the plan day. child: the plan's entry for this child.
@@ -180,7 +195,15 @@ export function renderDrafts(pupil, day, { child = null, asOf = null } = {}) {
     options.map(([value, label]) => h('label', {},
       h('input', {
         type: 'radio', name: `${id}-${name}`, value, checked: state[key] === value,
-        onchange: () => { state[key] = value; compose(); if (key === 'lang') showSuggestions(); },
+        onchange: () => {
+          const before = offered;
+          state[key] = value;
+          if (key === 'lang') {
+            showSuggestions();
+            reason.value = switchReasons(reason.value, before, offered, value);
+          }
+          compose();
+        },
       }), label)));
 
   // Hand off: the share sheet where there is one, otherwise copy. Then clear, either way.

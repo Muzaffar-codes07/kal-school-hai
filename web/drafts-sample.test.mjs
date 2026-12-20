@@ -108,9 +108,29 @@ test('the mark survives a change of language, of draft, of time, and added speec
   await page.press(copy.speak);
   await page.press(copy.voiceOk);
   speech.onresult({ results: [[{ transcript: 'and the car is slow' }]] });
-  assert.match(page.reason.value, /fog.*and the car is slow/);
+  assert.match(page.reason.value, /कोहरे.*and the car is slow/);
   await page.press(copy.copy);
   assert.ok(clipboard.startsWith(MARK.hi));
+});
+
+test('a tapped reason follows the letter into the other language; typed words stay', async () => {
+  const page = open('en');
+  page.type(page.reason, 'We are at my aunt’s house.');
+  page.tap('fog');
+  page.tap('road');
+  page.pick('lang', 'hi');
+  assert.match(page.reason.value, /^We are at my aunt’s house\. क्षेत्र में घने कोहरे की चेतावनी है \(नमूना सूचना: [^)]+\)। हमारे रोज़ के रास्ते की एक सड़क बंद है \(नमूना सूचना: [^)]+\)$/);
+  assert.doesNotMatch(page.letter.value, /fog|sample alert/);
+  await page.press(copy.copy);
+  assert.ok(clipboard.startsWith(MARK.hi));
+  // And back again. A reworded suggestion is the parent's own text, so it isn't touched.
+  const back = open('hi');
+  back.tap('हाइब्रिड');
+  back.pick('lang', 'en');
+  assert.match(back.letter.value, /Reason: Lessons are in hybrid mode on this day \(school notice, [^)]+\)\. Please tell us/);
+  back.type(back.reason, 'Lessons are in hybrid mode, and Mira has a cold');
+  back.pick('lang', 'hi');
+  assert.equal(back.reason.value, 'Lessons are in hybrid mode, and Mira has a cold');
 });
 
 test('a letter without a sample alert is never marked', async () => {

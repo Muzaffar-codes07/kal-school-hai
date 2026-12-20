@@ -10,7 +10,7 @@ Built for [Winter Hacks 2026](https://www.wemakedevs.org/aws/winter).
 
 **Try it:** https://main.d2m1475z9zuogj.amplifyapp.com
 
-**Status:** the page, the API and the storage are live on AWS in Sydney. Both notices were reviewed and published there on 18 December 2026.
+**Status:** the page, the API and the storage are live on AWS in Sydney. Both notices were reviewed and published there on 18 December 2026. The page was last updated on 20 December.
 
 ## Start here
 
@@ -64,5 +64,6 @@ AI assistants follow [AGENTS.md](AGENTS.md), which tells them to keep the issues
 
 - Claude Code
 - Codex
+- ChatGPT
 
 Add any other tool you use here. The submission has to list them all.

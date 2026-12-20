@@ -25,20 +25,25 @@ function sourceLink(url, hosts) {
 // News and official feeds (#65). sources: the allow-list, { [issuer]: { kind, ttl, maxAge, hosts } }
 // with minutes. Anything else is ignored. A retraction removes its item; the same story twice
 // shows once, official first, newest; an item without its own expiry gets its source's. A feed
-// that failed, or is older than its source allows on the day itself, is named as not checked:
-// never read as "nothing to report".
+// that failed, is older than its source allows, or claims a time still to come, is named as not
+// checked: never read as "nothing to report". Times are judged on the school's clock whenever
+// the plan day is today or ahead; a replay day already past keeps its feeds as they stood.
 export function collectFeeds(feeds, { day, now, sources = {} } = {}) {
   const clock = validNow(now) ? schoolClock(now) : null;
-  const live = clock?.date === day;
+  const judged = Boolean(clock) && clock.date <= day; // feeds fetched today, on the clock
+  const ahead = judged && clock.date < day; // tonight's look at a later plan day
   const failed = [];
   const items = [];
   for (const feed of Array.isArray(feeds) ? feeds : []) {
     const src = sources[feed?.source];
     if (!src || !copy.advice.issuers[feed.source]) continue;
-    const fresh = TIME.test(feed.fetchedAt ?? '') && !(live && minutes(clock.time) - minutes(feed.fetchedAt) > src.maxAge);
+    const age = TIME.test(feed.fetchedAt ?? '') && judged ? minutes(clock.time) - minutes(feed.fetchedAt) : 0;
+    const fresh = TIME.test(feed.fetchedAt ?? '') && age >= 0 && age <= src.maxAge;
     if (feed.failed || !fresh || !Array.isArray(feed.items)) { failed.push(copy.advice.issuers[feed.source]); continue; }
     for (const it of feed.items) {
       if (typeof it?.id !== 'string' || !TIME.test(it.at ?? '')) continue;
+      if (judged && it.at > clock.time) continue; // not issued yet
+      if (ahead && it.date !== day && !it.retracts) continue; // today's news isn't about a later day
       if (typeof it.retracts === 'string') { items.push({ retracts: `${feed.source}:${it.retracts}` }); continue; }
       if (typeof it.headline !== 'string' || !it.headline.trim() || !copy.advice.scopes[it.scope]) continue;
       items.push({ ...it, key: `${feed.source}:${it.id}`, source: feed.source, kind: src.kind, ttl: src.ttl, hosts: src.hosts });
@@ -86,8 +91,10 @@ export function describeAdvice(alerts, views, { day, now, hidden = [], stale = f
     // No item without a known source, a time and a later expiry.
     if (!topic || !issuer || !TIME.test(a.at ?? '') || !TIME.test(a.until ?? '') || a.until <= a.at) continue;
     if (a.date && a.date !== day) continue;
-    // Expired on the school's clock that day. A replay day already past keeps them as they stood.
-    if (clock && clock.date === day && clock.time >= a.until) continue;
+    // On the day itself: not issued yet, or expired, on the school's clock. Ahead of the day,
+    // only alerts dated for it. A replay day already past keeps them as they stood.
+    if (clock && clock.date === day && (a.at > clock.time || clock.time >= a.until)) continue;
+    if (clock && clock.date < day && a.date !== day) continue;
     if (topic.campus && going.length === 0) continue; // advice for the trip, with nobody going in
     const conflict = Boolean(topic.conflict) && going.length > 0;
     if (!conflict && hidden.includes(a.id)) continue; // a conflicting order can't be hidden

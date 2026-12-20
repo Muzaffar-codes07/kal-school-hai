@@ -92,7 +92,10 @@ test('an expired heads-up goes on the day itself; a replay day keeps them as the
   assert.deepEqual(ids(at('08:00')), ['fog', 'cold', 'road']);
   assert.deepEqual(ids(at('10:00')), ['cold', 'road'], 'fog holds until 10:00 am');
   assert.deepEqual(ids(at('18:30')), []);
-  assert.deepEqual(ids(new Date('2026-01-20T20:00:00+05:30')), ['fog', 'cold', 'road'], 'the evening before');
+  // Before an alert is issued it isn't shown: not at 06:30 for the 07:10 fog, nor the evening before.
+  assert.deepEqual(ids(at('06:30')), ['cold']);
+  assert.deepEqual(ids(new Date('2026-01-20T20:00:00+05:30')), [], 'the evening before: none issued yet');
+  assert.deepEqual(describeAdvice([{ ...sampleAdvice[0], date: day }], views, { day, now: new Date('2026-01-20T20:00:00+05:30') }).items.length, 1, 'unless dated for the day');
   assert.deepEqual(ids(replayNow), ['fog', 'cold', 'road']);
 });
 
@@ -182,4 +185,21 @@ test('retracted, repeated, late and failed feeds', () => {
   // An item that expired on the day itself is gone; one item with nothing else still shows the section.
   assert.deepEqual(fed([news([story('n1', 'Fog', { until: '08:00' })])], { now: at('08:00') }).items, []);
   assert.deepEqual(collectFeeds(null, { day }), { alerts: [], failed: [] });
+});
+
+test('feeds and items from the future are never current (Codex, #96)', () => {
+  const at = time => new Date(`${day}T${time}:00+05:30`);
+  // At 06:30, a feed claiming to be fetched at 20:00 is named as not checked, not shown.
+  const future = fed([news([story('n1', 'Evening traffic jam', { at: '20:00' })], { fetchedAt: '20:00' })], { now: at('06:30') });
+  assert.deepEqual([future.items, future.failed], [[], ['city news desk']]);
+  // A good feed's item published at 08:00 shows only from 08:00.
+  const later = [news([story('n1', 'Fog', { at: '08:00' })], { fetchedAt: '06:00' })];
+  assert.deepEqual(fed(later, { now: at('06:30') }).items, []);
+  assert.equal(fed(later, { now: at('08:00') }).items.length, 1);
+  // The evening before, today's news isn't about the plan day; an item dated for it is.
+  const eve = new Date('2026-01-20T20:00:00+05:30');
+  const tonight = [news([story('n1', 'Fog tonight', { at: '19:30' }), story('n2', 'Roadworks on the 21st', { at: '19:00', date: day })], { fetchedAt: '19:45' })];
+  assert.deepEqual(fed(tonight, { now: eve }).items.map(i => i.id), ['cityNews:n2']);
+  // The replay day, long past, keeps its feeds as they stood.
+  assert.equal(fed(later).items.length, 1);
 });

@@ -12,6 +12,7 @@ export const forward = {
   answers: {
     current: 'Already in your plan',
     partly: 'Partly replaced',
+    partlyOpen: 'Partly in your plan',
     replaced: 'Replaced',
     wrong: 'Wrong year or campus',
     none: 'Nothing for your children',
@@ -20,7 +21,13 @@ export const forward = {
   },
   details: {
     current: 'The school’s notice of {date}. What it says for {day} is in your plan.',
-    partly: 'The school’s notice of {date}. Some of it still holds for {day}; a newer notice replaces the rest.',
+    mixed: 'The school’s notice of {date}.',
+    parts: {
+      holds: 'Some of what it says for {day} is in your plan.',
+      replaced: 'A newer notice replaces some of it.',
+      disputed: 'On some of it the notices disagree, and your plan says so.',
+      open: 'Your plan doesn’t settle some of it.',
+    },
     replaced: 'The school’s notice of {date}. A newer notice replaces what it says for {day}, and your plan follows the newer one.',
     wrongYear: 'The school’s notice of {date}, from another school year.',
     wrongCampus: 'A notice for another school or campus.',
@@ -33,7 +40,7 @@ export const forward = {
     noCrypto: 'This browser can’t read the file safely here.',
     unsettled: 'The school’s notice of {date}. Your plan doesn’t settle what it says for {day}.',
   },
-  rows: { holds: '{topic} for {names}: in your plan', replaced: '{topic} for {names}: replaced by the notice of {date}', open: '{topic} for {names}: your plan doesn’t settle this. Check with the school.' },
+  rows: { holds: '{topic} for {names}: in your plan', replaced: '{topic} for {names}: replaced by the notice of {date}', open: '{topic} for {names}: your plan doesn’t settle this. Check with the school.', disputed: '{topic} for {names}: the notices disagree, and your plan says so. Check with the school.' },
   website: 'Read the school’s own notices',
   privacy: 'Nothing has been sent. Sending a forward for review isn’t available yet. If it is added, only this would be sent, after you agree: the file’s fingerprint ({fp}…) and its size ({kb} KB). Never the file, its name or its text.',
 };

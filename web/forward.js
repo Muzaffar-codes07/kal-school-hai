@@ -15,6 +15,20 @@ export async function fingerprint(buffer) {
   return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+// What the plan says about one of the forward's clauses for one child. It holds only when the
+// plan cites that clause and the topic is settled; it is replaced only when the plan rests,
+// settled, on a notice issued later. Notices that disagree stay a disagreement, and anything
+// else is open: a different citation alone doesn't show the forward was superseded.
+function statusOf(fact, id, notice, index) {
+  if (fact?.state === 'CONFLICT') return { status: 'disputed' };
+  const cited = fact?.evidence ?? [];
+  const settled = fact?.state === 'KNOWN' && fact.applies !== 'UNKNOWN';
+  if (!settled || cited.length === 0) return { status: 'open' };
+  if (cited.includes(id)) return { status: 'holds' };
+  const newest = cited.map(c => index.notices.find(n => n.document === docOf(c))?.issued).filter(Boolean).sort().at(-1);
+  return newest && newest > notice.issued ? { status: 'replaced', by: newest } : { status: 'open' };
+}
+
 // Indian school years run April to March.
 const schoolYear = date => (Number(date.slice(5, 7)) >= 4 ? Number(date.slice(0, 4)) : Number(date.slice(0, 4)) - 1);
 const docOf = clauseId => String(clauseId).split('-')[0];
@@ -48,9 +62,7 @@ export function checkForward(file, { index, plan, pupils, schoolId, stale = fals
   const rows = new Map();
   for (const [id, topic, , , grades] of onDay) {
     for (const pupil of pupils.filter(p => grades.includes(p.grade))) {
-      const cited = plan.children.find(c => c.ref === pupil.ref)?.[topic]?.evidence ?? [];
-      const status = cited.includes(id) ? 'holds' : cited.length ? 'replaced' : 'open';
-      const by = status === 'replaced' ? index.notices.find(n => n.document === docOf(cited[0]))?.issued : null;
+      const { status, by = null } = statusOf(plan.children.find(c => c.ref === pupil.ref)?.[topic], id, notice, index);
       const key = `${topic}|${status}|${by}`;
       if (!rows.has(key)) rows.set(key, { topic, status, by, names: [] });
       if (!rows.get(key).names.includes(pupil.name)) rows.get(key).names.push(pupil.name);
@@ -59,11 +71,20 @@ export function checkForward(file, { index, plan, pupils, schoolId, stale = fals
   const list = [...rows.values()];
   if (list.length === 0) return { answer: 'none', detail: fill(f.details.none, { date, day: short(day) }), rows: [] };
   const has = status => list.some(r => r.status === status);
-  // Only clauses the plan doesn't settle: nothing to compare with, so no answer is given.
-  const answer = has('holds') ? (has('replaced') || has('open') ? 'partly' : 'current') : has('replaced') ? (has('open') ? 'partly' : 'replaced') : 'unable';
+  const unsettled = has('open') || has('disputed');
+  // Only clauses the plan doesn't settle, or where notices disagree: no answer is made up.
+  const answer = !has('holds') && !has('replaced') ? 'unable'
+    : !unsettled && !has('replaced') ? 'current'
+    : !unsettled && !has('holds') ? 'replaced'
+    : has('replaced') ? 'partly' : 'partlyOpen';
+  // The sentence names only what is there: never a replacement for a clause left open.
+  const words = { date, day: short(day) };
+  const detail = answer === 'current' || answer === 'replaced' ? fill(f.details[answer], words)
+    : [fill(answer === 'unable' ? f.details.unsettled : f.details.mixed, words),
+      ...['holds', 'replaced', 'disputed', 'open'].filter(s => has(s) && !(answer === 'unable' && s === 'open')).map(s => fill(f.details.parts[s], words))].join(' ');
   return {
     answer,
-    detail: fill(f.details[answer === 'unable' ? 'unsettled' : answer], { date, day: short(day) }),
+    detail,
     rows: list.map(r => fill(f.rows[r.status], {
       topic: copy.labels[r.topic] ?? r.topic,
       names: new Intl.ListFormat('en-IN', { type: 'conjunction' }).format(pupils.map(p => p.name).filter(n => r.names.includes(n))),

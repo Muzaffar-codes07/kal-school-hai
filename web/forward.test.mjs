@@ -85,3 +85,43 @@ test('no case changes the plan, and the sample list matches the school’s notic
   assert.equal(sampleNoticeIndex.revision, plan.revision);
   assert.equal(await fingerprint(new TextEncoder().encode('abc')), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
 });
+
+// Codex's review of #96: a citation alone never proves a clause holds or was replaced.
+const patch = (ref, topic, fact) => ({ ...plan, children: plan.children.map(c => c.ref === ref ? { ...c, [topic]: { ...c[topic], ...fact } } : c) });
+
+test('notices that disagree stay a disagreement, never "in your plan" or "replaced"', () => {
+  const disputed = patch('K', 'lessons', { state: 'CONFLICT', value: null, evidence: ['S18-lessons', 'S20-senior'] });
+  const s20 = check('fp-S20', '', { plan: disputed });
+  assert.equal(s20.answer, 'partlyOpen');
+  assert.ok(s20.rows.includes('Lessons for Kabir: the notices disagree, and your plan says so. Check with the school.'));
+  assert.ok(s20.rows.includes('Lessons for Mira: in your plan'));
+  assert.equal(nbsp(s20.detail), 'The school’s notice of Tue, 20 Jan. Some of what it says for Wed, 21 Jan is in your plan. On some of it the notices disagree, and your plan says so.');
+  const s18 = check('fp-S18', '', { plan: disputed });
+  assert.equal(s18.answer, 'partly');
+  assert.ok(s18.rows.includes('Lessons for Kabir: the notices disagree, and your plan says so. Check with the school.'));
+  assert.doesNotMatch(s18.detail, /is in your plan/);
+});
+
+test('"partly" names only what is there: holds + open, and replaced + open, read differently', () => {
+  const notice = clauses => ({ document: 'Y1', schoolId: 'sanskriti', issued: '2026-01-19', file: 'y1.pdf', digest: 'fp-Y1', clauses });
+  const restriction = ['Y1-restriction', 'restriction', '2026-01-21', '2026-01-21', [8]];
+  const holdsOpen = check('fp-Y1', '', { index: withNotice(notice([['S20-transport', 'transport', '2026-01-21', '2026-01-22', [8]], restriction])) });
+  assert.equal(holdsOpen.answer, 'partlyOpen');
+  assert.equal(nbsp(holdsOpen.detail), 'The school’s notice of Mon, 19 Jan. Some of what it says for Wed, 21 Jan is in your plan. Your plan doesn’t settle some of it.');
+  const replacedOpen = check('fp-Y1', '', { index: withNotice(notice([['Y1-lessons', 'lessons', '2026-01-21', '2026-01-21', [8]], restriction])) });
+  assert.equal(replacedOpen.answer, 'partly');
+  assert.equal(nbsp(replacedOpen.detail), 'The school’s notice of Mon, 19 Jan. A newer notice replaces some of it. Your plan doesn’t settle some of it.');
+  for (const r of [holdsOpen, replacedOpen]) assert.ok(r.rows.includes('Rule for Kabir: your plan doesn’t settle this. Check with the school.'));
+});
+
+test('a plan resting on an older notice, or an unknown test membership, is open, not replaced', () => {
+  // Issued after S20: the plan's S20 citation is older, so nothing shows this notice was replaced.
+  const later = { document: 'Z1', schoolId: 'sanskriti', issued: '2026-01-21', file: 'z1.pdf', digest: 'fp-Z1', clauses: [['Z1-lessons', 'lessons', '2026-01-21', '2026-01-21', [8]]] };
+  const result = check('fp-Z1', '', { index: withNotice(later) });
+  assert.equal(result.answer, 'unable');
+  assert.deepEqual(result.rows, ['Lessons for Kabir: your plan doesn’t settle this. Check with the school.']);
+  // The plan cites S20's test clause but can't say whether it applies to Kabir.
+  const unsure = check('fp-S20', '', { plan: patch('K', 'exam', { applies: 'UNKNOWN' }) });
+  assert.ok(unsure.rows.includes('Test for Kabir: your plan doesn’t settle this. Check with the school.'));
+  assert.equal(unsure.answer, 'partlyOpen');
+});

@@ -65,13 +65,13 @@ async function loadSource(slot, id, revision) {
   body.replaceChildren(h('p', { class: 'loading' }, copy.evidence.loading));
   try {
     const source = describeEvidence(await evidence(revision, id));
-    body.replaceChildren(
+    body.replaceChildren(...[
       h('p', { class: 'src-title' }, source.title),
       h('p', { class: 'src-where' }, source.where),
       h('p', { class: 'src-summary' }, h('span', { class: 'src-label' }, copy.evidence.summaryLabel), ' ', source.summary),
       source.url && h('a', { class: 'btn', href: source.url, target: '_blank', rel: 'noopener noreferrer' },
         copy.evidence.open, h('span', { 'aria-hidden': 'true' }, ' ↗')),
-    );
+    ].filter(Boolean));
   } catch {
     status.textContent = copy.evidence.failed;
     body.replaceChildren(

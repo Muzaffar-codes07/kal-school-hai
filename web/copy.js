@@ -369,6 +369,8 @@ export const profile = {
 // Area heads-ups (#67, #70, #66), sample until #68. Each topic is a fixed code: an item is
 // never free text. campus: only fits a day a child goes in. conflict: an order that can
 // disagree with the school's answer, so it always shows and can't be hidden.
+export { forward } from './copy-forward.js';
+
 export const advice = {
   heading: 'Area heads-ups',
   note: 'Not from the school, and they never change its answer. Each says who issued it and until when.',

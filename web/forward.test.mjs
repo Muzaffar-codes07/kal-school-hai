@@ -1,0 +1,87 @@
+// Check a forwarded notice (#72): the fixture cases from the issue, on the page's own check.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { pupils, school } from './family.js';
+import { sampleNoticeIndex } from './sample.js';
+import { checkForward, fingerprint } from './forward.js';
+
+const load = path => JSON.parse(readFileSync(new URL(`../contracts/${path}`, import.meta.url), 'utf8'));
+const plan = load('responses/after.json'); // revision 2, Wed 21 Jan
+// The sample list with made-up fingerprints standing in for the school's PDFs.
+const index = { ...sampleNoticeIndex, notices: sampleNoticeIndex.notices.map(n => ({ ...n, digest: `fp-${n.document}` })) };
+const ctx = { index, plan, pupils, schoolId: school.id };
+const check = (digest, name = 'forward.pdf', extra = {}) => checkForward({ digest, name }, { ...ctx, ...extra });
+const withNotice = notice => ({ ...index, notices: [...index.notices, notice] });
+const nbsp = s => s.replace(/\u00a0/g, ' ');
+
+test('positive controls: the current notice is already in the plan, the older one is replaced', () => {
+  const current = check('fp-S20');
+  assert.equal(current.answer, 'current');
+  assert.equal(nbsp(current.detail), 'The school’s notice of Tue, 20 Jan. What it says for Wed, 21 Jan is in your plan.');
+  assert.deepEqual(current.rows, ['Lessons for Kabir and Mira: in your plan', 'School asks for Mira: in your plan', 'Test for Kabir: in your plan', 'Bus for Kabir and Mira: in your plan']);
+  const replaced = check('fp-S18');
+  assert.equal(replaced.answer, 'replaced');
+  assert.deepEqual(replaced.rows.map(nbsp), ['Lessons for Kabir and Mira: replaced by the notice of Tue, 20 Jan', 'Test for Kabir: replaced by the notice of Tue, 20 Jan']);
+});
+
+test('partly replaced, nothing for your children, and a notice about another day', () => {
+  const mixed = { document: 'X1', schoolId: 'sanskriti', issued: '2026-01-19', file: 'x1.pdf', digest: 'fp-X1', clauses: [
+    ['S20-transport', 'transport', '2026-01-21', '2026-01-22', [4, 8]], ['X1-lessons', 'lessons', '2026-01-21', '2026-01-21', [8]]] };
+  const partly = check('fp-X1', 'x1.pdf', { index: withNotice(mixed) });
+  assert.equal(partly.answer, 'partly');
+  assert.deepEqual(partly.rows.map(nbsp), ['Bus for Kabir and Mira: in your plan', 'Lessons for Kabir: replaced by the notice of Tue, 20 Jan']);
+  const seniors = { ...mixed, document: 'X2', digest: 'fp-X2', clauses: [['X2-lessons', 'lessons', '2026-01-21', '2026-01-21', [12]]] };
+  assert.equal(check('fp-X2', '', { index: withNotice(seniors) }).answer, 'none');
+  const december = check('fp-S14');
+  assert.equal(december.answer, 'unable');
+  assert.equal(nbsp(december.detail), 'The school’s notice of Sun, 14 Dec. It is about Mon, 15 Dec; this app has the plan for Wed, 21 Jan only.');
+  // Only clauses the plan doesn't settle: no answer is made up.
+  const unsettled = { ...mixed, document: 'X3', digest: 'fp-X3', clauses: [['X3-restriction', 'restriction', '2026-01-21', '2026-01-21', [8]]] };
+  const open = check('fp-X3', '', { index: withNotice(unsettled) });
+  assert.equal(open.answer, 'unable');
+  assert.deepEqual(open.rows, ['Rule for Kabir: your plan doesn’t settle this. Check with the school.']);
+});
+
+test('wrong year, wrong campus, and the same name with an altered file', () => {
+  const lastYear = { document: 'S18', schoolId: 'sanskriti', issued: '2025-01-18', file: 'January18.pdf', digest: 'fp-old', clauses: [['S18-lessons', 'lessons', '2025-01-19', '2026-01-22', [8]]] };
+  const year = check('fp-old', 'January18.pdf', { index: withNotice(lastYear) });
+  assert.equal(year.answer, 'wrong');
+  assert.equal(nbsp(year.detail), 'The school’s notice of Sat, 18 Jan, from another school year.');
+  const campus = check('fp-other', '', { index: withNotice({ ...lastYear, schoolId: 'another-school', issued: '2026-01-20', digest: 'fp-other' }) });
+  assert.deepEqual([campus.answer, campus.detail], ['wrong', 'A notice for another school or campus.']);
+  // Same name as the 18 Jan notice, different bytes: not recognised, and says why.
+  const altered = check('fp-edited', 'January18.pdf');
+  assert.equal(altered.answer, 'unknown');
+  assert.match(nbsp(altered.detail), /can’t be checked\. .* It has the same name as the school’s notice of Sun, 18 Jan, but the file is different\.$/);
+  const stranger = check('fp-random', 'Holiday list.pdf');
+  assert.equal(stranger.answer, 'unknown');
+  assert.doesNotMatch(stranger.detail, /same name/);
+});
+
+test('offline or out-of-date coverage is "Unable to check", never "in your plan" or "not recognised"', () => {
+  for (const [extra, reason] of [[{ stale: true }, /couldn’t be checked just now/], [{ plan: null }, /couldn’t be checked just now/],
+    [{ index: { ...index, revision: 1 } }, /isn’t up to date/], [{ index: null }, /isn’t up to date/]]) {
+    for (const digest of ['fp-S20', 'fp-random']) {
+      const result = check(digest, 'January18.pdf', extra);
+      assert.equal(result.answer, 'unable');
+      assert.match(result.detail, reason);
+    }
+  }
+  assert.equal(check(null).answer, 'unable', 'no fingerprint, no answer');
+});
+
+test('no case changes the plan, and the sample list matches the school’s notices', async () => {
+  const before = JSON.stringify(plan);
+  for (const d of ['fp-S14', 'fp-S18', 'fp-S20', 'fp-random', null]) check(d, 'January18.pdf');
+  assert.equal(JSON.stringify(plan), before);
+  for (const n of sampleNoticeIndex.notices) {
+    const source = load(`notices/${n.document}.json`);
+    assert.equal(n.issued, source.issued);
+    assert.equal(n.schoolId, source.schoolId);
+    assert.equal(n.file, decodeURIComponent(source.sourceUrl.split('/').at(-1)));
+    assert.deepEqual(n.clauses, source.clauses.map(c => [c.id, c.topic, c.from, c.through, c.grades]));
+  }
+  assert.equal(sampleNoticeIndex.revision, plan.revision);
+  assert.equal(await fingerprint(new TextEncoder().encode('abc')), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+});

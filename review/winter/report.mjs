@@ -3,7 +3,7 @@
 import { readCsv } from './adapter.mjs';
 
 const csv = rows => `${[Object.keys(rows[0]), ...rows.map(Object.values)].map(r => r.map(v => (/[",\n]/.test(v) ? `"${String(v).replaceAll('"', '""')}"` : v)).join(',')).join('\n')}\n`;
-const mentions = (answer, id) => new RegExp(`[<,]${id}[>,]|"${id} `).test(JSON.stringify(answer));
+const mentions = (answer, id) => new RegExp(`[<,]${id}(?:_\\d+)?[>,]|"${id} `).test(JSON.stringify(answer));
 
 export function coverage({ clauses, expected }) {
   return csv(clauses.map(c => {

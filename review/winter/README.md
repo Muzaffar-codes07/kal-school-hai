@@ -62,7 +62,8 @@ All 42 family instructions reach a parent: 18 fit fully and 24 in part. It was 4
 
 - **RJ1-07**, "The School buses shall ply on their routes accordingly". The parent reads that buses follow the new
   hours and that stop times are unknown. No time, delay, route or trip is added, and it doesn't show that there is
-  school. No day is printed for the buses: Monday to Saturday is our reading, like the other lines of that circular.
+  school or that a child uses a bus. **It is held back where the circular prints no hours:** XI, XII, and Pre Primary on
+  Saturday get no bus line, only "check with school". No day is printed for the buses: Monday to Saturday is our reading, like the other lines of that circular.
 - **LDK1-02**, "this shall not apply to Class 10th and 12th students". It is sent beside LDK1-03 and doesn't replace it:
   X and XII are told that the break leaves them out, and to check the timetable. By itself it gives "check with school".
   If another order puts Class X on vacation, travel is hidden and the family is told to check both sources.
@@ -72,6 +73,7 @@ All 42 family instructions reach a parent: 18 fit fully and 24 in part. It was 4
 | Gap | Where | Effect |
 |---|---|---|
 | Bus times | RJ1-07 | None are printed. The parent is told to expect a change, not when |
+| Bus for a class or day with no printed hours | RJ1-07 | Not known, so nothing is said about a bus. The answer is "check with school" |
 | No end date on a school notice | RJ1, S14, B092-16 | We send a limit we chose, which a person still has to confirm. After it the answer is "day not covered" |
 
 Three more faults found here are fixed in `77ae90e`: an order feed that couldn't be read looked like an uncovered
@@ -86,6 +88,14 @@ change one class, or only the morning bus, leave everything else as it was.
 
 **For the second reader.** Read the quotes in `second-review.csv` before our answer, and write down where you
 disagree. Claude Code wrote the rows, the adapter and the expected answers, so they can share one mistake.
+
+**Covered isn't the same as confirmed.** 42 of 42 means each registered instruction reaches some parent, with the right
+classes. It doesn't mean it applies to every class, or that a person has confirmed it. RJ1-07 reaches I to X from Monday to
+Saturday and Pre Primary from Monday to Friday. The API gets it in two parts, `RJ1-07_1` and `RJ1-07_2`, because one fact
+holds one set of days.
+
+**Our own check missed this.** The first version sent RJ1-07 to every class, and the expected answers had the same mistake, so
+the replay passed. The API side found it. The classes in `mappings.test.mjs` are now read off the circular, not off the register.
 
 **One expected answer changed on review.** KAR-1a was `NO_CLASS`. It is now `CHECK_SCHOOL` with the district's
 `NO_CLASS` shown beside it, because the school itself has said nothing.

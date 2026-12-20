@@ -54,8 +54,10 @@ old order had ended.
    register now uses `www` for both circulars. Whoever writes the live feed has to do the same. An order from the
    other address is now reported as a failed check.
 4. **The smaller gaps below:** now, later or never?
-5. **The bus line for classes with no printed hours** (Jaipur: Pre Primary on Saturday, XI and XII). The circular names
-   no class for the buses, so those families see the line too. Keep that, or limit it to the classes and days with hours?
+5. **The bus line for classes with no printed hours** (Jaipur: Pre Primary on Saturday, XI and XII). The API side found
+   that those families saw it too. The adapter now sends it only for a class and day with a printed start and end, so this
+   needs no change in the API. `HOLD` isn't used for the rest: it comes out as `CONFLICT`, and the circular doesn't
+   contradict itself. For Vedanshu to decide: the API still accepts `FOLLOWS_NEW_HOURS` without any hours. Should it?
 
 ## Where each kind of instruction stands
 
@@ -67,7 +69,7 @@ old order had ended.
 | Requested or required arrival | `REQUEST`, `RULE`, `STATED` | Nothing |
 | Own transport or school bus | `FAMILY_DROP_OFF`, `FAMILY_PICK_UP`, and `journey` for the bus | Whether the classes are printed or our reading: `scopeBasis` |
 | Bus there and back, 70 and 40 minutes | One `journey` each way, as text | `offsetMinutes` as a number |
-| Bus follows the new hours, no time given | `transport` `FOLLOWS_NEW_HOURS`. The phone says stop times are unknown | That the days are our reading: `scopeBasis` |
+| Bus follows the new hours, no time given | `transport` `FOLLOWS_NEW_HOURS`, sent only where hours are printed. The phone says stop times are unknown | That the classes and days are our reading: `scopeBasis` |
 | Online, hybrid, in person, stop in person | All four, also as order effects | Nothing |
 | Remedial classes continue | `REMEDIAL_CONTINUES` gives `CHECK_TIMETABLE` | `timetable: NOT_GIVEN` |
 | The break does not apply to X and XII | Left out of `VACATION`, and `BREAK_EXEMPT` says so | Nothing |

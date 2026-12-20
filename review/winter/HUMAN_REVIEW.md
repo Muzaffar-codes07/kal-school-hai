@@ -6,10 +6,12 @@ person. Every box below is for a person, and none is ticked. `second_reviewer` s
 
 ## Not settled by this file
 
-- **RJ1-07, Monday to Saturday, is our interpretation.** The circular prints no day for the buses.
+- **RJ1-07, its days and classes are our interpretation.** The circular prints neither for the buses. Monday to Saturday comes from
+  the hours printed above the sentence. It is shown only where a start and an end are printed for that class and day.
 - **LDK1-02, who it applies to, is still unresolved for Kendriya Vidyalayas.** They get no answer until that is settled.
 - **D56 still needs a personal source review by the owner of this dataset,** on the scanned page. Claude Code's reading doesn't count as one.
-- **42 of 42 means the instructions registered in `clauses.csv`.** It doesn't mean every instruction in all seven circulars.
+- **42 of 42 means the instructions registered in `clauses.csv`.** It doesn't mean every instruction in all seven circulars, and it
+  doesn't mean that each one applies to every class. RJ1-07 is held back on purpose for some.
 - **Nothing here is approved by a person.** The Hindi isn't reviewed either.
 
 ## The seven originals
@@ -35,14 +37,23 @@ clear, and these passages are there word for word:
   online mode (wherever online mode is feasible)", followed by "with immediate effect until further orders"
 - Paragraph 3: "classes for students of Classes X and XII are being conducted in physical mode and shall continue"
 
+## A separate technical check
+
+On 20 December the API side repeated the technical checks on this branch, as it was before the RJ1-07 fix, and reported the result to
+us in a message. It isn't recorded on GitHub yet. It confirmed 50 of 50 expected answers, 42 of 42 registered instructions, 23
+sibling comparisons, 46 of 46 tests, the seven PDF hashes, and the D56 quotes against the scanned page. It also found that the
+Jaipur bus line reached classes with no printed hours. That is fixed, so **the replay part of this check has to be repeated**.
+
+It isn't the owner's source review or a native speaker's review of the Hindi, so it ticks none of the boxes below.
+
 ## The two new lines
 
 | | RJ1-07, buses | LDK1-02, break exception |
 |---|---|---|
 | Printed | "The School buses shall ply on their routes accordingly." | "However, this shall not apply to Class 10th and 12th students, for whom remedial classes will continue as per the existing arrangement." |
 | Sent as | `transport` `FOLLOWS_NEW_HOURS` | Order `BREAK_EXEMPT`, `PRESS_RELEASE`, X and XII, 15 December 2025 to 10 March 2026 |
-| Our reading | Monday to Saturday. The sentence prints no day and no class. "Accordingly" points to the hours above it, which are printed for Monday to Saturday | "This" is the winter vacation in the paragraph before, so its dates are used |
-| Still unknown | Every stop time, how much later buses run, and whether one runs for a class with no printed hours | The timetable, and whether any given day has a class |
+| Our reading | I to X from Monday to Saturday, Pre Primary from Monday to Friday. The sentence prints no day and no class. "Accordingly" points to the hours above it, and those are the classes and days they are printed for | "This" is the winter vacation in the paragraph before, so its dates are used |
+| Still unknown | Every stop time, how much later buses run, and whether one runs for XI, XII or Pre Primary on Saturday. Those families see no bus line | The timetable, and whether any given day has a class |
 | Never | A time, a delay, a route, a trip, proof of school | "Normal school day", or a replacement for LDK1-03 |
 
 LDK1-02 and LDK1-03 quote the same sentence and are sent as two orders, so either can be traced or withdrawn alone.
@@ -52,9 +63,16 @@ LDK1-02 and LDK1-03 quote the same sentence and are sent as two orders, so eithe
 - [ ] **Sources.** The seven originals say what `clauses.csv` says: quote, date, class, and rule or request.
 - [ ] **D56.** The three passages above, read on the scanned page itself.
 - [ ] **RJ1-07, meaning.** "Buses follow the revised school hours. Stop times are unknown." is a fair reading.
-- [ ] **RJ1-07, days.** Monday to Saturday is right, although no day is printed for the buses.
-- [ ] **RJ1-07, classes.** Pre Primary on Saturday, XI and XII see the line too, because it names no class. The circular
-      prints no hours for them. Keep it, or limit the line to classes and days with hours?
+- [ ] **RJ1-07, days.** Monday to Saturday is right for I to X, and Monday to Friday for Pre Primary, although no day is printed
+      for the buses.
+- [ ] **RJ1-07, classes shown.** I to X and Pre Primary. No class is printed for the buses either.
+- [ ] **RJ1-07, classes held back.** XI, XII, and Pre Primary on Saturday see nothing about a bus, because the circular prints no
+      hours for them. So do Nursery, LKG, UKG and the other names for young classes: it only says "Pre Primary Classes", and
+      we don't assume which names that covers at this school.
+- [ ] **RJ1-07, what a family may do with it.** The line says how the school's buses run in general. It doesn't show that there is
+      school that day, that this child has a seat, or when to be at the stop. For that the family has to ask the school.
+- [ ] **RJ1-08 to RJ1-10.** Winter uniform, drop-off by 8:25 and the gate at 8:30 also name no class. They are still shown to every class
+      from Monday to Saturday. Is that right for classes with no printed hours?
 - [ ] **LDK1-02.** X and XII only, for the dates of the break, and no claim that their school is open.
 - [ ] **LDK1-03.** It stands beside LDK1-02, and "check the timetable" is the right thing to tell these families.
 - [ ] **Kargil, Kendriya Vidyalayas.** Still unresolved: their own calendar has other dates, so nothing is shown for them.

@@ -125,7 +125,9 @@ def test_weekdays_are_explicit_numbers():
 def test_the_bus_days_are_recorded_as_our_reading_and_no_time_is_claimed():
     bus = next(c for c in CLAUSES if c["topic"] == "bus_schedule")
     assert not re.search(r"monday|saturday|\d", bus["verified_quote"], re.IGNORECASE)
+    assert "No class is printed" in bus["interpretation"]
     assert "No day is printed" in bus["interpretation"]
+    assert "Whether a bus runs for XI, XII or Pre Primary on Saturday" in bus["unknown"]
     assert "pickup and drop-off time" in bus["unknown"]
 
 

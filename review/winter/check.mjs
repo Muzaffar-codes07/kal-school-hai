@@ -1,6 +1,6 @@
 // Runs the scenarios and compares each answer, whole, with expected.json.
 import { isDeepStrictEqual } from 'node:util';
-import { documentOf, entry, gradeOf, linesOf, openCampus } from './adapter.mjs';
+import { clauseIdOf, documentOf, entry, gradeOf, linesOf, openCampus } from './adapter.mjs';
 
 const NONE = { transport: 'UNKNOWN', hours: [], journey: [], pack: [], packIfAttending: [], events: [], orders: [], device: [], authority: null, advice: 'UNKNOWN', travel: false };
 const META = ['never', 'neverOnDevice', 'imports', 'guard'];
@@ -62,7 +62,7 @@ async function checkCitations(register, campus, answer, lines) {
   const cited = new Set([...JSON.stringify(lines).matchAll(/<([^>]+)>/g)].flatMap(m => m[1].split(',')));
   for (const id of cited) {
     if (id.startsWith('SYN')) continue;
-    const clause = register.clauses.find(c => c.clause_id === id), source = register.sources.find(s => s.source_id === clause?.source_id);
+    const clause = register.clauses.find(c => c.clause_id === clauseIdOf(id)), source = register.sources.find(s => s.source_id === clause?.source_id);
     const { http, data } = await campus.evidence(answer.data.revision, id);
     if (http !== 200 || !source || data.url !== source.official_url || data.sourceDigest !== source.sha256
       || data.issued !== (source.printed_issue_date || null) || data.page !== Number(clause.page) || data.anchor !== clause.printed_anchor) wrong.push(`evidence ${id} doesn't open or doesn't match`);
@@ -165,6 +165,7 @@ export async function checkClauses(api, register) {
       for (const grade of GRADES) {
         const lines = linesOf(api, await campus.plan(grade, 'YES'), 'BOARDER');
         const found = [lines.lessons, lines.hours, lines.transport, lines.journey, lines.pack, lines.packIfAttending, lines.events, lines.orders].flat().filter(Boolean)
+          .map(l => l.replace(/<(.+)>/, (_, ids) => `<${ids.split(',').map(clauseIdOf).join(',')}>`))
           .filter(l => l.match(/<(.+)>/)?.[1].split(',').includes(c.clause_id) || l.startsWith(`${c.clause_id} `));
         if (!found.length) continue;
         reached.push(grade);

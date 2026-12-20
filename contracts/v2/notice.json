@@ -1,0 +1,165 @@
+{
+  "schoolId": "sample-campus",
+  "document": "event-day",
+  "issued": "2027-01-05",
+  "sourceUrl": "https://school.example.org/event",
+  "sourceDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "policyVersion": "winter-a",
+  "clauses": [
+    {
+      "id": "event-day-classes",
+      "schoolId": "sample-campus",
+      "issuer": "sample-campus",
+      "series": "term",
+      "issued": "2027-01-05",
+      "grades": [
+        7,
+        8
+      ],
+      "topic": "lessons",
+      "value": "IN_PERSON",
+      "page": 1,
+      "anchor": "Lessons",
+      "from": "2027-01-08",
+      "through": "2027-01-08"
+    },
+    {
+      "id": "event-day-kg",
+      "schoolId": "sample-campus",
+      "issuer": "sample-campus",
+      "series": "term",
+      "issued": "2027-01-05",
+      "grades": [
+        "KG"
+      ],
+      "topic": "lessons",
+      "value": "ONLINE",
+      "page": 1,
+      "anchor": "Lessons",
+      "from": "2027-01-08",
+      "through": "2027-01-08"
+    },
+    {
+      "id": "event-day-model",
+      "schoolId": "sample-campus",
+      "issuer": "sample-campus",
+      "series": "term",
+      "issued": "2027-01-05",
+      "grades": [
+        7,
+        8
+      ],
+      "topic": "preparation",
+      "value": "Science model",
+      "page": 2,
+      "anchor": "Exhibition",
+      "from": "2027-01-08",
+      "through": "2027-01-08",
+      "activity": "Science exhibition",
+      "item": "model",
+      "audience": "PARTICIPANTS",
+      "obligation": "REQUIRED"
+    },
+    {
+      "id": "event-day-cards",
+      "schoolId": "sample-campus",
+      "issuer": "sample-campus",
+      "series": "term",
+      "issued": "2027-01-05",
+      "grades": [
+        7,
+        8
+      ],
+      "topic": "preparation",
+      "value": "Display cards",
+      "page": 2,
+      "anchor": "Exhibition",
+      "from": "2027-01-08",
+      "through": "2027-01-08",
+      "activity": "Science exhibition",
+      "item": "cards",
+      "audience": "PARTICIPANTS",
+      "obligation": "PROVIDED"
+    },
+    {
+      "id": "event-day-in",
+      "schoolId": "sample-campus",
+      "issuer": "sample-campus",
+      "series": "term",
+      "issued": "2027-01-05",
+      "grades": [
+        7,
+        8
+      ],
+      "topic": "journey",
+      "value": "No morning bus",
+      "page": 2,
+      "anchor": "Travel",
+      "from": "2027-01-08",
+      "through": "2027-01-08",
+      "direction": "TO_SCHOOL",
+      "service": "CANCELLED"
+    },
+    {
+      "id": "event-day-out",
+      "schoolId": "sample-campus",
+      "issuer": "sample-campus",
+      "series": "term",
+      "issued": "2027-01-05",
+      "grades": [
+        7,
+        8
+      ],
+      "topic": "journey",
+      "value": "Return bus leaves from the east gate",
+      "page": 2,
+      "anchor": "Travel",
+      "from": "2027-01-08",
+      "through": "2027-01-08",
+      "direction": "FROM_SCHOOL",
+      "service": "DETOUR"
+    },
+    {
+      "id": "event-day-uniform",
+      "schoolId": "sample-campus",
+      "issuer": "sample-campus",
+      "series": "term",
+      "issued": "2027-01-05",
+      "grades": [
+        7,
+        8
+      ],
+      "topic": "preparation",
+      "value": "Winter uniform",
+      "page": 2,
+      "anchor": "What to pack",
+      "from": "2027-01-08",
+      "through": "2027-01-08",
+      "activity": "School day",
+      "item": "uniform",
+      "audience": "CAMPUS",
+      "obligation": "REQUIRED"
+    },
+    {
+      "id": "event-day-snack",
+      "schoolId": "sample-campus",
+      "issuer": "sample-campus",
+      "series": "term",
+      "issued": "2027-01-05",
+      "grades": [
+        7,
+        8
+      ],
+      "topic": "preparation",
+      "value": "Extra snack",
+      "page": 2,
+      "anchor": "What to pack",
+      "from": "2027-01-08",
+      "through": "2027-01-08",
+      "activity": "School day",
+      "item": "snack",
+      "audience": "CAMPUS",
+      "obligation": "OPTIONAL"
+    }
+  ]
+}

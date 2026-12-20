@@ -508,3 +508,45 @@ body[data-page='you'] .meta-row { display: none; }
 .hindi { margin: 0.75rem 0; padding: 0.6rem 0.9rem; border-radius: 14px; background: var(--inner); }
 .hindi summary { cursor: pointer; font-weight: 600; }
 .hindi p { margin: 0.4rem 0 0; line-height: 1.6; }
+
+/* Spacing fixes from the 20 Dec page audit. */
+/* A tag inside a sentence takes its own line height instead of overlapping the line above. */
+.chip { display: inline-block; line-height: 1.25; vertical-align: 0.08em; }
+/* Roads on the way (#66): the same field as the way-to-school choice above it. */
+.route { display: grid; gap: 0.35rem; }
+.route input { font: inherit; width: 100%; box-sizing: border-box; min-height: 2.75rem; padding: 0.5rem 0.9rem; border-radius: 12px; border: 2px solid var(--ink); background: var(--surface); color: var(--ink); }
+.route input::placeholder { color: var(--ink-2); }
+/* A label keeps its words together; the value moves under it when the row is too narrow. */
+.rows div { flex-wrap: wrap; row-gap: 0.15rem; }
+.rows dt { flex-shrink: 0; max-width: 100%; }
+.rows dd { margin-left: auto; }
+/* Quiet hours: room between From and To, and fields that look like the others. */
+.prefs .actions { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: center; margin: 0.35rem 0 0.5rem; }
+.prefs .time { display: inline-flex; align-items: center; gap: 0.5rem; }
+.prefs .time input { font: inherit; padding: 0.35rem 0.6rem; border-radius: 12px; border: 2px solid var(--ink-2); background: var(--surface); color: var(--ink); }
+.prefs fieldset > p.small { margin-top: 0.5rem; }
+
+/* Season-based look (#62). Decorative only: text, links and status stamps keep their colours.
+   Chosen from the plan's date and the school's area, never the device's location. */
+:root[data-season='winter'] { --canvas: #eef0f2; }
+:root[data-season='winter'] body { background: linear-gradient(180deg, #e2e7ec 0, var(--canvas) 24rem) no-repeat, var(--canvas); }
+@media (prefers-color-scheme: dark) {
+  :root[data-season='winter'] { --canvas: #0e1013; }
+  :root[data-season='winter'] body { background: linear-gradient(180deg, #161b21 0, var(--canvas) 24rem) no-repeat, var(--canvas); }
+}
+
+/* Map of the school's area (#63): nothing loads until the parent asks. */
+.area { min-width: 0; }
+.area-list { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.25rem; }
+.area-map-slot { width: 100%; display: grid; gap: 0.5rem; }
+.area-map { width: 100%; aspect-ratio: 4 / 3; border: 0; border-radius: 16px; background: var(--panel); }
+.map-ask { display: grid; gap: 0.5rem; }
+.map-credit a { color: var(--ink-2); }
+
+/* Where heads-ups come from (#68) */
+.sources { margin-top: 0.75rem; }
+.sources summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; list-style: none; font-weight: 600; }
+.sources summary::-webkit-details-marker { display: none; }
+.sources summary::after { content: '›'; margin-left: auto; font-weight: 700; transition: transform 0.15s; }
+.sources[open] summary::after { transform: rotate(90deg); }
+.source-list { margin: 0.25rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; }

@@ -281,3 +281,21 @@ test('a paid source stays off until a budget alert is set for it (#68)', () => {
   assert.equal(with_({ cost: 'paid', budgetAlert: 'yes' }), 0); // only an explicit true
   assert.equal(with_({ cost: 'paid', budgetAlert: true }), 1);
 });
+
+test('the heads-up section lists its allowed sources in words (#68)', async () => {
+  const { describeSources } = await import('./advice.js');
+  const rows = describeSources(sampleSources);
+  assert.deepEqual(rows.map(r => r.name), Object.keys(sampleSources).map(id => copy.advice.issuers[id]));
+  assert.ok(rows.every(r => r.name && r.details), 'every source has a name and a kind');
+  const news = rows.find(r => r.name === copy.advice.issuers.cityNews);
+  assert.match(news.details, /^news · used if checked in the last 120 min$/);
+  // A paid source says it stays off until a budget alert is set; a free one does not.
+  const paid = describeSources({ cityNews: { kind: 'news', cost: 'paid' } });
+  assert.match(paid[0].details, /paid: off until a budget alert is set/);
+  const budgeted = describeSources({ cityNews: { kind: 'news', cost: 'paid', budgetAlert: true } });
+  assert.doesNotMatch(budgeted[0].details, /paid/);
+  assert.deepEqual(describeSources({}), []);
+  assert.deepEqual(describeSources(undefined), []);
+  const src = readFileSync(new URL('./advice.js', import.meta.url), 'utf8');
+  assert.match(src, /sourceList\(sources, t\)/, 'the list is rendered under the heads-ups');
+});

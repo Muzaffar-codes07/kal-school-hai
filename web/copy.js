@@ -382,6 +382,12 @@ export const advice = {
   note: 'Not from the school, and they never change its answer. Each says who issued it and until when.',
   sample: 'Sample',
   sampleNote: 'Sample alerts with generic sources, to show how real ones will look. Not real alerts.',
+  // Where heads-ups come from (#68): the allow-list, in words.
+  sourcesTitle: 'Where these come from',
+  sourcesNote: 'Only these sources can add a heads-up. Generic sample sources until a real one is checked.',
+  sourceKinds: { official: 'official', news: 'news' },
+  sourceFresh: 'used if checked in the last {n} min',
+  sourcePaid: 'paid: off until a budget alert is set',
   source: '{issuer}, {time}',
   until: 'until {time}',
   hide: 'Hide for the rest of the day',

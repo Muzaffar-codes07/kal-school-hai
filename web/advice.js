@@ -145,6 +145,28 @@ export function hiddenToday(stored, now) {
   return stored.date === schoolClock(now).date ? stored.ids.filter(id => typeof id === 'string') : [];
 }
 
+// The allow-list in words (#68): who may add a heads-up, how fresh it must be, and that a paid
+// source stays off until a budget alert is set. Sample sources until a real one is checked.
+export function describeSources(sources, t = copy.advice) {
+  return Object.entries(sources ?? {}).map(([id, src]) => ({
+    name: t.issuers[id] ?? id,
+    details: [
+      t.sourceKinds[src?.kind] ?? src?.kind,
+      Number.isFinite(src?.maxAge) ? fill(t.sourceFresh, { n: src.maxAge }) : null,
+      src?.cost === 'paid' && src?.budgetAlert !== true ? t.sourcePaid : null,
+    ].filter(Boolean).join(' · '),
+  }));
+}
+
+function sourceList(sources, t) {
+  const rows = describeSources(sources, t);
+  if (!rows.length) return null;
+  return h('details', { class: 'sources' },
+    h('summary', {}, t.sourcesTitle, ' ', h('span', { class: 'chip is-sample' }, t.sample)),
+    h('p', { class: 'small muted' }, t.sourcesNote),
+    h('ul', { class: 'source-list' }, rows.map(row => h('li', {}, h('strong', {}, row.name), ' · ', row.details))));
+}
+
 export function renderAdvice(alerts, views, { day, now, stale, key, feeds, sources, grades }) {
   const t = copy.advice;
   const section = h('section', { class: 'advice', 'aria-labelledby': 'advice-title' });
@@ -182,6 +204,7 @@ export function renderAdvice(alerts, views, { day, now, stale, key, feeds, sourc
         h('button', { type: 'button', class: 'btn small ghost', onclick: () => { save([]); redraw(); } }, t.showHidden)),
       advice.failed.length > 0 && h('p', { class: 'small' }, fill(t.failed, { names: advice.failed.join(t.and) })),
       h('p', { class: 'cal-note' }, t.sampleNote),
+      sourceList(sources, t),
     ].filter(Boolean));
   };
   draw();

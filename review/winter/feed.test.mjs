@@ -1,6 +1,6 @@
 // What a parent sees when the order feed is late, down, withdrawn or replaced. Real Delhi orders 1056
 // and 56, a school with its own notice (Sanskriti, 14 December 2025), and one without any.
-// The made-up part is only the state of the feed, and the link between two orders where a test says so. Needs the winter contract from #100.
+// The made-up part is only the state of the feed, and the link between two orders where a test says so. Needs the winter contract from #117.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { documentOf, linesOf, loadApi, loadRegister, openCampus } from './adapter.mjs';
 
 const api = await loadApi(resolve(process.env.KSH_V2_CHECKOUT ?? fileURLToPath(new URL('../..', import.meta.url))));
-const skip = !api && !process.env.KSH_REQUIRE_REPLAY && 'the winter contract is in #100';
+const skip = !api && !process.env.KSH_REQUIRE_REPLAY && 'this checkout has no contract from #117';
 const it = (name, fn) => test(name, { skip }, () => { assert.ok(api, 'no checkout with the winter contract'); return fn(); });
 const register = loadRegister();
 const each = change => feed => ({ ...feed, records: feed.records.map(r => ({ ...r, ...change(r) })) });

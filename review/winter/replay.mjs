@@ -13,7 +13,7 @@ const args = process.argv.slice(2);
 const code = resolve(args.find(a => !a.startsWith('--')) ?? process.env.KSH_V2_CHECKOUT ?? join(here, '../..'));
 const api = await loadApi(code);
 if (!api) {
-  console.error(`No winter contract in ${code}. It is in #100: pass a checkout that has src/domain/orders.mjs.`);
+  console.error(`No winter contract with the bus and break lines in ${code}. They came with #117: pass a checkout of main that has it.`);
   process.exit(2);
 }
 const register = loadRegister();

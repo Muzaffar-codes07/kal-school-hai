@@ -2,7 +2,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { documentOf, entry, gradeOf, linesOf, openCampus } from './adapter.mjs';
 
-const NONE = { hours: [], journey: [], pack: [], packIfAttending: [], events: [], orders: [], device: [], authority: null, advice: 'UNKNOWN', travel: false };
+const NONE = { transport: 'UNKNOWN', hours: [], journey: [], pack: [], packIfAttending: [], events: [], orders: [], device: [], authority: null, advice: 'UNKNOWN', travel: false };
 const META = ['never', 'neverOnDevice', 'imports', 'guard'];
 const WITHHELD = new Set(['CHECK_SCHOOL', 'CHECK_TIMETABLE', 'UNSUPPORTED_DAY', 'UNSUPPORTED_GRADE']);
 
@@ -164,7 +164,7 @@ export async function checkClauses(api, register) {
       const reached = [];
       for (const grade of GRADES) {
         const lines = linesOf(api, await campus.plan(grade, 'YES'), 'BOARDER');
-        const found = [lines.lessons, lines.hours, lines.journey, lines.pack, lines.packIfAttending, lines.events, lines.orders].flat().filter(Boolean)
+        const found = [lines.lessons, lines.hours, lines.transport, lines.journey, lines.pack, lines.packIfAttending, lines.events, lines.orders].flat().filter(Boolean)
           .filter(l => l.match(/<(.+)>/)?.[1].split(',').includes(c.clause_id) || l.startsWith(`${c.clause_id} `));
         if (!found.length) continue;
         reached.push(grade);

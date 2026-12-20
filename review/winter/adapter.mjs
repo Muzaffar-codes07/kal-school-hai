@@ -29,13 +29,13 @@ export const loadRegister = () => ({
   gaps: JSON.parse(readFileSync(join(here, 'known-gaps.json'), 'utf8')),
 });
 
-// The winter contract is in #100. Null when this checkout doesn't have it.
+// The winter contract needs #100 and #117, both in main. Null when this checkout doesn't have both.
 export async function loadApi(code) {
   if (!existsSync(join(code, 'src/domain/orders.mjs')) || !existsSync(join(code, 'src/api/v2.mjs'))) return null;
   const use = file => import(pathToFileURL(join(code, file)));
   const [{ createCampusHandler }, { createMemoryStore }, { nightBefore }, { authorityEffects }] = await Promise.all([
     use('src/api/v2.mjs'), use('src/store/memory.mjs'), use('contracts/v2/read.mjs'), use('src/domain/orders.mjs')]);
-  return { createCampusHandler, createMemoryStore, nightBefore, authorityEffects };
+  return authorityEffects.includes('BREAK_EXEMPT') ? { createCampusHandler, createMemoryStore, nightBefore, authorityEffects } : null;
 }
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -62,6 +62,8 @@ const FACT = {
   private_drop_off: c => ({ topic: 'hours', slot: 'REPORT', value: c.value, force: c.force, audience: 'FAMILY_DROP_OFF' }),
   private_pick_up: c => ({ topic: 'hours', slot: 'END', value: c.value, force: c.force, audience: 'FAMILY_PICK_UP' }),
   bus_offset: c => ({ topic: 'journey', service: 'DELAY', direction: c.direction === 'home' ? 'FROM_SCHOOL' : 'TO_SCHOOL', value: `${c.value} minutes later than the usual schedule` }),
+  // A notice about the timetable, not a trip: no direction, delay or time goes with it.
+  bus_schedule: c => ({ topic: 'transport', value: c.value }),
   uniform: c => ({ topic: 'preparation', activity: 'School day', item: 'uniform', audience: 'CAMPUS', obligation: c.force === 'RULE' ? 'REQUIRED' : 'REQUESTED', value: c.value }),
   hostel_return: () => ({ topic: 'event', value: 'HOSTEL_RETURN', audience: 'BOARDERS' }),
   session_start: () => ({ topic: 'event', value: 'SESSION_START', audience: 'CAMPUS' }),
@@ -70,6 +72,7 @@ const FACT = {
 const ORDER = {
   'lessons HOLIDAY': 'VACATION', 'lessons IN_PERSON': 'IN_PERSON', 'lessons HYBRID': 'REQUIRE_HYBRID',
   'physical_classes STOPPED': 'STOP_IN_PERSON', 'online_classes REQUIRED': 'REQUIRE_ONLINE', 'remedial_instruction CHECK_TIMETABLE': 'REMEDIAL_CONTINUES',
+  'vacation_exception BREAK_DOES_NOT_APPLY': 'BREAK_EXEMPT',
 };
 
 const isOrder = source => source.source_type.startsWith('authority');
@@ -186,12 +189,13 @@ export function linesOf(api, { http, data }, boarding) {
   return {
     http, revision: data.revision, asOf: data.asOf, action: child.action, lessons: value(child.lessons) + cite(child.lessons),
     hours: child.hours.map(h => words(h.slot, value(h), h.audience, h.force) + cite(h)).sort(),
+    transport: value(child.transport) + cite(child.transport),
     journey: child.journey.map(j => words(j.direction, j.service, value(j)) + cite(j)).sort(),
     pack: child.preparation.map(pack).sort(), packIfAttending: (child.conditionalPreparation ?? []).map(pack).sort(),
     events: (child.events ?? []).map(e => words(value(e), e.day, e.audience) + cite(e)).sort(),
     authority: child.advice.authorityAction ?? null, advice: child.advice.status, travel: child.advice.showTravel,
     orders: child.advice.items.map(o => words(o.id, o.effects?.join('+') ?? o.effect, o.qualifier, o.area, `${o.from}..${o.through ?? (o.openEnded ? '' : 'NO_END')}`, o.sourceType, o.supersedes && `replaces ${o.supersedes}`)).sort(),
     // What the phone shows. Boarding is decided there and is never sent to the API.
-    device: api.nightBefore(child, { boarding: known, now: new Date(`${data.day}T01:00:00Z`) }).map(l => `${l.label}: ${l.text}${cite(l)}`),
+    device: api.nightBefore(child, { boarding: known, now: new Date(`${data.day}T01:00:00Z`) }).map(l => `${l.label}: ${l.text}${cite(l)}${l.orderId ? ` [${l.orderId}]` : ''}`),
   };
 }

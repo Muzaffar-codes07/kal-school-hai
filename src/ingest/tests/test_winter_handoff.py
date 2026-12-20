@@ -118,8 +118,15 @@ def test_weekdays_are_explicit_numbers():
     for clause in CLAUSES:
         days = [int(day) for day in clause["weekdays"].split(",") if day]
         assert days == sorted(set(days)) and set(days) <= set(range(1, 8))
-        if clause["source_id"] == "RJ1" and clause["topic"] != "bus_schedule":
+        if clause["source_id"] == "RJ1":
             assert days and 7 not in days
+
+
+def test_the_bus_days_are_recorded_as_our_reading_and_no_time_is_claimed():
+    bus = next(c for c in CLAUSES if c["topic"] == "bus_schedule")
+    assert not re.search(r"monday|saturday|\d", bus["verified_quote"], re.IGNORECASE)
+    assert "No day is printed" in bus["interpretation"]
+    assert "pickup and drop-off time" in bus["unknown"]
 
 
 def test_every_family_instruction_is_mapped_and_matches_what_the_replay_expects():
@@ -130,12 +137,14 @@ def test_every_family_instruction_is_mapped_and_matches_what_the_replay_expects(
     assert set(EXPECTED["clauses"]) == set(mapping)
     for clause in family:
         row = mapping[clause["clause_id"]]
-        support = row["support_at_cd2a2af"]
+        support = row["support_at_b7b37c2"]
         assert row["printed_instruction"] == clause["verified_quote"]
         assert (support != "NONE") == bool(EXPECTED["clauses"][clause["clause_id"]])
         assert bool(row["missing_field"]) == (support != "FULL"), clause["clause_id"]
         assert json.loads(row["proposed_representation"]) and row["risk"]
-        agreed = "IN_100_NOT_MERGED" if support == "FULL" else "PROPOSED_NOT_AGREED"
+        agreed = "IN_MAIN" if support == "FULL" else "PROPOSED_NOT_AGREED"
+        if clause["clause_id"] in {"LDK1-02", "RJ1-07"}:
+            agreed = "IN_MAIN"
         assert row["contract_state"] == agreed
 
 

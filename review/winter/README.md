@@ -12,31 +12,34 @@ orders needed for #65. Test data only. Nothing here is published, and nothing he
 | `expected.json` | The whole answer expected for each scenario, and the one line each instruction must produce, with its classes |
 | `known-gaps.json` | Differences we accept for now, each with an owner. One that no longer happens fails the replay |
 | `results.csv` | What the code answered. Written by `replay.mjs`, never by hand. It proves nothing by itself |
+| `mappings.test.mjs` | The bus line (RJ1-07) and the break exception (LDK1-02), and what they must never turn into |
+| `HUMAN_REVIEW.md` | What was checked against each original, and the list a person still has to confirm |
 | `feed.test.mjs` | What parents see when the order feed is late, down, withdrawn or replaced |
 | `replacements.csv` | Orders that may replace an older one, with what speaks for and against it. None is linked until a person confirms it |
 | `coverage.csv` | Which scenarios and checks cover each instruction. Generated |
 | `second-review.csv` | Every scenario with its quotes and the answer we expect, and empty columns for an independent reader. Generated until someone fills it in |
-| `API_PROPOSAL.md` | What was agreed with Vedanshu for #100, and what is still open |
+| `API_PROPOSAL.md` | What was agreed with Vedanshu for #100 and #117, and what is still open |
 | `mapping.csv` | Each of the 42 family instructions against the v2 API: what it fits, what is missing, a proposed shape and the risk |
 | `wording.csv` | What to say to a parent, in English and Hindi, and what never to say |
 
 These columns are for review. They are not an API contract; A decides that.
 
 **Who checked what.** Claude Code read each original and filled in the rows. `CHECKED_AGAINST_ORIGINAL` means
-that and nothing more. Shivam has not confirmed them yet, `second_reviewer` is `PENDING` for Vedanshu, and the
-Hindi still needs a native speaker.
+that and nothing more. No person has confirmed them yet: `second_reviewer` is `PENDING` on every row, and the
+Hindi still needs a native speaker. `HUMAN_REVIEW.md` has the list.
 
 ## Run it
 
-The winter contract is in #100, so until that merges, pass a checkout that has it. It runs in memory: no AWS, no network.
+The winter contract is in `main` since #117. This branch doesn't have it yet, so pass a checkout that does. Without
+one these tests are skipped, not passed. It runs in memory: no AWS, no network.
 
 ```sh
-node review/winter/replay.mjs <checkout of a/evidence-plans>
-KSH_V2_CHECKOUT=<checkout of a/evidence-plans> node --test review/winter/replay.test.mjs review/winter/feed.test.mjs
+node review/winter/replay.mjs <checkout of b7b37c2>
+KSH_V2_CHECKOUT=<checkout of b7b37c2> node --test review/winter/*.test.mjs
 ```
 
 The second command also breaks the data on purpose, for example a 40-minute bus delay instead of 70, and checks
-that the replay fails. CI runs it against a pinned commit of #100.
+that the replay fails. CI runs it against a pinned commit of #117.
 
 To check the quotes against the originals, which are not in git, put them in one folder as `<source_id>.pdf`:
 
@@ -44,7 +47,7 @@ To check the quotes against the originals, which are not in git, put them in one
 cd src/ingest && KSH_WINTER_ORIGINALS=<folder> uv run pytest tests/test_winter_handoff.py
 ```
 
-## Result on `cd2a2af` (#100), 20 December 2026
+## Result on `b7b37c2` (#117), 20 December 2026
 
 | | Cases | Right action | Right to withhold | Wrong confident | Whole answer as expected |
 |---|---|---|---|---|---|
@@ -54,15 +57,20 @@ cd src/ingest && KSH_WINTER_ORIGINALS=<folder> uv run pytest tests/test_winter_h
 "Whole answer" means every time, direction, class, order, date and citation, and what the phone shows. Nothing may
 be extra. These are development cases written by the same person who read the notices, **not a blind test**.
 
-The five gaps accepted at `9bd7e50` are fixed there and removed here. 40 of the 42 family instructions reach a
-parent: 17 fit fully and 23 in part.
+All 42 family instructions reach a parent: 18 fit fully and 24 in part. It was 40 until #117 added the last two:
+
+- **RJ1-07**, "The School buses shall ply on their routes accordingly". The parent reads that buses follow the new
+  hours and that stop times are unknown. No time, delay, route or trip is added, and it doesn't show that there is
+  school. No day is printed for the buses: Monday to Saturday is our reading, like the other lines of that circular.
+- **LDK1-02**, "this shall not apply to Class 10th and 12th students". It is sent beside LDK1-03 and doesn't replace it:
+  X and XII are told that the break leaves them out, and to check the timetable. By itself it gives "check with school".
+  If another order puts Class X on vacation, travel is hidden and the family is told to check both sources.
 
 **Still not carried**
 
 | Gap | Where | Effect |
 |---|---|---|
-| Bus change with no time | RJ1-07 | Not sent. The parent isn't told that bus times moved |
-| "The break does not apply to X and XII" | LDK1-02 | Not said by itself. X and XII are left out of the break and told to check the remedial timetable |
+| Bus times | RJ1-07 | None are printed. The parent is told to expect a change, not when |
 | No end date on a school notice | RJ1, S14, B092-16 | We send a limit a person chose. After it the answer is "day not covered" |
 
 Three more faults found here are fixed in `77ae90e`: an order feed that couldn't be read looked like an uncovered

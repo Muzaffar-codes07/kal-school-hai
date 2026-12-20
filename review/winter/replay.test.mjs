@@ -1,4 +1,4 @@
-// The replay itself, and proof that it notices mistakes. Needs the winter contract from #100:
+// The replay itself, and proof that it notices mistakes. Needs the winter contract from #117:
 // KSH_V2_CHECKOUT=<checkout> node --test review/winter/replay.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ import { coverage, reviewed, secondReview } from './report.mjs';
 const here = fileURLToPath(new URL('.', import.meta.url));
 const api = await loadApi(resolve(process.env.KSH_V2_CHECKOUT ?? join(here, '../..')));
 // The CI job sets KSH_REQUIRE_REPLAY, so a missing checkout can't pass as a skip there.
-const skip = !api && !process.env.KSH_REQUIRE_REPLAY && 'the winter contract is in #100';
+const skip = !api && !process.env.KSH_REQUIRE_REPLAY && 'this checkout has no contract from #117';
 const it = (name, fn) => test(name, { skip }, () => { assert.ok(api, 'no checkout with the winter contract'); return fn(); });
 
 const failuresOf = async register => [
@@ -173,7 +173,7 @@ it('each way shows its own bus delay, only to a child who travels, and a later n
 
 it('dropping any one instruction that reaches a parent is noticed', async () => {
   const ids = Object.entries(loadRegister().expected.clauses).filter(([, v]) => v).map(([id]) => id);
-  assert.equal(ids.length, 40);
+  assert.equal(ids.length, 42);
   for (const id of ids) {
     const register = loadRegister();
     register.clauses = register.clauses.filter(c => c.clause_id !== id);

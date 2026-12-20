@@ -1,6 +1,7 @@
-# The winter API (#100): what was agreed, and what is still open
+# The winter API (#100 and #117): what was agreed, and what is still open
 
-Checked against #100 at `cd2a2af`. Vedanshu owns the contract. B wrote `cd2a2af` after Muzaffar's review, and Vedanshu hasn't reviewed it yet.
+Checked against #117 at `b7b37c2`. Vedanshu owns the contract. Both are merged into `main`. Neither has an
+active policy on AWS, so no parent sees any of this.
 
 ## Agreed and fixed
 
@@ -31,6 +32,13 @@ Fixed in `cd2a2af`, from Muzaffar's review and question 4 of the last version:
 | A feed that was read and holds nothing still named the office as unavailable | Not named | `feed.test.mjs`, "withdrawn", "empty" |
 | The replacing order had ended, and the school's plan was still shown as settled | `CHECK_BOTH_SOURCES`, and the phone says to contact the school | `feed.test.mjs`, "the order that counts" |
 
+Added by Vedanshu in `b7b37c2`, for the two family instructions that had no place in the API:
+
+| Had no place | Now | Test |
+|---|---|---|
+| RJ1-07: buses follow the new hours, no time given | `transport` can be `FOLLOWS_NEW_HOURS`. It makes no trip, delay or pickup time | `mappings.test.mjs`, "RJ1-07" |
+| LDK1-02: the break leaves out X and XII | `BREAK_EXEMPT`, an order of its own beside `REMEDIAL_CONTINUES`. Against a `VACATION` for the same class it gives `CHECK_BOTH_SOURCES` | `mappings.test.mjs`, "LDK1-02", "a vacation order" |
+
 A replacement that has ended still has to stay in the feed. If both records are dropped, nothing shows that the
 old order had ended.
 
@@ -46,10 +54,12 @@ old order had ended.
    register now uses `www` for both circulars. Whoever writes the live feed has to do the same. An order from the
    other address is now reported as a failed check.
 4. **The smaller gaps below:** now, later or never?
+5. **The bus line for classes with no printed hours** (Jaipur: Pre Primary on Saturday, XI and XII). The circular names
+   no class for the buses, so those families see the line too. Keep that, or limit it to the classes and days with hours?
 
 ## Where each kind of instruction stands
 
-| Instruction | In #100 today | Still missing |
+| Instruction | In `main` today | Still missing |
 |---|---|---|
 | District order without a school notice | `authorityAction`, with the school's own answer kept apart. `openEnded` and `sourceType` | Nothing |
 | School decision against an order | `CHECK_BOTH_SOURCES` | Nothing |
@@ -57,10 +67,10 @@ old order had ended.
 | Requested or required arrival | `REQUEST`, `RULE`, `STATED` | Nothing |
 | Own transport or school bus | `FAMILY_DROP_OFF`, `FAMILY_PICK_UP`, and `journey` for the bus | Whether the classes are printed or our reading: `scopeBasis` |
 | Bus there and back, 70 and 40 minutes | One `journey` each way, as text | `offsetMinutes` as a number |
-| Bus follows the new hours, no time given | Nothing | `FOLLOWS_SCHOOL_HOURS`, with `timing: NOT_GIVEN`. Never a worked-out pickup time |
+| Bus follows the new hours, no time given | `transport` `FOLLOWS_NEW_HOURS`. The phone says stop times are unknown | That the days are our reading: `scopeBasis` |
 | Online, hybrid, in person, stop in person | All four, also as order effects | Nothing |
 | Remedial classes continue | `REMEDIAL_CONTINUES` gives `CHECK_TIMETABLE` | `timetable: NOT_GIVEN` |
-| The break does not apply to X and XII | Those classes are left out of it | A line that says so |
+| The break does not apply to X and XII | Left out of `VACATION`, and `BREAK_EXEMPT` says so | Nothing |
 | Uniform and packing while attendance is unknown | `IF_ATTENDING_CAMPUS` | Nothing |
 | Academic year | `academicPeriod` on a school notice | The session on `SESSION_START`, and which X and XII a reopening means |
 

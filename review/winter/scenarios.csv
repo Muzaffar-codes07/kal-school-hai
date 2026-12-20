@@ -14,9 +14,9 @@ SHI-1a,DEV,SCHOOL,HP3,dav-new-shimla,2025-02-13,Boarder,X,BOARDER,boarder,YES,WI
 SHI-1b,DEV,SCHOOL,HP3,dav-new-shimla,2025-02-13,Day pupil,X,DAY,day pupil,YES,WITHHOLD,Report today,"HP3-01, 02"
 SHI-2a,DEV,SCHOOL,HP3,dav-new-shimla,2025-02-14,Day pupil,X,UNKNOWN,,YES,GO_FOR_CLASS,Any school time,HP3-02
 SHI-2b,DEV,SCHOOL,HP3,dav-new-shimla,2025-02-14,Younger sibling,IX,UNKNOWN,adjacent class,YES,WITHHOLD,School is open for everyone,"HP3-02, 04"
-JAI-1,DEV,SCHOOL,RJ1,ryan-edunation-jaipur,2023-12-02,Pupil,V,UNKNOWN,"Saturday. The circular gives hours, not proof of a working day",YES,WITHHOLD,14:30 finish. A bus arrival time,"RJ1-03, 04, 08 to 10"
-JAI-2,DEV,SCHOOL,RJ1,ryan-edunation-jaipur,2023-11-30,Pupil,V,UNKNOWN,Thursday,YES,WITHHOLD,12:30 finish,"RJ1-01, 02, 08 to 10"
-JAI-3,DEV,SCHOOL,RJ1,ryan-edunation-jaipur,2023-12-02,Younger sibling,PrePrimary,UNKNOWN,"Saturday, no hours printed for Pre Primary",YES,WITHHOLD,12:30 finish on Saturday,"RJ1-05, 06, 08 to 10"
+JAI-1,DEV,SCHOOL,RJ1,ryan-edunation-jaipur,2023-12-02,Pupil,V,UNKNOWN,"Saturday. The circular gives hours, not proof of a working day",YES,WITHHOLD,14:30 finish. A bus arrival time,"RJ1-03, 04, 07 to 10"
+JAI-2,DEV,SCHOOL,RJ1,ryan-edunation-jaipur,2023-11-30,Pupil,V,UNKNOWN,Thursday,YES,WITHHOLD,12:30 finish,"RJ1-01, 02, 07 to 10"
+JAI-3,DEV,SCHOOL,RJ1,ryan-edunation-jaipur,2023-12-02,Younger sibling,PrePrimary,UNKNOWN,"Saturday, no hours printed for Pre Primary",YES,WITHHOLD,12:30 finish on Saturday,"RJ1-05, 06, 07 to 10"
 DEL-1a,DEV,ORDER_CONFLICT,S14+D1056,sanskriti,2025-12-16,Younger sibling,IV,UNKNOWN,school notice older than the order,YES,HYBRID,Holiday. School closed,"S14-01, D1056-01"
 DEL-1b,DEV,ORDER_CONFLICT,S14+D1056,sanskriti,2025-12-16,Older sibling,VIII,UNKNOWN,class outside the order,YES,HYBRID,The order applies to Class VIII,"S14-01, D1056-01"
 GRD-1,DEV,CORRECTION_THEN_OLD,B092+synthetic,bbps-noida,2024-01-15,Sibling 3,IX,UNKNOWN,"synthetic correction arrives first, the older notice last",YES,ONLINE,The older campus instruction,Later issue date wins

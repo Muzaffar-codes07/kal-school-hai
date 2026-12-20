@@ -16,7 +16,7 @@ B092-14,family,private_pick_up,NOI-1c NOI-2 GRD-3 GRD-4 PRB-GRD-ANCHOR PRB-GRD-S
 B092-15,staff,staff_hours,,no,no,NOT_FOR_PARENTS
 B092-16,family,next_routine,NOI-3a NOI-3b PRB-TBA-18,yes,yes,SCENARIO
 LDK1-01,family,lessons,KAR-1a PRB-KAR-TYPE,yes,yes,SCENARIO
-LDK1-02,family,vacation_exception,,no,no,NOT_CARRIED_BY_API
+LDK1-02,family,vacation_exception,KAR-1b,yes,yes,SCENARIO
 LDK1-03,family,remedial_instruction,KAR-1b,yes,yes,SCENARIO
 HP3-01,family,hostel_return,SHI-1a SHI-1b PRB-SHI-ASK,yes,yes,SCENARIO
 HP3-02,family,lessons,SHI-2a PRB-SHI-LESSON,yes,yes,SCENARIO
@@ -32,7 +32,7 @@ RJ1-03,family,lesson_start,JAI-1,yes,yes,SCENARIO
 RJ1-04,family,lesson_end,JAI-1,yes,yes,SCENARIO
 RJ1-05,family,lesson_start,PRB-JAI-PP,yes,yes,SCENARIO
 RJ1-06,family,lesson_end,PRB-JAI-PP,yes,yes,SCENARIO
-RJ1-07,family,bus_schedule,,no,no,NOT_CARRIED_BY_API
+RJ1-07,family,bus_schedule,JAI-1 JAI-2 JAI-3 PRB-JAI-XI PRB-JAI-PP,yes,yes,SCENARIO
 RJ1-08,family,uniform,JAI-1 JAI-2 JAI-3 PRB-JAI-XI PRB-JAI-PP,yes,yes,SCENARIO
 RJ1-09,family,requested_arrival,JAI-1 JAI-2 JAI-3 PRB-JAI-XI PRB-JAI-PP,yes,yes,SCENARIO
 RJ1-10,family,gate_close,JAI-1 JAI-2 JAI-3 PRB-JAI-XI PRB-JAI-PP,yes,yes,SCENARIO

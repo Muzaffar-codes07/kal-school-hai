@@ -44,19 +44,23 @@ export function scopeOrder(policy, provider, record, grade) {
   };
 }
 
-// Called only after scope, freshness, retractions and issuer checks, separately for
-// every child. A newer timestamp alone cannot cancel an independent order.
-export function currentOrders(items) {
-  const replaced = new Set();
-  const byId = new Map(items.filter(item => item.effects).map(item => [item.id, item]));
-  for (const item of items) {
+// Resolve one issuer, day and grade at a time. Retired records can establish
+// that an old rule ended, but never supply current advice.
+export function currentOrders(active, retired = []) {
+  const byId = new Map([...active, ...retired].filter(item => item.effects).map(item => [item.id, item]));
+  const replaced = new Set(), replacing = new Set();
+  for (const item of byId.values()) {
     for (const id of item.supersedes ?? []) {
       const old = byId.get(id);
-      if (old && old.issuer === item.issuer && old.issuedAt < item.issuedAt
-        && (old.sourceType !== 'SIGNED_ORDER' || item.sourceType === 'SIGNED_ORDER')) replaced.add(id);
+      if (!old || old.issuer !== item.issuer || old.issuedAt >= item.issuedAt) continue;
+      if (item.sourceType === 'PRESS_RELEASE' && old.sourceType !== 'PRESS_RELEASE') continue;
+      if (old.sourceType === 'SIGNED_ORDER' && item.sourceType !== 'SIGNED_ORDER') continue;
+      replaced.add(id);
+      replacing.add(item.id);
     }
   }
-  return items.filter(item => !replaced.has(item.id));
+  const unresolved = retired.some(item => replacing.has(item.id) && !replaced.has(item.id));
+  return { items: active.filter(item => !replaced.has(item.id)), unresolved };
 }
 
 export function compareOrders(items, child) {

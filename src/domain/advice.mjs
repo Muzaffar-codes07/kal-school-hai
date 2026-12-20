@@ -30,7 +30,12 @@ function instructions(head, active, grade, lessons) {
     const winner = group.find(c => c.id === fact.evidence[0]);
     if (topic === 'event') {
       if (fact.state === 'KNOWN' && fact.evidence.every(id => head.evidence[id]?.clauseId === id)) {
-        (result.events ??= []).push({ ...fact, day: winner.from, audience: winner.audience });
+        const needsCheck = fact.value !== 'ROUTINE_PENDING'
+          && (lessons.value === 'HOLIDAY' || lessons.state === 'CONFLICT');
+        const event = needsCheck
+          ? { ...fact, state: 'CHECK_SCHOOL', evidence: [...fact.evidence, ...lessons.evidence].sort() }
+          : { ...fact, day: winner.from };
+        (result.events ??= []).push({ ...event, audience: winner.audience });
       }
       continue;
     }
@@ -76,12 +81,43 @@ function instant(s) {
   return Number.isFinite(t) && new Date(t).toISOString().replace('.000Z', 'Z') === s ? t : NaN;
 }
 
+function matchesFeed(feed, policy, day) {
+  return feed?.schoolId === policy.schoolId && feed.policyVersion === policy.version
+    && feed.day === day && feed.area === policy.area && Array.isArray(feed.records);
+}
+
+function fresh(provider, record, now) {
+  const fetched = instant(record.fetchedAt);
+  return instant(record.issuedAt) <= fetched && fetched <= now && now < instant(record.expiresAt)
+    && now - fetched < provider.maxAgeSeconds * 1000;
+}
+
+// A successful empty read is distinct from failure to verify the relevant feed.
+export function ordersUnavailable(policy, feed, body, now) {
+  const providers = policy.providers.filter(p => p.kind === 'AUTHORITY');
+  if (!providers.length) return false;
+  if (!matchesFeed(feed, policy, body.day)) return true;
+  return feed.records.some(record => {
+    const provider = providers.find(p => p.issuer === record?.issuer);
+    if (!provider || record.status !== 'ACTIVE') return false;
+    if (record.day !== body.day || !Array.isArray(record.grades)) return true;
+    const included = body.children.some(c => record.grades.includes(c.grade)
+      && !(Array.isArray(record.excludedGrades) && record.excludedGrades.includes(c.grade)));
+    return included && !fresh(provider, record, now);
+  });
+}
+
 function signal(provider, input, now, calendar, policy, grade) {
   const { issuer, kind, origin } = provider;
   const { fetchedAt, issuedAt, expiresAt, headline, url, direction } = input;
   const fetched = instant(fetchedAt);
-  if (input.status !== 'ACTIVE' || !(instant(issuedAt) <= fetched && fetched <= now && now < instant(expiresAt))
-    || !Number.isSafeInteger(provider.maxAgeSeconds) || now - fetched >= provider.maxAgeSeconds * 1000
+  const current = input.status === 'ACTIVE' && fresh(provider, input, now);
+  // Only a genuine prior replacement may block revival. It still has to pass
+  // the same source, date, institution and grade checks as an active order.
+  if (!current && !(kind === 'AUTHORITY' && Array.isArray(input.supersedes)
+    && ['ACTIVE', 'WITHDRAWN', 'RETRACTED'].includes(input.status)
+    && instant(issuedAt) <= fetched && fetched <= now && instant(issuedAt) < instant(expiresAt))) return null;
+  if (!Number.isSafeInteger(provider.maxAgeSeconds)
     || typeof headline !== 'string' || !headline.trim() || headline.length > 240
     || !['NEWS', 'AUTHORITY', 'WEATHER', 'TRAFFIC'].includes(kind)
     || typeof url !== 'string' || !URL.canParse(url)) return null;
@@ -94,6 +130,7 @@ function signal(provider, input, now, calendar, policy, grade) {
     const order = scopeOrder(policy, provider, input, grade);
     if (!order) return null;
     Object.assign(item, order);
+    if (!current) return { retired: item };
   }
   // Only a public traffic advisory can describe a driving diversion. No home,
   // private route, or school-bus stop is needed for this comparison.
@@ -107,19 +144,18 @@ function signal(provider, input, now, calendar, policy, grade) {
       || ![road, reference].every(v => typeof v === 'string' && v.trim() && v.length <= 120)) return null;
     Object.assign(item, { direction, road, reference, verifiedAt, startsAt });
   }
-  return item;
+  return { current: item };
 }
 
 function areaAdvice(policy, feeds, child, grade, day, now, calendar) {
   const items = [], unavailable = [];
+  let unresolved = false;
   for (const provider of policy.providers) {
     const feed = provider.kind === 'TRAFFIC' ? feeds.traffic
       : provider.kind === 'AUTHORITY' ? feeds.orders : feeds.general;
-    const records = feed?.schoolId === policy.schoolId && feed.policyVersion === policy.version
-      && feed.day === day && feed.area === policy.area
-      && Array.isArray(feed.records) ? feed.records : [];
+    const records = matchesFeed(feed, policy, day) ? feed.records : [];
     const scoped = records.filter(r => r?.issuer === provider.issuer && r.day === day);
-    const accepted = [];
+    const accepted = [], retired = [];
     // One current version per story. A duplicate or retracted record
     // invalidates that story instead of reviving its previous version.
     const byId = new Map();
@@ -136,13 +172,25 @@ function areaAdvice(policy, feeds, child, grade, day, now, calendar) {
       if (!Array.isArray(record.grades) || !record.grades.includes(grade)) continue;
       if (provider.kind === 'AUTHORITY' && Array.isArray(record.excludedGrades) && record.excludedGrades.includes(grade)) continue;
       const item = signal(provider, record, now, calendar, policy, grade);
-      if (item) accepted.push(item);
-      else unavailable.push(provider.issuer);
+      if (item?.current) accepted.push(item.current);
+      else {
+        if (item?.retired) retired.push(item.retired);
+        unavailable.push(provider.issuer);
+      }
     }
     if (!accepted.length) unavailable.push(provider.issuer);
-    for (const item of provider.kind === 'AUTHORITY' ? currentOrders(accepted) : accepted) items.push(item);
+    if (provider.kind === 'AUTHORITY') {
+      const selected = currentOrders(accepted, retired);
+      unresolved ||= selected.unresolved;
+      for (const item of selected.items) items.push(item);
+    } else {
+      for (const item of accepted) items.push(item);
+    }
   }
-  const { conflict, showTravel, authorityAction } = compareOrders(items, child);
+  const comparison = compareOrders(items, child);
+  const { conflict } = comparison;
+  const showTravel = !unresolved && comparison.showTravel;
+  const authorityAction = unresolved && !conflict ? 'CHECK_SCHOOL' : comparison.authorityAction;
   const visible = items.filter(it => it.kind !== 'TRAFFIC' || showTravel);
   visible.sort((a, b) => Number(b.kind === 'AUTHORITY') - Number(a.kind === 'AUTHORITY') || b.issuedAt.localeCompare(a.issuedAt));
   return {

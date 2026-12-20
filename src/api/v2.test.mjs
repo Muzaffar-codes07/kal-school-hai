@@ -690,3 +690,79 @@ test('an order reader failure is distinct from no coverage without exposing exce
   assert.equal(child.action, 'GO_FOR_CLASS');
   assert.ok(child.advice.unavailable.includes('district'));
 });
+
+test('a stale or mismatched order read differs from a successful read with no relevant order', async () => {
+  const { call, orders } = await districtSetup();
+  const request = load('request');
+  const [base] = orders.records;
+  const original = structuredClone(orders);
+  for (const edit of [
+    { day: '2027-01-09' }, { area: 'different' }, { policyVersion: 'old' },
+    { records: [{ ...base, fetchedAt: '2027-01-07T13:05:00Z' }] },
+    { records: [{ ...base, expiresAt: '2027-01-07T14:05:00Z' }] },
+  ]) {
+    Object.assign(orders, original, edit);
+    const result = await call(resolve, request);
+    assert.equal(result.code, 422);
+    assert.deepEqual(result.data, { error: 'UNSUPPORTED_DAY', orderCheck: 'UNAVAILABLE' });
+  }
+  for (const records of [[], [{ ...base, status: 'WITHDRAWN' }], [{ ...base, grades: [8] }]]) {
+    Object.assign(orders, original, { records });
+    assert.deepEqual((await call(resolve, request)).data, { error: 'UNSUPPORTED_DAY' });
+  }
+});
+
+test('ending a replacement cannot revive the old order or affect another grade', async () => {
+  const { call, orders } = await districtSetup();
+  const old = { ...orders.records[0], excludedGrades: [], effects: ['REQUIRE_ONLINE'] };
+  const newer = { ...old, grades: [7], id: 'new', supersedes: [old.id],
+    issuedAt: '2027-01-05T12:00:00Z', effects: ['REQUIRE_HYBRID'] };
+  const request = load('request');
+  request.children[1].grade = 8;
+  const read = async records => {
+    orders.records = records;
+    return (await call(resolve, request)).data.children.map(c => c.advice);
+  };
+  for (const change of [{ status: 'WITHDRAWN' }, { status: 'RETRACTED' },
+    { expiresAt: '2027-01-07T14:05:00Z' }, { fetchedAt: '2027-01-07T12:00:00Z' }]) {
+    const retired = { ...newer, ...change };
+    for (const records of [[old, retired], [retired, old]]) {
+      const [affected, sibling] = await read(records);
+      assert.deepEqual([affected.authorityAction, affected.showTravel, affected.items], ['CHECK_SCHOOL', false, []]);
+      assert.equal(sibling.authorityAction, 'ONLINE');
+    }
+    const later = { ...newer, id: 'third', supersedes: [newer.id], issuedAt: '2027-01-06T12:00:00Z' };
+    assert.equal((await read([later, retired, old]))[0].authorityAction, 'HYBRID');
+  }
+  const press = { ...newer, sourceType: 'PRESS_RELEASE' };
+  assert.equal((await read([old, press]))[0].authorityAction, 'CHECK_BOTH_SOURCES');
+  assert.equal((await read([old, { ...press, status: 'WITHDRAWN' }]))[0].authorityAction, 'ONLINE');
+  assert.equal((await read([old, { ...newer, status: 'WITHDRAWN', url: 'https://elsewhere.example' }]))[0].authorityAction, 'ONLINE');
+});
+
+test('an extended holiday prompts confirmation of hostel return and session dates, with both sources', async () => {
+  const { call, policy, notice } = await setup();
+  const base = notice.clauses[0];
+  notice.issued = policy.documents[0].issued = null;
+  const event = { ...base, topic: 'event', issued: null, value: 'HOSTEL_RETURN', audience: 'BOARDERS' };
+  const session = { ...event, id: 'event-day-session', value: 'SESSION_START', audience: 'CAMPUS' };
+  registerFacts(policy, notice, [event, session]);
+  await submit(call, notice);
+  const issued = '2027-01-07';
+  const extended = { ...base, grades: [7], issued, id: 'extension-break', value: 'HOLIDAY' };
+  policy.documents.push({ ...policy.documents[0], document: 'extension', issued, digest: 'b'.repeat(64),
+    blocks: [{ page: 1, anchor: 'Lessons', topics: ['lessons'], summary: 'Extended holiday' }], facts: [extended] });
+  const update = reviewedNotice(policy, 'extension');
+  assert.equal((await call('notices', update)).code, 201);
+  assert.equal((await call(publish, command(update, 1), { key: 'extend', id: 'extension' })).code, 200);
+  const request = load('request');
+  request.children[1].grade = 8;
+  const [affected, sibling] = (await call(resolve, request)).data.children;
+  assert.equal(affected.action, 'NO_CLASS');
+  assert.ok(affected.events.every(e => e.state === 'CHECK_SCHOOL' && !e.day));
+  const lines = nightBefore(affected, { boarding: 'BOARDER' });
+  assert.equal(lines.length, 2);
+  assert.ok(lines.every(l => l.label === 'Check with school' && l.evidence.includes(extended.id)));
+  assert.equal(nightBefore(affected, { boarding: 'DAY' }).length, 1);
+  assert.ok(nightBefore(sibling, { boarding: 'BOARDER' }).every(l => l.text === request.day));
+});

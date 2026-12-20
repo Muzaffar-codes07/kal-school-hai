@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { requireThat } from './errors.mjs';
 import { day, exact, matches } from './validation.mjs';
 import { authorityEffects } from '../domain/orders.mjs';
-import { enrichPlan } from '../domain/advice.mjs';
+import { enrichPlan, ordersUnavailable } from '../domain/advice.mjs';
 
 const token = v => matches(v, /^[a-zA-Z0-9_-]{1,32}$/);
 const text = v => typeof v === 'string' && v.trim() !== '' && v.length <= 240 && !/[\x00-\x1f]/.test(v);
@@ -146,9 +146,8 @@ export function campusLoader({ readPolicy, readSignals, readOrders, readTraffic,
       reviewers: new Set(policy.reviewers), keyPrefix: schoolId + ':',
       async enrich(result, head, body) {
         // A failed area feed cannot prevent reading the reviewed school plan.
-        const failed = Symbol('read failed');
         const load = async reader => {
-          try { return await reader?.(schoolId, body.day); } catch { return failed; }
+          try { return await reader?.(schoolId, body.day); } catch { return null; }
         };
         const enabled = (...kinds) => policy.providers.some(p => kinds.includes(p.kind));
         const [general, orders, traffic] = await Promise.all([
@@ -156,8 +155,9 @@ export function campusLoader({ readPolicy, readSignals, readOrders, readTraffic,
           enabled('AUTHORITY') ? load(readOrders) : null,
           enabled('TRAFFIC') ? load(readTraffic) : null,
         ]);
-        const enriched = enrichPlan(result, head, body, policy, { general, orders, traffic }, clock(), calendar);
-        if (!enriched && orders === failed) {
+        const now = clock();
+        const enriched = enrichPlan(result, head, body, policy, { general, orders, traffic }, now, calendar);
+        if (!enriched && ordersUnavailable(policy, orders, body, now.getTime())) {
           throw Object.assign(new Error('UNSUPPORTED_DAY'), { code: 'UNSUPPORTED_DAY', orderCheck: 'UNAVAILABLE' });
         }
         return enriched;

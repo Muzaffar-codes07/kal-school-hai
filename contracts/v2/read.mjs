@@ -51,8 +51,14 @@ export function nightBefore(child, options = {}) {
   const conflict = child.advice.status === 'CHECK_BOTH_SOURCES';
   if (conflict) add('Check both sources', 'Contact the school before planning travel.', []);
   for (const it of child.events ?? []) {
-    if (it.state !== 'KNOWN' || !it.evidence.length) continue;
-    if (it.value === 'HOSTEL_RETURN' && options.boarding !== 'DAY') {
+    if (!it.evidence.length || (it.value === 'HOSTEL_RETURN' && options.boarding === 'DAY')) continue;
+    if (it.state === 'CHECK_SCHOOL') {
+      add('Check with school', it.value === 'HOSTEL_RETURN'
+        ? 'Confirm the hostel return date before travelling.' : 'Confirm the new session date.', it.evidence);
+      continue;
+    }
+    if (it.state !== 'KNOWN') continue;
+    if (it.value === 'HOSTEL_RETURN') {
       if (options.boarding === 'BOARDER') add('Hostel return', it.day, it.evidence);
       else add('Confirm boarding status', 'Does the hostel notice apply?', it.evidence);
     }

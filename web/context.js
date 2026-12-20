@@ -39,11 +39,15 @@ export function describeContext({ view, state = null, advice = null, final = nul
   }
   if (stale) return finish(view, signals, changes, state);
 
-  const items = advice ? [...advice.items, ...advice.more] : [];
-  const failed = new Set(advice?.failed ?? []);
-  const checked = new Map((advice?.checked ?? []).map(c => [c.source, c.at]));
+  // Only what applies to this child: the plan's own advice names its children (for), samples don't.
+  const items = advice ? [...advice.items, ...advice.more].filter(i => !i.for || i.for.includes(view.ref)) : [];
+  const failed = new Set(advice?.failedFor?.[view.ref] ?? advice?.failed ?? []);
+  const checked = new Map((advice?.checkedFor?.[view.ref] ?? advice?.checked ?? []).map(c => [c.source, c.at]));
+  const checkedBy = (key, source) => (checked.get(key) ? fill(t.checkedAt, { source, time: clock12(checked.get(key)) }) : source);
   const from = item => [item.source, item.until].filter(Boolean).join(' · ');
-  const external = { sample: demo };
+  const external = { sample: advice?.sample ?? demo };
+  // An order that disagrees with the school holds back every travel prompt, here and on the trip.
+  const held = final?.tone === 'conflict';
 
   // Government and district orders: an official order that disagrees with the school.
   const orders = items.filter(i => i.issuer === 'districtAdmin' || i.reason === 'schoolsClosed');
@@ -51,24 +55,28 @@ export function describeContext({ view, state = null, advice = null, final = nul
   if (order) {
     const differs = order.conflict && order.refs.includes(view.ref);
     add('directive', 'checked', order.title, differs ? 'decides' : 'none', { ...external, why: differs ? t.directiveConflict : t.notFromSchool, source: from(order), short: differs ? t.topics.schoolsClosed : null });
-  } else if (failed.has('district administration')) add('directive', 'outdated', t.failed, null, external);
-  else if (checked.has('districtAdmin')) add('directive', 'none', t.directiveNone, 'none', { ...external, source: fill(t.checkedAt, { source: 'district administration', time: clock12(checked.get('districtAdmin')) }) });
+  } else if (held) add('directive', 'disputed', t.directiveConflict, 'decides', { short: t.topics.schoolsClosed });
+  else if (failed.has('district administration')) add('directive', 'outdated', t.failed, null, external);
+  else if (checked.has('districtAdmin')) add('directive', 'none', t.directiveNone, 'none', { ...external, source: checkedBy('districtAdmin', 'district administration') });
   else add('directive', 'unavailable', null, null);
 
   // Weather, air and roads: they change the trip, never whether there is school.
-  const topical = (area, match, none) => {
+  const topical = (area, match, none, source) => {
     const found = items.filter(match);
+    const acts = goes && !held;
     if (found.length) {
-      add(area, 'checked', found.map(i => i.title).join(' · '), goes ? 'act' : 'none', {
-        ...external, why: goes ? found.flatMap(i => i.actions).filter(Boolean).join(' ') : t.homeDay,
-        source: found.map(from).join(' · '), short: goes ? t.topics[found[0].reason] ?? found[0].title : null,
+      add(area, 'checked', found.map(i => i.title).join(' · '), acts ? 'act' : 'none', {
+        ...external, why: acts ? found.flatMap(i => i.actions).filter(Boolean).join(' ') : held ? t.travelHeld : t.homeDay,
+        source: found.map(from).join(' · '), short: acts ? t.topics[found[0].reason] ?? found[0].title : null,
       });
-    } else if (none) add(area, 'none', none, 'none', external);
+    } else if (failed.has(source)) add(area, 'outdated', t.failed, null, external);
+    else if (none) add(area, 'none', none, 'none', external);
     else add(area, 'unavailable', area === 'air' ? t.airMissing : null, null);
   };
-  topical('weather', i => WEATHER.has(i.reason), demo && t.weatherNone);
-  topical('air', i => i.reason === 'air', null);
-  topical('roads', i => i.reason === 'roadClosed', demo && t.roadsNone);
+  // "Nothing found" only from a source that was read: the replay's sample feeds, or the plan's own.
+  topical('weather', i => WEATHER.has(i.reason), external.sample && t.weatherNone, 'weather service');
+  topical('air', i => i.reason === 'air', null, 'air quality board');
+  topical('roads', i => i.reason === 'roadClosed', (external.sample || checked.has('trafficPolice')) && t.roadsNone, 'traffic police');
 
   // School transport: the notice's own line, unless a later report says otherwise.
   const report = state?.latest?.transport;
@@ -76,7 +84,7 @@ export function describeContext({ view, state = null, advice = null, final = nul
   if (report && report.key !== 'disputed' && goes) {
     // A delay reported before the child was reported at school no longer changes anything.
     const over = (state.latest.attendance?.time ?? 0) > report.time || state.latest.journey?.key === 'home';
-    add('transport', 'report', report.label, over ? 'none' : 'act', { ...external, why: over ? t.transportOver : fill(t.transportReport, { source: report.source }), source: timeOf(report.time) });
+    add('transport', 'report', report.label, over || held ? 'none' : 'act', { ...external, why: over ? t.transportOver : held ? t.travelHeld : fill(t.transportReport, { source: report.source }), source: timeOf(report.time) });
   } else if (bus?.evidence?.length) add('transport', 'official', bus.text, 'none', { why: bus.note ?? null });
   else add('transport', 'unavailable', null, null);
 
@@ -179,20 +187,21 @@ export function renderContextStrip({ shared, considered, sample }) {
 // The family's stream (#67): each area heads-up once, naming everyone it affects and what to do.
 // An order that differs from the school is left out here: it already leads as "Check school".
 // High: something to do before the trip. Low: news and orders that change nothing.
-export function headsUps(advice, views, { demo = false, hueOf = () => 'all' } = {}) {
+export function headsUps(advice, views, { demo = false, hueOf = () => 'all', held = new Set() } = {}) {
   if (!advice) return [];
-  const going = views.filter(v => ATTENDS.has(v.tone) && !v.closed);
+  const sample = advice.sample ?? demo;
   const rank = { roadClosed: 62, fog: 60, rain: 60, air: 60, cold: 58 };
   return [...advice.items, ...advice.more].filter(i => !i.conflict).map(item => {
     const trip = item.reason in rank;
-    const who = trip ? going : views;
+    const mine = views.filter(v => !item.for || item.for.includes(v.ref));
+    const who = trip ? mine.filter(v => ATTENDS.has(v.tone) && !v.closed && !held.has(v.ref)) : mine;
     if (who.length === 0) return null;
     const one = who.length === 1;
     return {
       kind: 'heads', ref: one ? who[0].ref : null, name: one ? who[0].name : names(who.map(v => v.name)),
       hue: one ? hueOf(views.indexOf(who[0])) : 'all', label: item.title,
       text: trip ? item.actions.join(' ') : item.kind === 'news' ? t.newsWhy : t.notFromSchool,
-      source: [item.source, item.until].filter(Boolean).join(' · '), sample: demo,
+      source: [item.source, item.until].filter(Boolean).join(' · '), sample,
       priority: trip ? rank[item.reason] : 20, id: item.id,
     };
   }).filter(Boolean).sort((a, b) => b.priority - a.priority);

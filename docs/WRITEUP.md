@@ -26,7 +26,8 @@ the new one.
 Kal School Hai? ("Is there school tomorrow?") turns the notices into one answer per child. Our demo replays
 21 January 2026 with two fictional children:
 
-- **Kabir, Class VIII:** goes in. The unit test moved from 21 to 22 January.
+- **Kabir, Class VIII:** goes in. The unit test moved from 21 to 22 January. The notice says "Middle and Senior classes",
+  and we read that as including Class VIII. The page asks the parent to check it.
 - **Mira, Class IV:** has a hybrid day. The school *requests* that juniors come in, and the page says it is a request.
 
 Every fact from a notice has a "Why?" that names the notice, the page and the paragraph, and links to the original PDF.
@@ -192,7 +193,7 @@ both publication orders, the sources and the plan on the live page. The checks a
 | A wrong field can be corrected before publishing | A bus fact without Classes I to V was sent, corrected and sent again. Only the corrected version could be published | Not tried on the live site, on purpose ([#19](https://github.com/Muzaffar-codes07/kal-school-hai/issues/19)) | |
 | A late old notice changes nothing | Both orders | 18 then 20 January on the live site, and 20 then 18 January on a separate stack, end with the same plan | |
 | Callers without permission can't publish | Missing and unlisted sign-ins are refused | Callers who aren't signed in get 403. Checked again on 20 December | |
-| Repeated and competing publications are safe | Retries add no revision. Of two writers at the same moment, one wins | Both notices targeted revision 0. One was accepted and one refused, and repeating them added nothing. This ran on a separate stack with the same API code. The AWS logs show that the two requests did not overlap. [Signed off by Vedanshu](https://github.com/Muzaffar-codes07/kal-school-hai/issues/32#issuecomment-7860132226) from the posted results | |
+| Repeated and competing publications are safe | Retries add no revision. Of two writers at the same moment, one wins | Both notices targeted revision 0. One was accepted and one refused, and repeating them added nothing. This ran on a separate stack with the same API code. The AWS logs show that the two requests did not overlap, so this isn't proof for two requests at the same moment on AWS. [Signed off by Vedanshu](https://github.com/Muzaffar-codes07/kal-school-hai/issues/32#issuecomment-7860132226) from the posted results | Two overlapping publications on AWS |
 | A request can be followed through AWS | | The request ID on the page matches the Lambda log, and its revision matches DynamoDB. [Approved by Vedanshu](https://github.com/Muzaffar-codes07/kal-school-hai/issues/33#issuecomment-7860138499) | |
 | Parents understand the page | | | **PENDING:** Tuhin's reader test. No result yet: it needs three readers' answers and times ([#26](https://github.com/Muzaffar-codes07/kal-school-hai/issues/26)) |
 

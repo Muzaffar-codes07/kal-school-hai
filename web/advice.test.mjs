@@ -203,3 +203,27 @@ test('feeds and items from the future are never current (Codex, #96)', () => {
   // The replay day, long past, keeps its feeds as they stood.
   assert.equal(fed(later).items.length, 1);
 });
+
+// Vedanshu's review of #96: another day's copy of a story, or an expired one, never hides today's.
+test('the same story from another day or already expired never hides the current item', () => {
+  const now = at('07:40');
+  const today = story('c21', 'Schools in the district closed', { at: '07:15', date: day, scope: 'district', effect: 'schoolsClosed' });
+  const yesterday = story('c20', 'Schools in the district closed', { at: '07:20', date: '2026-01-20', scope: 'district', effect: 'schoolsClosed' });
+  for (const items of [[today, yesterday], [yesterday, today]]) { // both arrival orders
+    const advice = fed([official(items)], { now });
+    assert.deepEqual(advice.items.map(i => i.id), ['districtAdmin:c21']);
+    assert.equal(advice.items[0].conflict, true);
+  }
+  // Across midnight: last night's 23:50 copy (dated the day before) and this morning's 00:10 one.
+  const night = story('n1', 'Schools in the district closed', { at: '23:50', date: '2026-01-20', scope: 'district', effect: 'schoolsClosed' });
+  const morning = story('n2', 'Schools in the district closed', { at: '00:10', date: day, scope: 'district', effect: 'schoolsClosed' });
+  for (const items of [[night, morning], [morning, night]]) {
+    assert.deepEqual(fed([official(items, { fetchedAt: '07:35' })], { now }).items.map(i => i.id), ['districtAdmin:n2']);
+  }
+  // An expired copy with a later time doesn't beat a current one either.
+  const expired = story('e1', 'Schools in the district closed', { at: '07:30', until: '07:35', date: day, scope: 'district', effect: 'schoolsClosed' });
+  assert.deepEqual(fed([official([today, expired])], { now }).items.map(i => i.id), ['districtAdmin:c21']);
+  // A retraction still removes only its own source's item.
+  const pulled = fed([official([today, { id: 'r1', retracts: 'c21', at: '07:30' }])], { now });
+  assert.deepEqual(pulled.items, []);
+});

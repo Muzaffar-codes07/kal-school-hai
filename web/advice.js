@@ -30,8 +30,10 @@ export function describeAdvice(alerts, views, { day, now, hidden = [], stale = f
     // No item without a known source, a time and a later expiry.
     if (!topic || !issuer || !TIME.test(a.at ?? '') || !TIME.test(a.until ?? '') || a.until <= a.at) continue;
     if (a.date && a.date !== day) continue;
-    // Expired on the school's clock that day. A replay day already past keeps them as they stood.
-    if (clock && clock.date === day && clock.time >= a.until) continue;
+    // On the day itself: not issued yet, or expired, on the school's clock. Ahead of the day,
+    // only alerts dated for it. A replay day already past keeps them as they stood.
+    if (clock && clock.date === day && (a.at > clock.time || clock.time >= a.until)) continue;
+    if (clock && clock.date < day && a.date !== day) continue;
     if (topic.campus && going.length === 0) continue; // advice for the trip, with nobody going in
     const conflict = Boolean(topic.conflict) && going.length > 0;
     if (!conflict && hidden.includes(a.id)) continue; // a conflicting order can't be hidden

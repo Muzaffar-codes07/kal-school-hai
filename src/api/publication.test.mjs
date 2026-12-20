@@ -117,6 +117,52 @@ test('invalid imports cannot change the last publication or replace a saved draf
   assert.deepEqual((await call(resolve, request)).body, load('responses/before'));
 });
 
+test('narrowing reviewed scope cannot replace a valid draft or change either sibling', async () => {
+  const { call, install, store } = await setup();
+  await install('S18', 0);
+  assert.equal((await call(submit, s20)).status, 201);
+  const prior = await store.readDraft(schoolId, 'S20');
+  for (const [id, patch] of [
+    ['S20-senior', { grades: [6, 7, 9, 11] }],
+    ['S20-senior', { grades: [6, 7, 9, 11, 11] }],
+    ['S20-senior', { from: '2026-01-22' }],
+    ['S20-junior', { through: '2026-01-21' }],
+    ['S20-exam', { originalDates: ['2026-01-19'] }],
+    ['S20-exam', { originalDates: ['2026-01-21', '2026-01-21'] }],
+  ]) {
+    const draft = structuredClone(s20);
+    Object.assign(draft.clauses.find(c => c.id === id), patch);
+    const reply = await call(submit, draft);
+    assert.deepEqual([reply.status, reply.body.error], [422, 'INVALID_NOTICE'], JSON.stringify(patch));
+  }
+  assert.deepEqual(await store.readDraft(schoolId, 'S20'), prior);
+  assert.deepEqual((await call(resolve, request)).body, load('responses/before'));
+  const result = await call(publish, command(s20, 1), { noticeId: 'S20', key: 'original' });
+  assert.equal(result.status, 200);
+  assert.deepEqual((await call(resolve, request)).body, load('responses/after'));
+});
+
+test('an old incomplete draft fails revalidation before preview or publication', async () => {
+  const { call, install, store } = await setup();
+  await install('S18', 0);
+  const legacy = structuredClone(s20);
+  legacy.clauses.find(c => c.topic === 'exam').originalDates.pop();
+  await store.saveDraft(schoolId, legacy, 'S20');
+  const opts = { noticeId: 'S20', key: 'legacy' };
+  for (const res of [await call(inspect, null, opts), await call(publish, command(legacy, 1), opts)]) {
+    assert.deepEqual([res.status, res.body.error], [422, 'INVALID_NOTICE']);
+  }
+  assert.equal(await store.readRevision(schoolId, 2), null);
+  const complete = structuredClone(s20);
+  for (const c of complete.clauses) {
+    c.grades.reverse();
+    c.originalDates?.reverse();
+  }
+  assert.equal((await call(submit, complete)).status, 201);
+  assert.equal((await call(publish, command(complete, 1, 2), opts)).status, 200);
+  assert.deepEqual((await call(resolve, request)).body, load('responses/after'));
+});
+
 test('only an exact fact review can publish and retries preserve the original attestation', async () => {
   const { call, install, store, logs } = await setup();
   await install('S18', 0);

@@ -1,4 +1,5 @@
 import { requireThat } from './errors.mjs';
+import { replaySources } from './sources.mjs';
 
 export const matches = (value, pattern) => typeof value === 'string' && pattern.test(value);
 export const exact = (obj, fields) => obj !== null && typeof obj === 'object' && !Array.isArray(obj)
@@ -7,7 +8,7 @@ const membership = value => ['YES', 'NO', 'UNKNOWN'].includes(value);
 const grade = n => Number.isInteger(n) && n >= 1 && n <= 12;
 export const day = s => matches(s, /^\d{4}-\d{2}-\d{2}$/) && Number.isFinite(Date.parse(s))
   && new Date(s).toISOString().slice(0, 10) === s;
-const covered = s => s === '2025-12-15' || (s >= '2026-01-19' && s <= '2026-01-22');
+const covered = s => Object.values(replaySources).some(({ from, through }) => from <= s && s <= through);
 
 export function validateFamily(body, policy) {
   requireThat(exact(body, ['day', 'children']) && day(body.day) && Array.isArray(body.children)
@@ -36,9 +37,10 @@ export function validateCommand(body, key) {
 const clauseFields = ['id', 'schoolId', 'issuer', 'series', 'issued', 'from', 'through',
   'topic', 'value', 'grades', 'page', 'anchor'];
 
-function subset(items, allowed) {
-  return Array.isArray(items) && items.length > 0 && new Set(items).size === items.length
-    && items.every(item => allowed.includes(item));
+// A narrower scope would silently restore an older instruction for the missing pupils or dates.
+function sameScope(items, registered) {
+  return Array.isArray(items) && items.length > 0 && items.length === registered.length
+    && new Set(items).size === items.length && items.every(item => registered.includes(item));
 }
 
 // Bind each claim to registered public evidence. Reject extra fields at both
@@ -61,10 +63,10 @@ export function validateNotice(notice, schoolId, sources) {
     if (value === 'MOVED') fields.push('newDate');
     check(exact(c, fields) && c.schoolId === schoolId && c.issuer === schoolId && c.issued === notice.issued
       && c.series === 'winter' && c.topic === topic && c.value === value && c.page === 1 && c.anchor === anchor
-      && subset(c.grades, grades) && c.grades.every(grade)
-      && day(c.from) && day(c.through) && source.from <= c.from && c.from <= c.through && c.through <= source.through);
+      && sameScope(c.grades, grades) && c.grades.every(grade)
+      && day(c.from) && day(c.through) && c.from === source.from && c.through === source.through && c.from <= c.through);
     if (topic === 'exam') {
-      check(c.examKind === 'UNIT' && subset(c.originalDates, dates) && c.originalDates.every(day));
+      check(c.examKind === 'UNIT' && sameScope(c.originalDates, dates) && c.originalDates.every(day));
       if (value === 'MOVED') check(day(c.newDate) && c.newDate === move && c.from <= move && move <= c.through);
     }
     evidence[c.id] = {

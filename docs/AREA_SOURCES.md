@@ -4,7 +4,7 @@ Which outside sources could feed the area heads-ups (#65), the trip (#66) and th
 
 **Round one uses none of them live.** Every heads-up, road advisory and feed in the app is sample data from `web/sample.js` and is marked "Sample" on screen. A source moves from this table into the app only after a teammate has confirmed the cells marked "Not confirmed".
 
-**Cost rule, enforced in code:** a source marked `cost: 'paid'` in the allow-list (`sampleSources` in `web/sample.js`) stays off until `budgetAlert: true` is set for it. The test is "a paid source stays off until a budget alert is set for it" in `web/advice.test.mjs`. That flag is set only after D has created an AWS Budgets alert, or the provider's own spending alert, for that account.
+**Cost rule, enforced in code:** a source marked `cost: 'paid'` in the allow-list (`sampleSources` in `web/sample.js`) stays off until `budgetAlert: true` is set for it. The test is "a paid source stays off until a budget alert is set for it" in `web/advice.test.mjs`. The flag is a local switch, not proof: it doesn't show that any alarm exists. It is set only after D has created an AWS Budgets alert, or the provider's own spending alert, and checked that it fires. Until then no page or write-up claims a live cost alarm.
 
 Checked on 20 Dec 2026. "Not confirmed" means the public pages didn't say. It doesn't mean no.
 

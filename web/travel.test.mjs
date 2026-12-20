@@ -78,12 +78,17 @@ test('a source that couldn\'t be read is named, and never read as clear roads', 
   assert.equal(travel(child({}, { unavailable: [] })).unavailable, null);
 });
 
-test('an official order that disagrees with the school hides the trip, with the reason', () => {
-  for (const advice of [{ status: 'CHECK_BOTH_SOURCES', showTravel: false }, { showTravel: false }]) {
-    const t = travel(child({}, advice));
-    assert.deepEqual(t.legs, []);
-    assert.equal(t.note, 'An official order disagrees with the school. Contact the school before you plan the trip.');
-  }
+test('a denial from the plan hides the trip; only CHECK_BOTH_SOURCES is called a disagreement', () => {
+  const conflict = travel(child({}, { status: 'CHECK_BOTH_SOURCES', showTravel: false, items: [road] }));
+  assert.deepEqual(conflict.legs, []);
+  assert.equal(conflict.conflict, true);
+  assert.equal(conflict.note, 'An official order disagrees with the school. Contact the school before you plan the trip.');
+  // showTravel false on its own withholds the trip, without claiming an official disagreement.
+  const withheld = travel(child({}, { showTravel: false, items: [road] }));
+  assert.deepEqual(withheld.legs, []);
+  assert.equal(withheld.denied, true);
+  assert.notEqual(withheld.conflict, true);
+  assert.doesNotMatch(withheld.note, /official order|disagree/i);
 });
 
 test('nothing about the trip for a child not going in, and no road news from a plan that couldn\'t be checked', () => {
@@ -101,16 +106,22 @@ test('the roads on your way: typed freely, kept short, never more than eight', (
 
 // A route-level check in Delhi (#66), on records in the road source's own shape (#100's
 // traffic.json). Fictional advisories on real road names, matched on the device only.
-test('Delhi route: advisories on the roads you listed are marked and come first; others say so', () => {
+test('Delhi route: only the same road, named exactly and cited, is on your route; a shared word is only possible', () => {
   const delhi = (id, roadName) => ({ ...road, reference: id, road: roadName, headline: `Sample: diversion on ${roadName}.` });
-  const items = [delhi('D-1', 'Mathura Road'), delhi('D-2', 'ITO flyover'), delhi('D-3', 'Ring Road')];
+  const items = [delhi('D-1', 'Mathura Road'), delhi('D-2', 'ITO'), delhi('D-3', 'Ring Road')];
   const route = parseRoute('Outer Ring Road, ITO, Vikas Marg');
   const roads = travel(child({}, { items }), { way: 'drop', route }).legs[0].roads;
   assert.deepEqual(roads.map(r => [r.headline.match(/diversion on (.+)\./)[1], r.onRoute]),
-    [['ITO flyover', true], ['Ring Road', true], ['Mathura Road', false]]);
-  // Never a partial word: "Ri" or "Marg" alone are not on a route of "Ring Road" or "Vikas Marg".
+    [['ITO', 'yes'], ['Ring Road', 'maybe'], ['Mathura Road', 'no']]);
+  // "Marg" shares a word with "Vikas Marg": possible at most, never "on your route".
+  const marg = travel(child({}, { items: [delhi('D-6', 'Marg')] }), { way: 'drop', route: ['Vikas Marg'] });
+  assert.equal(marg.legs[0].roads[0].onRoute, 'maybe');
+  // An exact name from an advisory with no reference and no link is only possible too.
+  const uncited = travel(child({}, { items: [{ ...delhi('x', 'Vikas Marg'), reference: undefined, url: undefined }] }), { way: 'drop', route: ['Vikas Marg'] });
+  assert.equal(uncited.legs[0].roads[0].onRoute, 'maybe');
+  // Never a partial word.
   const partial = travel(child({}, { items: [delhi('D-4', 'Ri'), delhi('D-5', 'Rohtak Road')] }), { way: 'drop', route: ['Ring Road'] });
-  assert.deepEqual(partial.legs[0].roads.map(r => r.onRoute), [false, false]);
+  assert.deepEqual(partial.legs[0].roads.map(r => r.onRoute), ['no', 'no']);
   // With no route given, nothing is marked either way.
   assert.deepEqual(travel(child({}, { items })).legs[0].roads.map(r => r.onRoute), [null, null, null]);
 });

@@ -100,7 +100,8 @@ export function describePrepare(view, extra, { day, ticks = {}, mine = [], way =
   const usual = WAYS.includes(way) ? way : null;
   const legs = mode === 'check' || !trip ? null : describeTravel(trip, { day, now, stale, way: usual, route: parseRoute(route) });
   // Getting there only for a day a child goes in, or may (#66): nothing about the trip otherwise.
-  const travel = mode === 'check' ? [] : [
+  // A denied trip (a disagreement, or a plan that withholds it) keeps only its reason (#66).
+  const travel = mode === 'check' || legs?.denied ? [] : [
     clock12(t.gate) && { label: copy.prepare.gate, value: clock12(t.gate), sample: true },
     start && end && { label: copy.prepare.day, value: fill(copy.prepare.range, { start, end }), sample: true },
     usual === 'bus' && !legs?.legs.some(leg => leg.bus) && busRow(view),
@@ -143,9 +144,10 @@ const renderLeg = leg => h('div', { class: 'leg' },
     leg.roads.map(road => (road.recheck
       ? h('span', { class: 'road is-recheck' }, road.recheck)
       : h('span', { class: 'road' }, h('strong', {}, `${copy.travel.road}: `), road.headline,
-        road.onRoute === true && [' ', h('span', { class: 'chip is-alert' }, copy.travel.onRoute)],
+        road.onRoute === 'yes' && [' ', h('span', { class: 'chip is-alert' }, copy.travel.onRoute)],
+        road.onRoute === 'maybe' && [' ', h('span', { class: 'chip' }, copy.travel.maybeRoute)],
         road.sample && [' ', h('span', { class: 'chip is-sample' }, copy.travel.sample)],
-        road.onRoute === false && h('span', { class: 'row-note' }, copy.travel.offRoute),
+        road.onRoute === 'no' && h('span', { class: 'row-note' }, copy.travel.offRoute),
         h('span', { class: 'row-note' }, `${road.source} · ${road.when}`))))));
 
 export function renderPrepare(view, extra, { day, keys, site, trip = null, now, stale = false }) {
@@ -243,10 +245,11 @@ export function renderPrepare(view, extra, { day, keys, site, trip = null, now, 
       status),
     prep.getting && h('div', { class: 'prep-block' },
       h('h3', {}, copy.prepare.travel),
-      h('label', { for: wayId }, fill(copy.prepare.wayLabel, { name: view.name })),
-      waySelect,
-      h('p', { class: 'muted small' }, copy.prepare.wayNote),
-      keys.route && routeInput(),
+      !prep.trip?.denied && [
+        h('label', { for: wayId }, fill(copy.prepare.wayLabel, { name: view.name })),
+        waySelect,
+        h('p', { class: 'muted small' }, copy.prepare.wayNote),
+        keys.route && routeInput()],
       rows),
     h('div', { class: 'prep-block' },
       h('h3', {}, copy.prepare.ask),

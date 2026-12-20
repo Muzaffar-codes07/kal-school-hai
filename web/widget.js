@@ -26,9 +26,10 @@ export function renderWidget(widget, href) {
         // Reported by a named source (#99). Once dismissal is confirmed, the next day's list follows.
         kid.status && h('span', { class: `kid-status is-${kid.status.key}` }, kid.status.label,
           kid.status.source && h('span', { class: 'muted' }, ` · ${fill(copy.widget.reported, { time: kid.status.time, source: kid.status.source })}`)),
-        // After school (#99): the next school day, with only what the notices say about it.
+        // After school (#99): the next weekday, not confirmed as a school day, with only what the notices say.
         kid.next && h('span', { class: 'kid-next' }, h('strong', {}, kid.next.heading), ` · ${kid.next.answer}`,
-          kid.next.notes.map(note => h('span', { class: 'kid-next-note' }, note))),
+          kid.next.notes.map(note => h('span', { class: 'kid-next-note' }, note)),
+          kid.next.later && h('span', { class: 'kid-next-note' }, kid.next.later)),
         kid.phase && h('span', { class: 'kid-phase' }, kid.phase, h('span', { class: 'muted' }, ` · ${copy.phase.sample}`)),
         kid.changes.map(change => h('span', { class: 'kid-change' },
           h('span', { class: 'chip is-alert' }, copy.widget.changed), ' ',

@@ -4,7 +4,8 @@
 // A morning cancellation never touches the return. A road advisory shows only with its issuer
 // and time, only while it is current, and an expired one is never shown. A source that couldn't
 // be read is named, never read as "all clear". An official order that disagrees with the school
-// hides the trip altogether. Nothing here leaves the device.
+// hides the trip altogether, and so does a
+// plan that withholds it. Nothing here leaves the device.
 import * as copy from './copy.js';
 import { fill, formatDate } from './view.js';
 import { clock12, schoolClock } from './prepare.js';
@@ -19,10 +20,18 @@ export function parseRoute(text) {
   const roads = text.split(/[,;\n]+/).map(r => r.replace(/\s+/g, ' ').trim().slice(0, 60)).filter(Boolean);
   return [...new Set(roads)].slice(0, MAX_ROADS);
 }
-const norm = s => ` ${String(s).toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g, ' ').trim()} `;
-// "ITO" matches "ITO flyover"; "Ring Road" matches "Outer Ring Road". Never a partial word.
-const onRoute = (road, route) => typeof road === 'string' && road.trim() !== ''
-  && route.some(r => norm(road).includes(norm(r)) || norm(r).includes(norm(road)));
+const norm = s => String(s).toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g, ' ').trim();
+// 'yes' only for the same road, named exactly, by an advisory that cites a reference or link.
+// A whole-word part ("Ring Road" in "Outer Ring Road") or an uncited advisory is only 'maybe':
+// a shared word such as "Marg" is no proof of the same road. Never a partial word.
+function routeMatch(road, route, cited) {
+  if (typeof road !== 'string' || !norm(road)) return 'no';
+  const a = norm(road);
+  if (route.some(r => norm(r) === a)) return cited ? 'yes' : 'maybe';
+  const words = x => ` ${x} `;
+  return route.some(r => norm(r) && (words(a).includes(words(norm(r))) || words(norm(r)).includes(words(a)))) ? 'maybe' : 'no';
+}
+const rank = r => ({ yes: 0, maybe: 1 })[r.onRoute] ?? 2;
 const GOING = new Set(['GO_FOR_CLASS', 'GO_FOR_TEST', 'HYBRID']);
 const ms = iso => (typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(iso) ? Date.parse(iso) : NaN);
 // The time in school time, with the date when it isn't the plan day.
@@ -54,7 +63,8 @@ function advisory(item, day, now, clock, route) {
   const when = Number.isFinite(starts) && starts > issued
     ? fill(t.window, { from: at(item.startsAt, day), until: at(item.expiresAt, day) })
     : fill(t.until, { until: at(item.expiresAt, day) });
-  return { headline, source, when, sample: item.sample === true, onRoute: route.length ? onRoute(item.road, route) : null };
+  const cited = reference !== null || (typeof item.url === 'string' && /^https:\/\//.test(item.url));
+  return { headline, source, when, sample: item.sample === true, onRoute: route.length ? routeMatch(item.road, route, cited) : null };
 }
 
 // way: the parent's usual way, kept on the device. The school's bus legs show only for the bus.
@@ -64,7 +74,10 @@ export function describeTravel(child, { day, now, stale = false, way = null, rou
   if (!child || (child.action && !GOING.has(child.action))) return empty;
   if (stale) return { ...empty, note: t.stale };
   const advice = child.advice ?? {};
-  if (advice.status === 'CHECK_BOTH_SOURCES' || advice.showTravel === false) return { ...empty, note: t.conflict, conflict: true };
+  // A denial from either source hides the whole trip. Only CHECK_BOTH_SOURCES is called a
+  // disagreement; showTravel false on its own only says the trip isn't given.
+  if (advice.status === 'CHECK_BOTH_SOURCES') return { ...empty, note: t.conflict, conflict: true, denied: true };
+  if (advice.showTravel === false) return { ...empty, note: t.withheld, denied: true };
   const when = now instanceof Date && Number.isFinite(now.getTime()) ? now : new Date();
   const clock = schoolClock(when);
   const journey = Array.isArray(child.journey) ? child.journey : [];
@@ -77,7 +90,7 @@ export function describeTravel(child, { day, now, stale = false, way = null, rou
         : { value: t.legUnknown, from: null, service: null };
     const roads = items.filter(i => i?.kind === 'TRAFFIC' && i.direction === direction)
       .map(i => advisory(i, day ?? clock.date, when.getTime(), clock, Array.isArray(route) ? route : [])).filter(Boolean)
-      .sort((a, b) => (b.onRoute === true) - (a.onRoute === true)); // on your route first
+      .sort((a, b) => rank(a) - rank(b)); // on your route first, then possibly
     return { direction, label: t.legs[direction], bus, roads };
   }).filter(leg => leg.bus || leg.roads.length);
   const names = [...new Set((Array.isArray(advice.unavailable) ? advice.unavailable : []).map(k => t.sources[k]).filter(Boolean))];

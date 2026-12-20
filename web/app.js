@@ -81,8 +81,8 @@ function widgetFor(plan, views) {
     if (kid.status?.next) {
       kid.phase = null;
       const view = views.find(v => v.ref === kid.ref);
-      kid.next = describeNextDay(plan, views, view, sample[kid.ref], { ticks: storedMap(prepKeys.ticks), mine: storedMap(prepKeys.mine)[kid.ref] });
-      kid.todo = addons.todo ? kid.next?.todo ?? null : null;
+      kid.next = describeNextDay(plan, views, view);
+      kid.todo = null; // today's list isn't that day's: nothing to bring is guessed for it
     }
   }
   const rel = relativeDay(plan.day, nowForPhase());
@@ -95,12 +95,19 @@ const adviceKey = `ksh:advice:${scope}`;
 const adviceFor = (plan, views) => describeAdvice(sampleAdvice, views, { day: plan.day, now: nowForPhase(), stale, hidden: hiddenToday(store.get(adviceKey), nowForPhase()), feeds: sampleFeeds, sources: sampleSources, grades: gradesOf() });
 const gradesOf = () => Object.fromEntries(pupils.map(p => [p.ref, p.grade]));
 const finalsFor = (plan, views) => describeFinal(views, adviceFor(plan, views), { stale });
-// The trip (#66): the plan's own bus legs once it carries them, the sample road advisory until
-// #68 verifies a source, and nothing about the trip while an official order disagrees (#98).
-const tripOf = (plan, views, ref) => ({
-  journey: plan.children.find(c => c.ref === ref)?.journey ?? [],
-  advice: finalsFor(plan, views)[ref]?.tone === 'conflict' ? { status: 'CHECK_BOTH_SOURCES', showTravel: false } : sampleTravel,
-});
+// The trip (#66): the plan's own action, bus legs and advice, as the backend gives them (#100).
+// A denial from either side wins: the plan's own, or an official order that disagrees (#98).
+// The sample road advisory stands in only for the replay plan, which carries no advice at all.
+const tripOf = (plan, views, ref) => {
+  const child = plan.children.find(c => c.ref === ref) ?? {};
+  // A v2 plan always carries advice (contracts/v2); only the v1 replay has none.
+  const advice = 'advice' in child ? child.advice ?? {} : sampleTravel;
+  return {
+    action: child.action,
+    journey: child.journey ?? [],
+    advice: finalsFor(plan, views)[ref]?.tone === 'conflict' ? { ...advice, status: 'CHECK_BOTH_SOURCES', showTravel: false } : advice,
+  };
+};
 // The school day as its named sources report it (#99). Only reports, never a guess; the
 // scheduled end is already the phase line, so it isn't said twice.
 const statusOf = (plan, views) => Object.fromEntries(views.map(v => {

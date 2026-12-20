@@ -56,7 +56,7 @@ const changesKey = `ksh:changes:${scope}`; // the latest "what changed", so a re
 const shownMap = () => storedMap(shownKey);
 // Hidden by default (#76): the widget page and alerts show names and answers only once the
 // parent switches it on here, on a private screen.
-const prepKeys = { ticks: `ksh:ticks:${scope}`, mine: `ksh:mine:${scope}`, way: `ksh:way:${school.id}` }; // the parent's own ticks and reminders (#74)
+const prepKeys = { ticks: `ksh:ticks:${scope}`, mine: `ksh:mine:${scope}`, way: `ksh:way:${school.id}`, route: `ksh:route:${school.id}` }; // the parent's own ticks and reminders (#74)
 // How many things are left before school for each child: the widget shows only the count.
 // The clock for #73's day phase. On this computer only, ?now=2026-01-21T09:30 (school time)
 // previews a replay day; anywhere else the real clock is used, so the replay never shows one.

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { describeTravel } from './travel.js';
+import { describeTravel, parseRoute } from './travel.js';
 
 const day = '2027-01-08';
 const evening = new Date('2027-01-07T19:35:00+05:30'); // the contract's sample clock
@@ -91,6 +91,28 @@ test('nothing about the trip for a child not going in, and no road news from a p
   const stale = travel(child(), { stale: true });
   assert.deepEqual(stale.legs, []);
   assert.equal(stale.note, 'The plan couldn’t be checked again, so no road updates are shown.');
+});
+
+test('the roads on your way: typed freely, kept short, never more than eight', () => {
+  assert.deepEqual(parseRoute(' Outer Ring Road,  ITO ;Vikas Marg\nITO '), ['Outer Ring Road', 'ITO', 'Vikas Marg']);
+  assert.equal(parseRoute(Array.from({ length: 12 }, (_, i) => `Road ${i}`).join(',')).length, 8);
+  for (const nothing of [undefined, null, '', ' , ;', 42]) assert.deepEqual(parseRoute(nothing), []);
+});
+
+// A route-level check in Delhi (#66), on records in the road source's own shape (#100's
+// traffic.json). Fictional advisories on real road names, matched on the device only.
+test('Delhi route: advisories on the roads you listed are marked and come first; others say so', () => {
+  const delhi = (id, roadName) => ({ ...road, reference: id, road: roadName, headline: `Sample: diversion on ${roadName}.` });
+  const items = [delhi('D-1', 'Mathura Road'), delhi('D-2', 'ITO flyover'), delhi('D-3', 'Ring Road')];
+  const route = parseRoute('Outer Ring Road, ITO, Vikas Marg');
+  const roads = travel(child({}, { items }), { way: 'drop', route }).legs[0].roads;
+  assert.deepEqual(roads.map(r => [r.headline.match(/diversion on (.+)\./)[1], r.onRoute]),
+    [['ITO flyover', true], ['Ring Road', true], ['Mathura Road', false]]);
+  // Never a partial word: "Ri" or "Marg" alone are not on a route of "Ring Road" or "Vikas Marg".
+  const partial = travel(child({}, { items: [delhi('D-4', 'Ri'), delhi('D-5', 'Rohtak Road')] }), { way: 'drop', route: ['Ring Road'] });
+  assert.deepEqual(partial.legs[0].roads.map(r => r.onRoute), [false, false]);
+  // With no route given, nothing is marked either way.
+  assert.deepEqual(travel(child({}, { items })).legs[0].roads.map(r => r.onRoute), [null, null, null]);
 });
 
 // Once #100 is merged, the same rules hold on the contract's own three example replies.

@@ -10,6 +10,19 @@ import { fill, formatDate } from './view.js';
 import { clock12, schoolClock } from './prepare.js';
 
 export const DIRECTIONS = ['TO_SCHOOL', 'FROM_SCHOOL'];
+
+// The roads on the family's way (#66), typed by the parent and kept on the device. Never sent:
+// a route is matched here, against the road each advisory names.
+export const MAX_ROADS = 8;
+export function parseRoute(text) {
+  if (typeof text !== 'string') return [];
+  const roads = text.split(/[,;\n]+/).map(r => r.replace(/\s+/g, ' ').trim().slice(0, 60)).filter(Boolean);
+  return [...new Set(roads)].slice(0, MAX_ROADS);
+}
+const norm = s => ` ${String(s).toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g, ' ').trim()} `;
+// "ITO" matches "ITO flyover"; "Ring Road" matches "Outer Ring Road". Never a partial word.
+const onRoute = (road, route) => typeof road === 'string' && road.trim() !== ''
+  && route.some(r => norm(road).includes(norm(r)) || norm(r).includes(norm(road)));
 const GOING = new Set(['GO_FOR_CLASS', 'GO_FOR_TEST', 'HYBRID']);
 const ms = iso => (typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(iso) ? Date.parse(iso) : NaN);
 // The time in school time, with the date when it isn't the plan day.
@@ -18,7 +31,7 @@ const at = (iso, day) => {
   return c.date === day ? clock12(c.time) : `${clock12(c.time)}, ${formatDate(c.date, 'short')}`;
 };
 
-function advisory(item, day, now, clock) {
+function advisory(item, day, now, clock, route) {
   const t = copy.travel;
   const issuer = t.sources[item.issuer] ?? copy.advice.issuers[item.issuer];
   const headline = typeof item.headline === 'string' ? item.headline.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
@@ -41,11 +54,11 @@ function advisory(item, day, now, clock) {
   const when = Number.isFinite(starts) && starts > issued
     ? fill(t.window, { from: at(item.startsAt, day), until: at(item.expiresAt, day) })
     : fill(t.until, { until: at(item.expiresAt, day) });
-  return { headline, source, when, sample: item.sample === true };
+  return { headline, source, when, sample: item.sample === true, onRoute: route.length ? onRoute(item.road, route) : null };
 }
 
 // way: the parent's usual way, kept on the device. The school's bus legs show only for the bus.
-export function describeTravel(child, { day, now, stale = false, way = null } = {}) {
+export function describeTravel(child, { day, now, stale = false, way = null, route = [] } = {}) {
   const t = copy.travel;
   const empty = { note: null, legs: [], unavailable: null };
   if (!child || (child.action && !GOING.has(child.action))) return empty;
@@ -63,7 +76,8 @@ export function describeTravel(child, { day, now, stale = false, way = null } = 
         ? { value: leg.value, from: t.fromNotice, service: leg.service ?? null }
         : { value: t.legUnknown, from: null, service: null };
     const roads = items.filter(i => i?.kind === 'TRAFFIC' && i.direction === direction)
-      .map(i => advisory(i, day ?? clock.date, when.getTime(), clock)).filter(Boolean);
+      .map(i => advisory(i, day ?? clock.date, when.getTime(), clock, Array.isArray(route) ? route : [])).filter(Boolean)
+      .sort((a, b) => (b.onRoute === true) - (a.onRoute === true)); // on your route first
     return { direction, label: t.legs[direction], bus, roads };
   }).filter(leg => leg.bus || leg.roads.length);
   const names = [...new Set((Array.isArray(advice.unavailable) ? advice.unavailable : []).map(k => t.sources[k]).filter(Boolean))];

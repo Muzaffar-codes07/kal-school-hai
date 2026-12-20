@@ -16,4 +16,10 @@ export const travel = {
   conflict: 'An official order disagrees with the school. Contact the school before you plan the trip.',
   stale: 'The plan couldn’t be checked again, so no road updates are shown.',
   sample: 'Sample',
+  onRoute: 'On your route',
+  offRoute: 'Not on the roads you listed',
+  routeLabel: 'Roads on {name}’s way (optional)',
+  routeHint: 'For example: Ring Road, ITO',
+  routeNote: 'Kept on this device only, never sent. Road advisories on these roads are marked.',
+  routeSaved: 'Saved on this device.',
 };

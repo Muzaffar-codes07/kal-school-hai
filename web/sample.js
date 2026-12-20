@@ -73,7 +73,7 @@ export const sampleNoticeIndex = {
 export const sampleTravel = {
   status: 'PARTIAL', showTravel: true, unavailable: [],
   items: [{
-    issuer: 'trafficPolice', kind: 'TRAFFIC', direction: 'TO_SCHOOL', reference: 'SAMPLE-1', sample: true,
+    issuer: 'trafficPolice', kind: 'TRAFFIC', direction: 'TO_SCHOOL', road: 'School Road', reference: 'SAMPLE-1', sample: true,
     headline: 'A road near the school is closed for repairs. Follow the signed diversion.',
     issuedAt: '2026-01-21T07:30:00+05:30', verifiedAt: '2026-01-21T07:32:00+05:30',
     refreshBy: '2026-01-21T09:30:00+05:30', expiresAt: '2026-01-21T12:00:00+05:30',

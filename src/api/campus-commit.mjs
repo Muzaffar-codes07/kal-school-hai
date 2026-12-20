@@ -2,6 +2,7 @@
 import { TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import { setTimeout as wait } from 'node:timers/promises';
 import { StoreError, checkCommand, requestOf, reviewFor } from '../store/errors.mjs';
+import { generationCheck } from './generation.mjs';
 import { activeKey, policyDigest } from './registry.mjs';
 
 export function campusWriter(db, table, store) {
@@ -35,6 +36,7 @@ export function campusWriter(db, table, store) {
       } },
       create({ ...key('REV#' + String(revision).padStart(6, '0')), ...snapshot, noticeId, reviewer, ...review }),
       create({ PK: 'REQUEST#' + idempotencyKey, SK: 'RECEIPT', request: requestOf(command), receipt }),
+      generationCheck(table),
     ];
     for (let attempt = 0; ; attempt++) {
       try {
@@ -42,9 +44,10 @@ export function campusWriter(db, table, store) {
         return receipt;
       } catch (cause) {
         if (cause.name !== 'TransactionCanceledException') throw new StoreError('STORE_UNAVAILABLE', { cause });
+        const failed = i => cause.CancellationReasons?.[i]?.Code === 'ConditionalCheckFailed';
+        if (failed(TransactItems.length - 1)) throw new StoreError('STORE_UNAVAILABLE', { cause });
         const earlier = await store.readReceipt(command);
         if (earlier) return earlier;
-        const failed = i => cause.CancellationReasons?.[i]?.Code === 'ConditionalCheckFailed';
         if (failed(0)) throw new StoreError('STALE_POLICY');
         if (failed(1)) {
           const head = await store.readHead(schoolId);

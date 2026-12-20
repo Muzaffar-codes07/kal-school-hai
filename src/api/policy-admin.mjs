@@ -16,8 +16,11 @@ export function createPolicyAdmin(db, table) {
       await activatePolicy(db, table, input.config, input.approvedDigest, input.previousVersion);
       return { schoolId: input.config.schoolId, version: input.config.version };
     } catch (error) {
-      if (error.name === 'TransactionCanceledException'
-        && error.CancellationReasons?.some(r => r.Code === 'ConditionalCheckFailed')) return { error: 'STALE_POLICY' };
+      if (error.name === 'TransactionCanceledException') {
+        // The first check is the v2 marker. A table without it is the wrong table, not an old policy.
+        const [marker, ...versions] = (error.CancellationReasons ?? []).map(r => r.Code === 'ConditionalCheckFailed');
+        if (!marker && versions.includes(true)) return { error: 'STALE_POLICY' };
+      }
       return { error: error.code ? 'INVALID_POLICY' : 'STORE_UNAVAILABLE' };
     }
   };

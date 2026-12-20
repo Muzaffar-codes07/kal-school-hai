@@ -3,6 +3,9 @@ import { requireThat } from './errors.mjs';
 import { publish, publicationRequest } from './publish.mjs';
 import { matches, validateCommand, validateNotice } from './validation.mjs';
 
+// Answers that depend on what is stored now, not on the command itself.
+const conflicts = new Set(['STALE_POLICY', 'STALE_DRAFT', 'STALE_REVISION', 'INVALID_NOTICE']);
+
 export async function review(store, event, readBody, { reviewers, sources, policy, validate = validateNotice, keyPrefix = '' }) {
   const { schoolId, noticeId } = event.pathParameters;
   const reviewer = event.requestContext?.authorizer?.iam?.userArn;
@@ -26,6 +29,20 @@ export async function review(store, event, readBody, { reviewers, sources, polic
     const saved = await store.readReceipt(request);
     if (saved) return [200, saved];
   }
+  try {
+    return await fromDraft(store, schoolId, noticeId, request, reviewer, { sources, policy, validate });
+  } catch (error) {
+    // The first attempt may have finished after that lookup, and the policy or the draft may have
+    // changed since. Its own receipt comes before a conflict with what is there now.
+    if (!request || !conflicts.has(error.code)) throw error;
+    const saved = await store.readReceipt(request);
+    if (saved) return [200, saved];
+    throw error;
+  }
+}
+
+// A preview, or a publication when there is a request.
+async function fromDraft(store, schoolId, noticeId, request, reviewer, { sources, policy, validate }) {
   const [head, draft] = await Promise.all([store.readHead(schoolId), store.readDraft(schoolId, noticeId)]);
   requireThat(head, 'SCHOOL_NOT_FOUND');
   requireThat(draft, 'DRAFT_NOT_FOUND');
@@ -33,7 +50,7 @@ export async function review(store, event, readBody, { reviewers, sources, polic
   requireThat(head.schoolId === schoolId && draft.noticeId === noticeId && notice.document === noticeId, 'INVALID_NOTICE');
   if (policy) requireThat(notice.policyVersion === policy.version, 'STALE_POLICY');
   const evidence = validate(notice, schoolId, sources);
-  if (publishing && policy) {
+  if (request && policy) {
     requireThat(typeof store.commitCampus === 'function', 'STORE_UNAVAILABLE');
     const guarded = {
       readReceipt: request => store.readReceipt(request),
@@ -41,7 +58,7 @@ export async function review(store, event, readBody, { reviewers, sources, polic
     };
     return [200, await publish(guarded, head, draft, request, reviewer, evidence)];
   }
-  if (publishing) return [200, await publish(store, head, draft, request, reviewer, evidence)];
+  if (request) return [200, await publish(store, head, draft, request, reviewer, evidence)];
 
   return [200, {
     noticeId, notice, draftVersion, status, currentRevision: head.revision,

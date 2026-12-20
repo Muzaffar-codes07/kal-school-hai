@@ -4,20 +4,24 @@ import { DynamoDBDocumentClient, GetCommand } from '@aws-sdk/lib-dynamodb';
 import { createDynamoStore } from '../store/dynamodb.mjs';
 import { readApproved } from './registry.mjs';
 import { campusWriter } from './campus-commit.mjs';
+import { generationGuard } from './generation.mjs';
 import { createHandler } from './handler.mjs';
 import { campusLoader } from './campus.mjs';
-import { requireThat } from './errors.mjs';
 
 export function createCampusHandler(store, { audit, ...inputs }) {
   return createHandler(store, { audit, campus: campusLoader(inputs) });
 }
 
 export function createAwsHandler({ client, table, audit, clock }) {
-  const store = createDynamoStore({ client, table });
   const db = DynamoDBDocumentClient.from(client);
+  const checkTable = generationGuard(db, table);
+  // Only what the campus routes use. Publishing goes through commitCampus, never the replay's own commit.
+  const plain = createDynamoStore({ client, table });
+  const store = Object.fromEntries(['readHead', 'readDraft', 'readRevision', 'readReceipt', 'saveDraft']
+    .map(name => [name, async (...args) => { await checkTable(); return plain[name](...args); }]));
   async function read(schoolId, SK, prefix = 'SCHOOL#') {
     try {
-      requireThat(Boolean(table), 'STORE_UNAVAILABLE');
+      await checkTable();
       const key = { PK: prefix + schoolId, SK };
       const { Item } = await db.send(new GetCommand({ TableName: table, Key: key, ConsistentRead: true }));
       return Item;

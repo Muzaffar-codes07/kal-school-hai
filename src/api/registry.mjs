@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import { checkPolicy, validateCampusNotice } from './campus.mjs';
 import { requireThat } from './errors.mjs';
+import { generationCheck } from './generation.mjs';
 
 export const activeKey = schoolId => ({ PK: 'POLICY#' + schoolId, SK: 'ACTIVE' });
 
@@ -52,6 +53,7 @@ export async function activatePolicy(db, table, input, approvedDigest, previousV
     ExpressionAttributeValues: { ':previous': previousVersion },
   };
   await db.send(new TransactWriteCommand({ TransactItems: [
+    generationCheck(table),
     { Put: { TableName: table, Item: { ...Item, SK: 'VERSION#' + version },
       ConditionExpression: 'attribute_not_exists(PK)' } },
     { Put: { TableName: table, Item, ...expected } },

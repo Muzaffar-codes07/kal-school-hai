@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { CreateTableCommand, DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
+import { markTable } from './generation.mjs';
 import { createPolicyAdmin } from './policy-admin.mjs';
 import { activatePolicy, inspectPolicy, policyDigest, reviewedNotice } from './registry.mjs';
 import { requireThat } from './errors.mjs';
@@ -179,8 +180,9 @@ test('AWS SDK and DynamoDB Local only: competing writes, lost response, correcti
   }));
   const policy = load('policy'), n = load('notice');
   const store = createDynamoStore({ client, table });
-  await store.seedSchool(policy.schoolId);
   const document = DynamoDBDocumentClient.from(client);
+  await markTable(document, table);
+  await store.seedSchool(policy.schoolId);
   const altered = structuredClone(policy);
   altered.documents[0].blocks[0].summary = 'Holiday';
   await assert.rejects(activatePolicy(document, table, altered, policyDigest(policy)), { code: 'INVALID_NOTICE' });

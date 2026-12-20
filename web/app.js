@@ -99,7 +99,9 @@ const tripOf = (plan, views, ref) => ({
 // scheduled end is already the phase line, so it isn't said twice.
 const statusOf = (plan, views) => Object.fromEntries(views.map(v => {
   const s = describeDayStatus(v, { day: plan.day, children: [] }, { now: nowForPhase(), events: sampleStatus, stale });
-  return [v.ref, s.key === 'unknown' || s.key === 'scheduledEnd' ? null : { ...s, time: clock12(schoolClock(new Date(s.at)).time) }];
+  // No report, an old one, or reports that disagree: said in words, with no time or source.
+  if (s.key === 'unknown') return [v.ref, { ...s, time: null }];
+  return [v.ref, s.key === 'scheduledEnd' ? null : { ...s, time: clock12(schoolClock(new Date(s.at)).time) }];
 }));
 // No phase from a plan that couldn't be checked again (#73).
 const phasesOf = (plan, views) => stale ? {} : Object.fromEntries(views.map(v => [v.ref, describeDayPhase(v, sample[v.ref], plan.day, nowForPhase())?.text ?? null]));

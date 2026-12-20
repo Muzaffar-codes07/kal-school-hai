@@ -93,3 +93,25 @@ cd src/ingest && uv run pytest && uv run ruff check . && uv run mypy
 ```
 
 Tests that read the PDFs are skipped, with a message, until you download them.
+
+## When a parent forwards a notice (#72)
+
+A forward never changes a plan. The app compares the file on the phone, and nothing is sent. These are the states
+B uses if a forward reaches review, and what the parent sees:
+
+| State | When | Parent sees | B does |
+|---|---|---|---|
+| Known, unchanged | SHA-256 matches a reviewed notice, and its clauses are in the plan | Already in your plan | Nothing |
+| Known, superseded | SHA-256 matches, and a later notice replaced some or all of it | Partly replaced, or Replaced, for the classes concerned | Nothing |
+| Duplicate | Same SHA-256 as a file already in the queue | The answer already given | Link it to the first one |
+| New, awaiting verification | No match | Not recognised | Find the original on the school's or authority's own site |
+| New, verified | The original was found there, and its clauses were reviewed | Nothing until it is published | The normal review above, then `submit` and `publish` |
+| Incomplete or unreadable | Missing pages, a photo, or no text | Unable to check | Ask for nothing from the parent. Look for the original |
+| Untrusted or conflicting | Same name but other contents, or it contradicts a reviewed notice | Not recognised | Keep it out of the plan. Ask the school |
+
+- **Only a verified fingerprint can say a file was altered.** With no reference SHA-256, the answer is Unable to check.
+- Check the issuer, campus, school year, printed date, classes, dates in force and any later notice. A matching name or
+  number proves nothing.
+- A news story can lead to an original. It can't stand in for one.
+- A school year isn't always April to March. DAV New Shimla starts its 2025-26 session in February.
+- Never put a forwarded file, its text, a chat or a family's details in git, an issue or a log.

@@ -78,7 +78,8 @@ Taken from the [task plan](TEAM.md) and the pull requests.
 Added on 20 December from the pull requests behind the live page, after the lines above were confirmed:
 
 - Tuhin built the new parent screen (#78 to #92).
-- Shivam reviewed the Hindi letters and added the Question letter and the sample marks (#101).
+- Shivam corrected the Hindi wording of the late and leave letters Tuhin had written, and added the Question letter and the
+  sample marks (#101, with one fix by Tuhin). Native-speaker validation of the Hindi is pending, so the page hides it.
 - Vedanshu reviewed #92 and #101, and merged both.
 
 Added on 20 December for the later build `4f30bff`. **Each person still has to confirm their own line:**

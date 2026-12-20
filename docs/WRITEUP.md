@@ -252,7 +252,7 @@ their expected answers, and nobody has checked them all independently, so they s
 | Reader test ([#26](https://github.com/Muzaffar-codes07/kal-school-hai/issues/26)) | Three readers' actual answers, times and mistakes, on web build `4f30bff` | **PENDING.** No result is recorded |
 | Video ([#28](https://github.com/Muzaffar-codes07/kal-school-hai/issues/28)) | The link, the running time (under three minutes), the same web build, and that it opens signed out | **PENDING.** No link is recorded |
 | Final claim check ([#15](https://github.com/Muzaffar-codes07/kal-school-hai/issues/15)) | Vedanshu checks this text and the video against what was tested | **PENDING** |
-| Release check ([#34](https://github.com/Muzaffar-codes07/kal-school-hai/issues/34)) | Repository, page and video open signed out, on the final commit | **PENDING.** The repository and page have passed on earlier builds |
+| Release check ([#34](https://github.com/Muzaffar-codes07/kal-school-hai/issues/34)) | Repository, page and video open signed out, on the final commit. Muzaffar confirms which API commit is deployed | **PENDING.** The repository and page have passed on earlier builds |
 
 ## What comes next
 

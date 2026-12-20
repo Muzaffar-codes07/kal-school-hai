@@ -5,7 +5,7 @@ sources linked here. All four team members confirmed their own lines on 19 Decem
 
 ## School notices
 
-Three public notices from Sanskriti School, New Delhi. They belong to the school. We link to them and don't
+Three public notices from Sanskriti School, New Delhi. The demo replays the two from January 2026. They belong to the school. We link to them and don't
 store the PDFs. `examples/` quotes the seven sentences behind the facts we use. The school isn't
 involved in this project and hasn't endorsed it.
 
@@ -15,18 +15,23 @@ involved in this project and hasn't endorsed it.
 
 ## Fonts
 
-These load from Google Fonts. All five use the SIL Open Font License 1.1. No font files are stored in this repository.
+These load from Google Fonts. All four use the SIL Open Font License 1.1. No font files are stored in this repository.
 
 The parent screen:
 
 - Outfit: Copyright 2021 The Outfit Project Authors ([licence](https://github.com/google/fonts/blob/main/ofl/outfit/OFL.txt))
-- Mukta, for Hindi: Copyright (c) 2014, Girish Dalvi, Ek Type ([licence](https://github.com/google/fonts/blob/main/ofl/mukta/OFL.txt))
 
 The video cards:
 
 - Atkinson Hyperlegible: Copyright 2020 Braille Institute of America, Inc. ([licence](https://github.com/google/fonts/blob/main/ofl/atkinsonhyperlegible/OFL.txt))
 - Rozha One: Copyright (c) 2014, Indian Type Foundry ([licence](https://github.com/google/fonts/blob/main/ofl/rozhaone/OFL.txt))
 - Stardos Stencil: Copyright (c) 2011, Vernon Adams ([licence](https://github.com/google/fonts/blob/main/ofl/stardosstencil/OFL.txt))
+
+## Map
+
+The map of the area around the school is an embedded page from [OpenStreetMap](https://www.openstreetmap.org/copyright),
+© OpenStreetMap contributors, data under the Open Database License. It loads only when the parent asks for it. It shows no
+route and no home.
 
 ## Packages
 
@@ -35,6 +40,7 @@ The exact versions, including indirect packages, are in `package-lock.json` and 
 | Package | Used for | Licence |
 |---|---|---|
 | `@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb` | Storage | Apache-2.0 |
+| `@aws-sdk/client-bedrock-runtime` | The optional Bedrock helper in v2, switched off | Apache-2.0 |
 | `@smithy/signature-v4` | Signing the live race check (tests only) | Apache-2.0 |
 | `pydantic` | Checking the review records | MIT |
 | `pypdf` | Reading the text of the PDFs | BSD-3-Clause |
@@ -75,6 +81,13 @@ Added on 20 December from the pull requests behind the live page, after the line
 - Shivam reviewed the Hindi letters and added the Question letter and the sample marks (#101).
 - Vedanshu reviewed #92 and #101, and merged both.
 
+Added on 20 December for the later build `4f30bff`. **Each person still has to confirm their own line:**
+
+- Tuhin built the later parent page work (#93 to #97, #103, #105, #106, #110, #115, #116).
+- Vedanshu built the v2 API (#100, with three commits by Shivam, among them the separate stack) and added #117.
+- Muzaffar fixed v2 after review (#112), published the page and deployed the separate v2 stack.
+- Shivam is preparing the winter notices from more schools (#102, not merged, offline test data).
+
 | Person | Line above | Full name for the submission |
 |---|---|---|
 | Vedanshu | Confirmed in the approval of #49 | Vedanshu Nishad |
@@ -102,7 +115,8 @@ the facts. No AI model is called by the website, the API or the review client.
 
 - GitHub Copilot: asked for reviews, for example of #38, #45, #47 and #101, but each time it stopped because the quota was used up.
 - Gemini and Cursor: only named in our instructions for AI assistants (`GEMINI.md`, `AGENTS.md`).
-- Amazon Bedrock: #100 contains code for it. That pull request isn't merged or deployed, and its tests only simulate Bedrock.
+- Amazon Bedrock: `main` has code for an optional helper in v2. It is switched off, and its tests only simulate Bedrock.
+  It has never drafted a fact for this project.
 
 **In the video: no AI-generated images, voice or music.** The narration will be Tuhin's own voice. Confirmed by Tuhin,
 19 December 2026.
@@ -110,4 +124,5 @@ the facts. No AI model is called by the website, the API or the review client.
 ## AWS services
 
 In `infra/template.yaml`: Amplify Hosting, API Gateway (HTTP API), Lambda, DynamoDB, CloudWatch Logs and IAM sign-in,
-deployed with AWS SAM and CloudFormation in Sydney (`ap-southeast-2`). DynamoDB Local was used for tests.
+deployed with AWS SAM and CloudFormation in Sydney (`ap-southeast-2`). The separate v2 stack (`infra/v2-template.json`) uses
+Lambda, DynamoDB, API Gateway, CloudWatch Logs and IAM. The live page doesn't use it. DynamoDB Local was used for tests.

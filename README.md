@@ -6,11 +6,11 @@ A school sends out a notice, then another one that changes it. Kal School Hai? s
 
 Built for [Winter Hacks 2026](https://www.wemakedevs.org/aws/winter).
 
-**The demo:** Wednesday 21 January 2026, using two real notices from Sanskriti School, Delhi. Class VIII goes back to campus, Class IV stays hybrid, and a unit test moves to 22 January. If the older notice arrives last, the answer doesn't change. This is a historical replay with fictional children.
+**The demo:** Wednesday 21 January 2026, using two real notices from Sanskriti School, Delhi. Class VIII goes back to campus, Class IV stays hybrid, and a unit test moves to 22 January. If the older notice arrives last, the answer doesn't change. This is a historical replay with fictional children. School times, reports, weather, traffic and news on the page are sample data, and there is no live bus or pickup time.
 
 **Try it:** https://main.d2m1475z9zuogj.amplifyapp.com
 
-**Status:** the page, the API and the storage are live on AWS in Sydney. Both notices were reviewed and published there on 18 December 2026.
+**Status:** the page, the v1 API and the storage are live on AWS in Sydney. Both notices were reviewed and published there on 18 December 2026. The page was last updated on 20 December. A newer v2 API runs as a separate stack. No policy is active on it, and the page doesn't use it.
 
 ## Start here
 
@@ -64,5 +64,6 @@ AI assistants follow [AGENTS.md](AGENTS.md), which tells them to keep the issues
 
 - Claude Code
 - Codex
+- ChatGPT
 
 Add any other tool you use here. The submission has to list them all.

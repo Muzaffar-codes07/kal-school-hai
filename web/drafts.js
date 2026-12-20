@@ -101,7 +101,10 @@ export function suggestReasons(child, { name, asOf, lang = 'en', advice = sample
   };
   const items = [];
   if (known(child?.transport, 'SUSPENDED')) items.push({ id: 'buses', kind: null, text: line('busesSuspended', school), sample: false });
-  if (known(child?.lessons, 'HYBRID')) items.push({ id: 'hybrid', kind: 'leave', text: line('hybridOnline', school), sample: false });
+  if (known(child?.lessons, 'HYBRID')) {
+    const text = `${line('hybrid', school)}${lang === 'hi' ? '।' : '.'} ${fill(r.askMode, { name })}`;
+    items.push({ id: 'hybrid', kind: 'leave', text, sample: false });
+  }
   for (const alert of Array.isArray(advice) ? advice : []) {
     if (!r[alert?.reason] || !r.issuers[alert.issuer] || !clock12(alert.at)) continue;
     const source = fill(r.area, { issuer: r.issuers[alert.issuer], time: draftClock(alert.at, lang) });

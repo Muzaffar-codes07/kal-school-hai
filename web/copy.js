@@ -399,7 +399,9 @@ export const drafts = {
   reasons: {
     en: {
       busesSuspended: 'School buses are not running on this day',
-      hybridOnline: 'Lessons are in hybrid mode on this day, so {name} will join online',
+      // The notice says hybrid, never who comes in on which day, so the letter asks (B).
+      hybrid: 'Lessons are in hybrid mode on this day',
+      askMode: 'Please tell us whether {name} should come to school or join online',
       fog: 'There is a dense fog warning for the area',
       roadClosed: 'A road on our usual route is closed',
       school: 'school notice, {date}',
@@ -412,7 +414,8 @@ export const drafts = {
     hi: {
       busesSuspended: 'इस दिन स्कूल बसें नहीं चल रही हैं',
       // Nothing here may depend on whether the child is a boy or a girl: the app never asks (B).
-      hybridOnline: 'इस दिन कक्षाएँ हाइब्रिड मोड में हैं, इसलिए {name} की पढ़ाई ऑनलाइन होगी',
+      hybrid: 'इस दिन कक्षाएँ हाइब्रिड मोड में हैं',
+      askMode: 'कृपया बताएँ कि {name} को विद्यालय आना है या ऑनलाइन जुड़ना है',
       fog: 'क्षेत्र में घने कोहरे की चेतावनी है',
       roadClosed: 'हमारे रोज़ के रास्ते की एक सड़क बंद है',
       school: 'विद्यालय की सूचना, {date}',

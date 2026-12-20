@@ -112,6 +112,8 @@ const conflictFact = () => ({ text: copy.conflict, note: copy.conflictNote, conf
 // "Not covered" is the whole family's 422 card; "stale" is the page's last-checked note.
 const stateOf = words => (words.conflict ? 'disputed' : words.muted ? 'notApplicable' : words.unknown ? 'notStated' : 'value');
 
+// A published "14:40" reads "2:40 pm"; any other wording is shown as the plan gives it.
+const am = t => { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(t); return m ? `${Number(m[1]) % 12 || 12}:${m[2]}\u00a0${m[1] < 12 ? 'am' : 'pm'}` : t; };
 function factWords(key, fact, child, pupil) {
   if (key === 'exam') return examFact(fact, pupil);
   if (fact.state === 'CONFLICT') return conflictFact();
@@ -123,7 +125,7 @@ function factWords(key, fact, child, pupil) {
   if (caution) return { text, ...extra, caution: fill(caution, { name: pupil.name }) };
   // A pickup time only matters when buses run.
   if (key !== 'transport' || fact.value === 'SUSPENDED') return { text };
-  const note = child.pickupTime ? fill(copy.pickupAt, { time: child.pickupTime }) : copy.noPickupTime;
+  const note = child.pickupTime ? fill(copy.pickupAt, { time: am(child.pickupTime) }) : copy.noPickupTime;
   return { text, note };
 }
 

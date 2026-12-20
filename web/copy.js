@@ -394,6 +394,8 @@ export const drafts = {
   added: 'Reason added. You can edit it.',
   closedNote: 'The notice says the campus is closed on this day, so you may not need to write.',
   sample: 'Sample',
+  markHint: 'Goes at the top when you copy or share. To write without the sample, press Clear.',
+  noRoom: 'There’s no room for this reason. Shorten yours first.',
   reasons: {
     en: {
       busesSuspended: 'School buses are not running on this day',
@@ -422,6 +424,7 @@ export const drafts = {
   },
   templates: {
     en: {
+      sampleMark: 'SAMPLE: this letter uses a made-up alert. Don’t send it to a school.',
       subjectLabel: 'Subject:',
       grade: 'Class {grade}',
       time: ', at about {time}',
@@ -433,6 +436,7 @@ export const drafts = {
       leave: { subject: 'Leave request for {name} ({grade}) on {date}', line: 'Please grant leave to {name} of {grade} on {date}.' },
     },
     hi: {
+      sampleMark: 'नमूना: इस पत्र में दी गई चेतावनी असली नहीं है। इसे स्कूल को न भेजें।',
       subjectLabel: 'विषय:',
       grade: 'कक्षा {grade}',
       time: ' पहुँचने का अनुमानित समय: {time}।',

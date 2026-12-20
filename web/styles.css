@@ -145,7 +145,7 @@ main { max-width: var(--page, 46rem); margin: 0 auto; padding: 1.1rem 1rem 0; di
 .note-item { box-shadow: none; background: var(--canvas); border-left-color: var(--line); }
 .task-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .task-who { font-weight: 600; color: var(--ink); }
-.chip { font-size: 0.8rem; font-weight: 600; border-radius: 999px; padding: 0.12rem 0.6rem; border: 2px solid var(--ink); color: var(--ink); }
+.chip { font-size: 0.8rem; font-weight: 600; border-radius: 999px; padding: 0.12rem 0.6rem; border: 2px solid var(--ink); color: var(--ink); white-space: nowrap; }
 .chip.is-alert { background: #121212; border-color: #121212; color: #fff; }
 @media (prefers-color-scheme: dark) { .chip.is-alert { background: #fff; border-color: #fff; color: #121212; } }
 .link-small { font-size: 0.92rem; }
@@ -495,7 +495,7 @@ body[data-page='you'] .meta-row { display: none; }
 
 /* Getting there, each way on its own (#66): bus leg and road advisories stack under the label. */
 .rows .leg { flex-direction: column; justify-content: flex-start; gap: 0.25rem; }
-.leg dd { display: grid; gap: 0.35rem; margin: 0; }
+.rows .leg dd { display: grid; gap: 0.35rem; margin: 0; text-align: left; font-weight: 400; }
 .leg .road { line-height: 1.4; }
 .leg .road .row-note { display: block; }
 .leg .road.is-recheck { color: var(--ink-2); }

@@ -41,3 +41,11 @@ test('no part of the page asks for the device location', () => {
     assert.ok(!readFileSync(new URL(file, import.meta.url), 'utf8').includes('geolocation'), file);
   }
 });
+
+test('a stamp has its own fill, so no season background shows through it (#62)', () => {
+  const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
+  const chip = css.match(/^\.chip \{[^}]*font-size[^}]*\}/m)?.[0] ?? '';
+  assert.match(chip, /background: var\(--surface\)/);
+  const season = css.slice(css.indexOf(":root[data-season='winter']"));
+  assert.doesNotMatch(season.split('\n\n')[0], /--surface/, 'the season never changes the stamp fill');
+});

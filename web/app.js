@@ -13,7 +13,8 @@ import { renderCalendar, resetCalendar } from './calendar.js';
 import { fetchJson } from './api.js';
 import { store, storedMap } from './store.js';
 import { describeDayPhase, describePrepare, describeWidgetTodo, relativeDay, renderPrepare } from './prepare.js';
-import { sample } from './sample.js';
+import { sample, sampleAdvice } from './sample.js';
+import { renderAdvice } from './advice.js';
 import { renderDrafts } from './drafts.js';
 import { renderSetup, useReplayFamily } from './setup.js';
 import { dated, renderGenericWidget, renderTasks, renderUnknownWidget, renderWidget } from './widget.js';
@@ -222,7 +223,8 @@ function render({ fresh = false, focus = false } = {}) {
     const rel = relativeDay(plan.day, nowForPhase());
     setTitle(rel ? `${rel} · ${header.day}` : header.day, school.name);
     // Phone and narrow screens: what to act on comes before the calendar. Wide screens place them by grid area.
-    content.replaceChildren(renderWidget(widgetFor(plan, views), childHref), renderTasks(tasks, formatDate(plan.day, 'short'), childHref, why), renderCalendar(plan, views, null, why));
+    content.replaceChildren(renderWidget(widgetFor(plan, views), childHref), renderTasks(tasks, formatDate(plan.day, 'short'), childHref, why),
+      renderAdvice(sampleAdvice, views, { day: plan.day, now: nowForPhase(), stale, key: `ksh:advice:${scope}` }), renderCalendar(plan, views, null, why));
   }
   // Opened from the widget's list: go to Before school once, not on every redraw.
   if (at.section === 'prepare' && landed !== location.hash) {

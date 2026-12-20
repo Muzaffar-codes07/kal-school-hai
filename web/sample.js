@@ -16,8 +16,10 @@ export const sample = {
 
 // Area alerts for the school's area (#68 will fetch real ones, with source, time and expiry).
 // SAMPLE DATA: the issuers are generic on purpose, so nothing reads as a real alert.
-// reason: a key of copy.drafts.reasons. kind: the draft it suggests (late or leave).
+// reason: a key of copy.advice.topics (and of copy.drafts.reasons, if it can explain a late or
+// leave note). at and until: school times on the plan day. kind: the draft it suggests.
 export const sampleAdvice = [
-  { id: 'fog', reason: 'fog', issuer: 'weatherService', at: '07:10', kind: 'late' },
-  { id: 'road', reason: 'roadClosed', issuer: 'trafficPolice', at: '07:30', kind: 'late' },
+  { id: 'fog', reason: 'fog', issuer: 'weatherService', at: '07:10', until: '10:00', kind: 'late' },
+  { id: 'cold', reason: 'cold', issuer: 'weatherService', at: '06:00', until: '18:00' },
+  { id: 'road', reason: 'roadClosed', issuer: 'trafficPolice', at: '07:30', until: '12:00', kind: 'late' },
 ];

@@ -266,3 +266,36 @@ test('the rule itself: in doubt, the mark stays', () => {
   assert.equal(needsSampleMark({ tapped: true, edited: false, reason: 'Plan reason and more', items }), true);
   assert.equal(outgoingText('', { sample: true, lang: 'en' }), '');
 });
+
+// Codex's review of 76f24d3: an edited Leave draft, then the hybrid suggestion. The page chose
+// Question, but Copy sent the leave request. Now Copy and Share wait until the letter matches.
+test('an edited draft is never sent as a different letter from the one chosen', async () => {
+  for (const lang of ['en', 'hi']) for (const how of [copy.copy, copy.share]) {
+    const page = open(lang);
+    page.pick('kind', 'leave');
+    page.type(page.letter, `${page.letter.value}!`);
+    page.tap({ en: 'hybrid', hi: 'हाइब्रिड' }[lang]);
+    assert.equal(chosen(page), 'ask');
+    assert.equal(letterKind(page.letter.value, lang), 'leave', 'the parent’s edits are kept');
+    const note = page.form.all(e => e.className === 'draft-stale')[0];
+    assert.equal(note.hidden, false, 'the mismatch is said');
+    await page.press(how);
+    assert.equal(how === copy.share ? shared : clipboard, null, `${lang} ${how}: nothing leaves`);
+    // Switching back makes the edited letter right again.
+    page.pick('kind', 'leave');
+    assert.equal(note.hidden, true);
+    // Or start again: the Question letter, and it can be sent.
+    page.pick('kind', 'ask');
+    await page.press(copy.rebuild);
+    assert.equal(letterKind(page.letter.value, lang), 'ask');
+    assert.equal(note.hidden, true);
+    await page.press(how);
+    assert.equal(letterKind(how === copy.share ? shared : clipboard, lang), 'ask');
+  }
+  // The language too: an edited English letter isn't sent as if it were Hindi.
+  const page = open('en');
+  page.type(page.letter, `${page.letter.value}!`);
+  page.pick('lang', 'hi');
+  await page.press(copy.copy);
+  assert.equal(clipboard, null);
+});

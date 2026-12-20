@@ -153,7 +153,7 @@ const speechApi = () => globalThis.SpeechRecognition || globalThis.webkitSpeechR
 export function renderDrafts(pupil, day, { child = null, asOf = null } = {}) {
   const c = copy.drafts;
   const id = `draft-${pupil.ref}`;
-  const state = { kind: 'late', lang: 'en', edited: false, tapped: false };
+  const state = { kind: 'late', lang: 'en', edited: false, tapped: false, builtFor: '' };
   let offered = []; // the suggestions on screen
   const status = h('p', { class: 'draft-status', role: 'status', 'aria-live': 'polite' });
   const time = h('input', { type: 'time', id: `${id}-time`, autocomplete: 'off' });
@@ -162,6 +162,13 @@ export function renderDrafts(pupil, day, { child = null, asOf = null } = {}) {
   const markText = h('strong', {});
   const mark = h('p', { class: 'draft-mark', id: `${id}-mark`, hidden: true }, markText, ' ', h('span', { class: 'hint' }, c.markHint));
   const timeRow = h('div', { class: 'draft-field' }, h('label', { for: time.id }, c.time), time);
+  // A draft edited by hand is never rewritten. If the type or language changes after that, the
+  // letter no longer matches the choice: say so, hold Copy and Share, and offer to start again.
+  const stale = () => state.edited && state.builtFor !== `${state.kind}|${state.lang}`;
+  const sendButtons = [];
+  const staleNote = h('div', { class: 'draft-stale', role: 'status', hidden: true },
+    h('p', {}, c.stale),
+    h('button', { type: 'button', class: 'btn small', onclick: () => { state.edited = false; compose(); status.textContent = c.rebuilt; } }, c.rebuild));
 
   const compose = () => {
     timeRow.hidden = state.kind !== 'late';
@@ -172,7 +179,10 @@ export function renderDrafts(pupil, day, { child = null, asOf = null } = {}) {
     markText.lang = state.lang;
     if (!state.edited) {
       preview.value = composeDraft({ ...state, name: pupil.name, grade: pupil.grade, day, time: time.value, reason: reason.value }).text;
+      state.builtFor = `${state.kind}|${state.lang}`;
     }
+    staleNote.hidden = !stale();
+    for (const button of sendButtons) button.disabled = stale();
   };
   const clear = () => {
     reason.value = '';
@@ -209,6 +219,7 @@ export function renderDrafts(pupil, day, { child = null, asOf = null } = {}) {
 
   // Hand off: the share sheet where there is one, otherwise copy. Then clear, either way.
   const handOff = async how => {
+    if (stale()) { status.textContent = c.stale; return; }
     const text = outgoingText(preview.value.trim(), state);
     if (!text) return;
     try {
@@ -255,6 +266,7 @@ export function renderDrafts(pupil, day, { child = null, asOf = null } = {}) {
   reason.addEventListener('input', compose);
   preview.addEventListener('input', () => { state.edited = true; compose(); });
   for (const box of [reason, preview]) for (const type of ['copy', 'cut']) box.addEventListener(type, onClipboard);
+  const sent = button => { sendButtons.push(button); return button; };
   compose();
 
   const section = h('section', { class: 'drafts', 'aria-labelledby': `${id}-title` },
@@ -269,14 +281,15 @@ export function renderDrafts(pupil, day, { child = null, asOf = null } = {}) {
         h('label', { for: reason.id }, c.reason), reason,
         h('p', { class: 'hint' }, c.reasonHint),
         voice),
-      h('div', { class: 'draft-field' }, h('label', { for: preview.id }, c.preview), mark, preview),
+      h('div', { class: 'draft-field' }, h('label', { for: preview.id }, c.preview), mark, preview, staleNote),
       h('p', { class: 'hint' }, c.notApproval),
       h('div', { class: 'actions' },
-        typeof navigator !== 'undefined' && navigator.share && h('button', { type: 'button', class: 'btn', onclick: () => handOff('share') }, c.share),
-        h('button', { type: 'button', class: 'btn', onclick: () => handOff('copy') }, c.copy),
+        typeof navigator !== 'undefined' && navigator.share && sent(h('button', { type: 'button', class: 'btn', onclick: () => handOff('share') }, c.share)),
+        sent(h('button', { type: 'button', class: 'btn', onclick: () => handOff('copy') }, c.copy)),
         h('button', { type: 'button', class: 'btn ghost', onclick: () => { clear(); status.textContent = c.cleared; } }, c.clear)),
       status));
   showSuggestions();
+  compose(); // the send buttons exist now
   return section;
 }
 

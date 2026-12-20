@@ -69,7 +69,7 @@ export const renderFinal = final => final && h('p', { class: `final is-${final.t
   h('strong', {}, `${copy.final.label} `), final.line, ' ', h('span', { class: 'chip is-sample' }, copy.final.sample));
 
 // The You page panel: alert kinds, quiet hours, widget add-ons. Every change saves at once.
-export function renderPrefs(onChange = () => {}) {
+export function renderPrefs(onChange = () => {}, local = false) {
   const t = copy.final;
   let prefs = loadPrefs();
   const status = h('p', { role: 'status', class: 'small muted' });
@@ -82,15 +82,15 @@ export function renderPrefs(onChange = () => {}) {
   return h('section', { class: 'panel prefs', 'aria-labelledby': 'p-prefs' },
     h('h2', { id: 'p-prefs' }, t.heading),
     h('p', { class: 'muted' }, t.explain),
-    h('fieldset', {}, h('legend', {}, t.alertsLegend),
+    !local && h('fieldset', {}, h('legend', {}, t.alertsLegend),
       box('pref-conflict', `${t.kinds.conflict} · ${t.always}`, true, () => {}, true),
-      ...Object.keys(DEFAULT_PREFS.alerts).map(k => box(`pref-${k}`, t.kinds[k], prefs.alerts[k], set('alerts', k)))),
-    h('fieldset', {}, h('legend', {}, t.quietLegend),
+      box('pref-plan', t.kinds.plan, prefs.alerts.plan, set('alerts', 'plan'))),
+    !local && h('fieldset', {}, h('legend', {}, t.quietLegend),
       box('pref-quiet', t.quietOn, prefs.quiet.on, set('quiet', 'on')),
       h('div', { class: 'actions' }, time('from', t.quietFrom), time('to', t.quietTo)),
       h('p', { class: 'small muted' }, t.quietNote)),
     h('fieldset', {}, h('legend', {}, t.addonsLegend),
-      ...Object.keys(DEFAULT_PREFS.addons).map(k => box(`addon-${k}`, t.addons[k], prefs.addons[k], set('addons', k))),
+      ...Object.keys(DEFAULT_PREFS.addons).filter(k => !local || k !== 'news').map(k => box(`addon-${k}`, t.addons[k], prefs.addons[k], set('addons', k))),
       h('p', { class: 'small muted' }, t.addonsNote)),
     status);
 }

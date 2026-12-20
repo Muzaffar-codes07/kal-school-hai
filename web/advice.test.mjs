@@ -200,7 +200,7 @@ test('retracted, repeated, late and failed feeds', () => {
   assert.deepEqual(failed.items.map(i => i.id), ['districtAdmin:o1']);
   // An item that expired on the day itself is gone; one item with nothing else still shows the section.
   assert.deepEqual(fed([news([story('n1', 'Fog', { until: '08:00' })])], { now: at('08:00') }).items, []);
-  assert.deepEqual(collectFeeds(null, { day }), { alerts: [], failed: [] });
+  assert.deepEqual(collectFeeds(null, { day }), { alerts: [], failed: [], checked: [] });
 });
 
 test('feeds and items from the future are never current (Codex, #96)', () => {

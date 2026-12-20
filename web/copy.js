@@ -257,6 +257,9 @@ export const tasks = {
   heading: 'To do and alerts',
   alert: 'Alert',
   todo: 'To do',
+  heads: 'Heads-up',
+  changed: 'Changed',
+  sample: 'Sample',
   check: 'Next step',
   none: 'Nothing to do or check for this day.',
 };
@@ -411,3 +414,4 @@ export const advice = {
 };
 
 export { drafts } from './copy-drafts.js';
+export { context } from './copy-context.js';

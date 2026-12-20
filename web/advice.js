@@ -36,6 +36,7 @@ export function collectFeeds(feeds, { day, now, sources = {} } = {}) {
   const judged = Boolean(clock) && clock.date <= day; // feeds fetched today, on the clock
   const ahead = judged && clock.date < day; // tonight's look at a later plan day
   const failed = [];
+  const checked = []; // { source, at }: feeds read and fresh, so "nothing found" means something
   const items = [];
   for (const feed of Array.isArray(feeds) ? feeds : []) {
     const src = sources[feed?.source];
@@ -45,6 +46,7 @@ export function collectFeeds(feeds, { day, now, sources = {} } = {}) {
     const age = TIME.test(feed.fetchedAt ?? '') && judged ? minutes(clock.time) - minutes(feed.fetchedAt) : 0;
     const fresh = TIME.test(feed.fetchedAt ?? '') && age >= 0 && age <= src.maxAge;
     if (feed.failed || !fresh || !Array.isArray(feed.items)) { failed.push(copy.advice.issuers[feed.source]); continue; }
+    checked.push({ source: feed.source, at: feed.fetchedAt });
     for (const it of feed.items) {
       if (typeof it?.id !== 'string' || !TIME.test(it.at ?? '')) continue;
       if (judged && it.at > clock.time) continue; // not issued yet
@@ -82,7 +84,7 @@ export function collectFeeds(feeds, { day, now, sources = {} } = {}) {
     // Only an official source can set a code, and only this one: schools ordered closed.
     reason: it.kind === 'official' && it.effect === 'schoolsClosed' ? 'schoolsClosed' : null,
   }));
-  return { alerts, failed: [...new Set(failed)] };
+  return { alerts, failed: [...new Set(failed)], checked };
 }
 
 // alerts: [{ id, reason, issuer, at, until, date?, delay?, advises? }]. reason and issuer are
@@ -132,11 +134,13 @@ export function describeAdvice(alerts, views, { day, now, hidden = [], stale = f
       until: fill(t.until, { time: clock12(a.until) }),
       badge: t.badges[kind] ?? t.badges.official,
       url: a.url ?? null,
+      // For the decision context (context.js): which source said it, about what, and when.
+      issuer: a.issuer, reason: a.reason ?? null, kind, at: a.at, actions: [delay, action].filter(Boolean),
     });
   }
   // The limit never hides a conflicting order: those always show, first.
   const room = Math.max(0, MAX_ITEMS - conflicts.length);
-  return { items: [...conflicts, ...others.slice(0, room)], more: others.slice(room), hidden: hidden.length, failed: fed.failed };
+  return { items: [...conflicts, ...others.slice(0, room)], more: others.slice(room), hidden: hidden.length, failed: fed.failed, checked: fed.checked };
 }
 
 // Hidden ids last for the rest of that day on the school's clock, then come back.

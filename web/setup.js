@@ -17,7 +17,10 @@ if (saved) store.set(SAVED_KEY, null);
 // A new family must not inherit what the last one saw or ticked.
 function forgetPlans() {
   try {
-    for (const key of Object.keys(localStorage)) if (/^ksh:(seen|read|shown|ticks|mine|last|marks|changes|advice):/.test(key)) localStorage.removeItem(key);
+    for (const key of Object.keys(localStorage)) {
+      if (/^ksh:(seen|read|shown|ticks|mine|last|marks|changes|advice|way|route|alerted):(?!daily(?:$|:))/.test(key)) localStorage.removeItem(key);
+    }
+    store.set('ksh:widget-detail', false);
   } catch { /* storage blocked: nothing was kept */ }
 }
 
@@ -157,8 +160,9 @@ export function renderSetup() {
         return;
       }
       if (!parseFamily(family)) { alertWith(copy.setup.invalid); return; }
-      store.set(SAVED_KEY, true);
       store.set(FAMILY_KEY, family);
+      if (JSON.stringify(store.get(FAMILY_KEY)) !== JSON.stringify(family)) { alertWith('Could not save on this device.'); return; }
+      store.set(SAVED_KEY, true);
       forgetPlans();
       location.reload();
     });

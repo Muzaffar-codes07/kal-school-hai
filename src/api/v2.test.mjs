@@ -370,7 +370,7 @@ test('disagreeing authorities and failed readers leave the reviewed family intac
   const { call, notice, orders: feed, policy, store } = await setup();
   await submit(call, notice);
   const read = async () => (await call(resolve, load('request'))).data;
-  feed.records = load('order').records;
+  Object.assign(feed, load('order'));
   assert.deepEqual(await read(), load('response-conflict'));
   policy.providers.push({ ...policy.providers[0], issuer: 'state', origin: 'https://state.example.org' });
   feed.records.push({ ...feed.records[0], issuer: 'state', effect: 'CAMPUS_OPEN',
@@ -679,7 +679,8 @@ test('an explicit replacement is scoped to grade, issuer, issue time and authori
 });
 
 test('an order reader failure is distinct from no coverage without exposing exceptions', async () => {
-  const { call, policy, store, notice } = await setup();
+  const { call, policy, store, notice, orders } = await setup();
+  orders.checkedAt = load('order').checkedAt; // an empty read counts only with a recent check
   const request = load('request');
   const offline = api(createCampusHandler(store, { readPolicy: () => policy, clock, audit() {},
     readOrders: () => { throw new Error('private synthetic message'); } }), policy.schoolId);

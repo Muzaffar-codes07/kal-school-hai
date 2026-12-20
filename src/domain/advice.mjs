@@ -1,4 +1,4 @@
-import { compareOrders, currentOrders, scopeOrder } from './orders.mjs';
+import { compareOrders, currentOrders, outOfScope, scopeOrder } from './orders.mjs';
 import { activeClauses, resolve, scope } from './resolve.mjs';
 
 // Only cited, applicable lessons can replace a pending routine or invalidate
@@ -92,19 +92,10 @@ function fresh(provider, record, now) {
     && now - fetched < provider.maxAgeSeconds * 1000;
 }
 
-// A successful empty read is distinct from failure to verify the relevant feed.
-export function ordersUnavailable(policy, feed, body, now) {
-  const providers = policy.providers.filter(p => p.kind === 'AUTHORITY');
-  if (!providers.length) return false;
-  if (!matchesFeed(feed, policy, body.day)) return true;
-  return feed.records.some(record => {
-    const provider = providers.find(p => p.issuer === record?.issuer);
-    if (!provider || record.status !== 'ACTIVE') return false;
-    if (record.day !== body.day || !Array.isArray(record.grades)) return true;
-    const included = body.children.some(c => record.grades.includes(c.grade)
-      && !(Array.isArray(record.excludedGrades) && record.excludedGrades.includes(c.grade)));
-    return included && !fresh(provider, record, now);
-  });
+// Somebody read this office's orders, recently enough, whether or not there were any.
+function checked(provider, feed, now) {
+  const at = instant(feed.checkedAt?.[provider.issuer]);
+  return at <= now && now - at < provider.maxAgeSeconds * 1000;
 }
 
 function signal(provider, input, now, calendar, policy, grade) {
@@ -127,10 +118,11 @@ function signal(provider, input, now, calendar, policy, grade) {
   const item = { issuer, kind, issuedAt, fetchedAt, expiresAt, refreshBy, headline, url };
 
   if (kind === 'AUTHORITY') {
-    const order = scopeOrder(policy, provider, input, grade);
+    const ended = Array.isArray(input.supersedes) && input.through < input.day;
+    const order = scopeOrder(policy, provider, ended ? { ...input, through: input.day } : input, grade);
     if (!order) return null;
     Object.assign(item, order);
-    if (!current) return { retired: item };
+    if (!current || ended) return { retired: item };
   }
   // Only a public traffic advisory can describe a driving diversion. No home,
   // private route, or school-bus stop is needed for this comparison.
@@ -147,56 +139,89 @@ function signal(provider, input, now, calendar, policy, grade) {
   return { current: item };
 }
 
+// What one source says about one child's day: what can be used, which replacements have ended,
+// and whether the check itself failed.
+function readSource(provider, feeds, policy, grade, day, now, calendar) {
+  const official = provider.kind === 'AUTHORITY';
+  const feed = provider.kind === 'TRAFFIC' ? feeds.traffic : official ? feeds.orders : feeds.general;
+  const matched = matchesFeed(feed, policy, day);
+  const accepted = [], retired = [], disputed = new Set();
+  let failed = official && !(matched && checked(provider, feed, now));
+  const stories = new Map();
+  for (const r of matched ? feed.records : []) {
+    if (r?.issuer !== provider.issuer) continue;
+    if (r.day !== day) {
+      failed ||= official && r.status === 'ACTIVE';
+      continue;
+    }
+    const versions = stories.get(r.id) ?? [];
+    if (!versions.some(v => JSON.stringify(v) === JSON.stringify(r))) versions.push(r);
+    stories.set(r.id, versions);
+  }
+  for (const [id, versions] of stories) {
+    if (typeof id !== 'string' || !id) {
+      failed = true;
+      continue;
+    }
+    for (const record of versions) {
+      // A replacement past its own last day is still about this child: it ended the order before it.
+      const ended = official && Array.isArray(record.supersedes) && record.through < day;
+      if (official ? outOfScope(policy, ended ? { ...record, through: day } : record, grade, day)
+        : !Array.isArray(record.grades) || !record.grades.includes(grade)) continue;
+      const read = signal(provider, record, now, calendar, policy, grade);
+      // One current version per story. Versions that disagree cancel each other instead of
+      // reviving the previous one, but a replacement among them still ends what it replaced.
+      if (versions.length === 1 && read?.current) {
+        accepted.push(read.current);
+        continue;
+      }
+      if (official && read) retired.push(read.current ?? read.retired);
+      if (official && versions.length === 1 && (['WITHDRAWN', 'RETRACTED'].includes(record.status)
+        || (ended && read))) continue;
+      failed = true;
+      // It may replace an order we'd otherwise show as current, and we can't tell.
+      if (official && record.status === 'ACTIVE' && Array.isArray(record.supersedes)) {
+        for (const old of record.supersedes) disputed.add(old);
+      }
+    }
+  }
+  return { accepted, retired, disputed, failed: official ? failed : failed || !accepted.length };
+}
+
+// No order covers the day. Is that because there is none, or because we couldn't tell? An old-style
+// flag can't cover a day by itself, but it is an order, so the answer can't be "none".
+export function ordersUnavailable(policy, feeds, body, now, calendar) {
+  return policy.providers.filter(p => p.kind === 'AUTHORITY').some(provider => body.children.some(({ grade }) => {
+    const { failed, accepted } = readSource(provider, feeds, policy, grade, body.day, now, calendar);
+    return failed || accepted.length > 0;
+  }));
+}
+
 function areaAdvice(policy, feeds, child, grade, day, now, calendar) {
   const items = [], unavailable = [];
   let unresolved = false;
   for (const provider of policy.providers) {
-    const feed = provider.kind === 'TRAFFIC' ? feeds.traffic
-      : provider.kind === 'AUTHORITY' ? feeds.orders : feeds.general;
-    const records = matchesFeed(feed, policy, day) ? feed.records : [];
-    const scoped = records.filter(r => r?.issuer === provider.issuer && r.day === day);
-    const accepted = [], retired = [];
-    // One current version per story. A duplicate or retracted record
-    // invalidates that story instead of reviving its previous version.
-    const byId = new Map();
-    for (const r of scoped) {
-      const previous = byId.get(r.id);
-      if (previous === undefined) byId.set(r.id, r);
-      else if (JSON.stringify(previous) !== JSON.stringify(r)) byId.set(r.id, null);
+    const { accepted, retired, disputed, failed } = readSource(provider, feeds, policy, grade, day, now, calendar);
+    if (failed) unavailable.push(provider.issuer);
+    if (provider.kind !== 'AUTHORITY') {
+      items.push(...accepted);
+      continue;
     }
-    for (const record of byId.values()) {
-      if (typeof record?.id !== 'string' || !record.id) {
-        unavailable.push(provider.issuer);
-        continue;
-      }
-      if (!Array.isArray(record.grades) || !record.grades.includes(grade)) continue;
-      if (provider.kind === 'AUTHORITY' && Array.isArray(record.excludedGrades) && record.excludedGrades.includes(grade)) continue;
-      const item = signal(provider, record, now, calendar, policy, grade);
-      if (item?.current) accepted.push(item.current);
-      else {
-        if (item?.retired) retired.push(item.retired);
-        unavailable.push(provider.issuer);
-      }
-    }
-    if (!accepted.length) unavailable.push(provider.issuer);
-    if (provider.kind === 'AUTHORITY') {
-      const selected = currentOrders(accepted, retired);
-      unresolved ||= selected.unresolved;
-      for (const item of selected.items) items.push(item);
-    } else {
-      for (const item of accepted) items.push(item);
-    }
+    const selected = currentOrders(accepted, retired);
+    unresolved ||= selected.unresolved || selected.items.some(item => disputed.has(item.id));
+    items.push(...selected.items);
   }
   const comparison = compareOrders(items, child);
-  const { conflict } = comparison;
+  // The order that counts has ended or can't be read, so a school plan can't stand as settled either.
+  const conflict = comparison.conflict || (unresolved && !['CHECK_SCHOOL', 'CHECK_TIMETABLE'].includes(child.action));
   const showTravel = !unresolved && comparison.showTravel;
-  const authorityAction = unresolved && !conflict ? 'CHECK_SCHOOL' : comparison.authorityAction;
+  const authorityAction = unresolved && comparison.authorityAction !== 'CHECK_BOTH_SOURCES' ? 'CHECK_SCHOOL' : comparison.authorityAction;
   const visible = items.filter(it => it.kind !== 'TRAFFIC' || showTravel);
   visible.sort((a, b) => Number(b.kind === 'AUTHORITY') - Number(a.kind === 'AUTHORITY') || b.issuedAt.localeCompare(a.issuedAt));
   return {
     status: conflict ? 'CHECK_BOTH_SOURCES' : !visible.length ? 'UNKNOWN' : unavailable.length ? 'PARTIAL' : 'AVAILABLE',
     ...(authorityAction ? { authorityAction } : {}),
-    showTravel, items: visible, unavailable: [...new Set(unavailable)],
+    showTravel, items: visible, unavailable,
   };
 }
 

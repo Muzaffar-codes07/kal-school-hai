@@ -14,6 +14,16 @@ function validDate(s) {
 
 const sourceTypes = ['SIGNED_ORDER', 'PRESS_RELEASE'];
 
+// Plainly about another place, kind of school, class or date. An order we can't read is not this:
+// it might well be about this child, so the check for orders has failed.
+export function outOfScope(policy, { area, institutionTypes, grades, excludedGrades, from, through }, grade, day) {
+  const leavesOut = (list, value) => Array.isArray(list) && list.length > 0 && !list.includes(value);
+  return (typeof area === 'string' && area !== '' && area !== policy.area)
+    || (policy.institutionType !== undefined && leavesOut(institutionTypes, policy.institutionType))
+    || (leavesOut(grades, grade) && grades.every(g => policy.grades.includes(g))) || (Array.isArray(excludedGrades) && excludedGrades.includes(grade))
+    || (validDate(from) && from > day) || (validDate(through) && through < day);
+}
+
 export function scopeOrder(policy, provider, record, grade) {
   const { effect, effects, qualifier, area, from, through, openEnded, sourceType,
     institutionTypes, excludedGrades = [], supersedes } = record;

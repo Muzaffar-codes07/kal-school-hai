@@ -14,7 +14,9 @@ Use `POST /v2/schools/sample-campus/plans/resolve` with [request.json](request.j
 
 1. [Road advisory response](response.json) uses [traffic.json](traffic.json) and [signals.json](signals.json). A participant packs a model and gets display cards at school. The uniform applies to everyone in the covered grades. An extra snack is optional. A morning bridge diversion has a separate source. It does not establish bus access.
 2. [Conflict response](response-conflict.json) uses [order.json](order.json) in the official order partition. The school still says GO_FOR_CLASS. Put the order and school evidence together above any next step. Hide travel. Phrase preparation conditionally.
-3. [Unavailable response](response-unavailable.json) has neither usable source. Name the unavailable providers. Never say the road is clear. The school’s own bus instructions still apply.
+3. [Unavailable response](response-unavailable.json) has neither usable source. An order feed that was checked and is empty is different: `district` is then not in `unavailable`. Name the unavailable providers. Never say the road is clear. The school’s own bus instructions still apply.
+
+`CHECK_BOTH_SOURCES` can come with an empty `items` list. Then a newer order has ended or can't be read, and `authorityAction` is CHECK_SCHOOL. Show the same warning and hide travel.
 
 Excerpts from the first child in each HTTP 200 response follow. The links above give complete wire bodies.
 
@@ -95,6 +97,11 @@ Open `GET /v2/schools/sample-campus/revisions/1/evidence/event-day-model` for th
 2. **Tuhin** can start immediately on the three fixtures. Call [tonight and nightBefore](read.mjs) with private participation and attendance, current time and direction. Ask when participation is unknown. Hide campus items for remote days. Keep checks keyed by school, child, date, revision and item. Optional dismissals expire at the school-day boundary. Never dismiss a conflict. Replace the samples together when switching to the API.
 3. **Muzaffar** follows [the isolated stack instructions](README.md). Restrict the traffic partition to the trusted verification workflow before enabling #68. Verify the [atomic policy check](AWS.md) by changing policy during a staged publication. Expect HTTP 409 STALE_POLICY and no partial writes. Validate IAM with real role identities and test that the general feed cannot write traffic or school records. Keep the replay untouched.
 4. **Vedanshu + team** rerun the original 14 checks plus both legs, membership, correction, withdrawal, stale warnings, conflicting authorities, offline refresh, local choices and a real route trial. Correlate Lambda request ID with the returned revision and DynamoDB record. Verify logs exclude payloads. Only then advance the relevant checklist items.
+
+## Open decisions
+
+- **Orders aren't in the school history.** A family can open the evidence for a school clause in an old revision. An order shown beside it is gone once the feed changes. Keeping a copy needs a decision on storage and retention (Vedanshu, Muzaffar).
+- **One web address per office.** Delhi publishes on both `edudel.nic.in` and `www.edudel.nic.in`. An order on an unregistered address is reported as a failed check, not used (Vedanshu, Shivam).
 
 ## Routing and voice after the text path works
 

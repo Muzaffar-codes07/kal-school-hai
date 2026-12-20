@@ -180,7 +180,6 @@
         "showTravel": false,
         "items": [],
         "unavailable": [
-          "district",
           "roads"
         ]
       }

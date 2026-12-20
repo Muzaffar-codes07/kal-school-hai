@@ -156,8 +156,9 @@ export function campusLoader({ readPolicy, readSignals, readOrders, readTraffic,
           enabled('TRAFFIC') ? load(readTraffic) : null,
         ]);
         const now = clock();
-        const enriched = enrichPlan(result, head, body, policy, { general, orders, traffic }, now, calendar);
-        if (!enriched && ordersUnavailable(policy, orders, body, now.getTime())) {
+        const feeds = { general, orders, traffic };
+        const enriched = enrichPlan(result, head, body, policy, feeds, now, calendar);
+        if (!enriched && ordersUnavailable(policy, feeds, body, now.getTime(), calendar)) {
           throw Object.assign(new Error('UNSUPPORTED_DAY'), { code: 'UNSUPPORTED_DAY', orderCheck: 'UNAVAILABLE' });
         }
         return enriched;

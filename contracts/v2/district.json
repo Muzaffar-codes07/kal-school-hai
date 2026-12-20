@@ -3,6 +3,7 @@
   "day": "2027-01-08",
   "area": "sample-zone",
   "policyVersion": "winter-b",
+  "checkedAt": { "district": "2027-01-07T14:01:00Z" },
   "records": [
     {
       "id": "winter-break", "issuer": "district", "status": "ACTIVE",

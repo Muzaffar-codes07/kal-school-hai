@@ -29,7 +29,8 @@ function validateTopic(c, policy) {
   }
   if (c.topic === 'event') {
     fields.push('audience');
-    check(c.from === c.through && (c.value === 'HOSTEL_RETURN' ? c.audience === 'BOARDERS'
+    // "To be announced" lasts until the school announces it; the other events have one day.
+    check((c.from === c.through || c.value === 'ROUTINE_PENDING') && (c.value === 'HOSTEL_RETURN' ? c.audience === 'BOARDERS'
       : ['ROUTINE_PENDING', 'SESSION_START'].includes(c.value) && c.audience === 'CAMPUS'));
   } else if (c.topic === 'preparation') {
     fields.push('activity', 'item', 'audience', 'obligation');
@@ -145,8 +146,9 @@ export function campusLoader({ readPolicy, readSignals, readOrders, readTraffic,
       reviewers: new Set(policy.reviewers), keyPrefix: schoolId + ':',
       async enrich(result, head, body) {
         // A failed area feed cannot prevent reading the reviewed school plan.
+        const failed = Symbol('read failed');
         const load = async reader => {
-          try { return await reader?.(schoolId, body.day); } catch { return null; }
+          try { return await reader?.(schoolId, body.day); } catch { return failed; }
         };
         const enabled = (...kinds) => policy.providers.some(p => kinds.includes(p.kind));
         const [general, orders, traffic] = await Promise.all([
@@ -154,7 +156,11 @@ export function campusLoader({ readPolicy, readSignals, readOrders, readTraffic,
           enabled('AUTHORITY') ? load(readOrders) : null,
           enabled('TRAFFIC') ? load(readTraffic) : null,
         ]);
-        return enrichPlan(result, head, body, policy, { general, orders, traffic }, clock(), calendar);
+        const enriched = enrichPlan(result, head, body, policy, { general, orders, traffic }, clock(), calendar);
+        if (!enriched && orders === failed) {
+          throw Object.assign(new Error('UNSUPPORTED_DAY'), { code: 'UNSUPPORTED_DAY', orderCheck: 'UNAVAILABLE' });
+        }
+        return enriched;
       },
     };
   };

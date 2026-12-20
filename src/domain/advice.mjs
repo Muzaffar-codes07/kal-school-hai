@@ -1,12 +1,23 @@
-import { compareOrders, scopeOrder } from './orders.mjs';
+import { compareOrders, currentOrders, scopeOrder } from './orders.mjs';
 import { activeClauses, resolve, scope } from './resolve.mjs';
 
-// Use the same publication and issue-date precedence as lessons. Never fall
-// back to an older checklist when a winning instruction loses its citation.
-function instructions(head, active, grade) {
+// Only cited, applicable lessons can replace a pending routine or invalidate
+// earlier hours. A simultaneous online timetable can still have START/END.
+function outdated(c, lessons, winners) {
+  if (lessons.state !== 'KNOWN') return false;
+  const pending = c.topic === 'event' && c.value === 'ROUTINE_PENDING';
+  const remote = c.topic === 'hours' && ['ONLINE', 'HOLIDAY'].includes(lessons.value);
+  if (!pending && !remote) return false;
+  return winners.some(l => l.issuer === c.issuer && l.series === c.series
+    && l.issued !== null && c.issued !== null && l.issued > c.issued);
+}
+
+function instructions(head, active, grade, lessons) {
+  const winners = active.filter(c => lessons.evidence.includes(c.id));
   const groups = new Map();
   for (const c of active) {
-    if (!['preparation', 'journey', 'hours', 'event'].includes(c.topic) || !c.grades.includes(grade)) continue;
+    if (!['preparation', 'journey', 'hours', 'event'].includes(c.topic) || !c.grades.includes(grade)
+      || outdated(c, lessons, winners)) continue;
     const key = scope(c);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(c);
@@ -108,7 +119,7 @@ function areaAdvice(policy, feeds, child, grade, day, now, calendar) {
       && feed.day === day && feed.area === policy.area
       && Array.isArray(feed.records) ? feed.records : [];
     const scoped = records.filter(r => r?.issuer === provider.issuer && r.day === day);
-    const before = items.length;
+    const accepted = [];
     // One current version per story. A duplicate or retracted record
     // invalidates that story instead of reviving its previous version.
     const byId = new Map();
@@ -125,10 +136,11 @@ function areaAdvice(policy, feeds, child, grade, day, now, calendar) {
       if (!Array.isArray(record.grades) || !record.grades.includes(grade)) continue;
       if (provider.kind === 'AUTHORITY' && Array.isArray(record.excludedGrades) && record.excludedGrades.includes(grade)) continue;
       const item = signal(provider, record, now, calendar, policy, grade);
-      if (item) items.push(item);
+      if (item) accepted.push(item);
       else unavailable.push(provider.issuer);
     }
-    if (items.length === before) unavailable.push(provider.issuer);
+    if (!accepted.length) unavailable.push(provider.issuer);
+    for (const item of provider.kind === 'AUTHORITY' ? currentOrders(accepted) : accepted) items.push(item);
   }
   const { conflict, showTravel, authorityAction } = compareOrders(items, child);
   const visible = items.filter(it => it.kind !== 'TRAFFIC' || showTravel);
@@ -145,7 +157,7 @@ export function enrichPlan(result, head, body, policy, feed, now, calendar) {
   const children = result.children.map((original, i) => {
     const pupil = body.children[i];
     const child = schoolAction(original, pupil);
-    const extras = instructions(head, active, pupil.grade);
+    const extras = instructions(head, active, pupil.grade, child.lessons);
     const advice = areaAdvice(policy, feed, child, pupil.grade, result.day, now.getTime(), calendar);
     // Hybrid attendance and participation are decided privately on-device.
     if (!['GO_FOR_CLASS', 'GO_FOR_TEST', 'HYBRID'].includes(child.action)) {

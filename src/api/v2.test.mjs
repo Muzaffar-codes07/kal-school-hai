@@ -590,3 +590,103 @@ test('lesson end and family pickup are independent. Only a change of force for t
   assert.equal(hours.find(h => h.audience === 'CAMPUS').value, '15:00');
   assert.deepEqual(hours.find(h => h.state === 'CONFLICT').evidence, ['event-day-alt', 'event-day-pickup']);
 });
+
+test('later remote lessons invalidate only applicable old hours in either arrival order and retain history', async () => {
+  for (const reverse of [false, true]) {
+    const { call, policy, notice } = await setup();
+    const base = notice.clauses[0];
+    const drop = { ...base, id: 'event-day-drop', topic: 'hours', slot: 'REPORT',
+      audience: 'FAMILY_DROP_OFF', force: 'RULE', value: '09:00' };
+    const start = { ...base, id: 'event-day-start', topic: 'hours', slot: 'START', value: '09:15' };
+    registerFacts(policy, notice, [base, drop, start]);
+    const issued = '2027-01-06';
+    const online = { ...base, id: 'correction-remote', grades: [7], issued, value: 'ONLINE' };
+    const revised = { ...start, id: 'correction-time', grades: [7], issued, value: '10:00' };
+    const correction = { ...policy.documents[0], document: 'correction', digest: 'c'.repeat(64),
+      issued, facts: [online, revised] };
+    policy.documents.push(correction);
+    const docs = [notice, reviewedNotice(policy, 'correction')];
+    if (reverse) docs.reverse();
+    await submit(call, docs[0]);
+    assert.equal((await call('notices', docs[1])).code, 201);
+    assert.equal((await call(publish, command(docs[1], 1), { key: 'second', id: docs[1].document })).code, 200);
+    const request = load('request');
+    request.children[1].grade = 8;
+    const { revision, children: [first, second] } = (await call(resolve, request)).data;
+    assert.equal(revision, 2);
+    assert.deepEqual([first.action, first.hours.map(h => h.value)], ['ONLINE', ['10:00']]);
+    assert.deepEqual([second.action, second.hours.map(h => h.value)], ['GO_FOR_CLASS', ['09:00', '09:15']]);
+    const params = { revision: reverse ? '2' : '1', clauseId: drop.id };
+    assert.equal((await call(history, undefined, { params })).data.clauseId, drop.id);
+  }
+});
+
+test('pending routine spans its reviewed interval and yields to dated lessons per grade', async () => {
+  const { call, policy, notice } = await setup();
+  const base = notice.clauses[0];
+  const pending = { ...base, topic: 'event', value: 'ROUTINE_PENDING', audience: 'CAMPUS', through: '2027-01-10' };
+  registerFacts(policy, notice, [pending]);
+  await submit(call, notice);
+  const request = load('request');
+  request.day = '2027-01-09';
+  request.children[1].grade = 8;
+  const read = async () => (await call(resolve, request)).data.children;
+  assert.deepEqual((await read()).map(c => c.events[0].value), ['ROUTINE_PENDING', 'ROUTINE_PENDING']);
+  const issued = '2027-01-07';
+  const lesson = { ...base, id: 'update-online', value: 'ONLINE', issued, grades: [7], from: request.day, through: request.day };
+  policy.documents.push({ ...policy.documents[0], document: 'update', issued, digest: 'b'.repeat(64),
+    blocks: [{ page: 1, anchor: 'Lessons', topics: ['lessons'], summary: 'Updated lessons' }], facts: [lesson] });
+  const update = reviewedNotice(policy, 'update');
+  assert.equal((await call('notices', update)).code, 201);
+  assert.equal((await call(publish, command(update, 1), { key: 'new', id: 'update' })).code, 200);
+  const [online, waiting] = await read();
+  assert.equal(online.events, undefined);
+  assert.equal(online.action, 'ONLINE');
+  assert.equal(waiting.events[0].value, 'ROUTINE_PENDING');
+  assert.equal((await call(resolve, { ...request, day: '2027-01-11' })).code, 422);
+});
+
+test('an explicit replacement is scoped to grade, issuer, issue time and authority', async () => {
+  const { call, orders, policy } = await districtSetup();
+  const [old] = orders.records;
+  delete old.through;
+  Object.assign(old, { openEnded: true, excludedGrades: [], sourceType: 'SIGNED_ORDER', effects: ['REQUIRE_ONLINE'] });
+  const next = { ...old, id: 'new', supersedes: [old.id], grades: [7],
+    issuedAt: '2027-01-06T15:00:00Z', effects: ['REQUIRE_HYBRID'] };
+  orders.records = [next, old];
+  const body = load('request');
+  body.children[1].grade = 8;
+  const read = async () => (await call(resolve, body)).data.children.map(c => c.advice);
+  for (const order of [[old, next], [next, old]]) {
+    orders.records = order;
+    const [a, b] = await read();
+    assert.deepEqual([a.authorityAction, b.authorityAction], ['HYBRID', 'ONLINE']);
+    assert.deepEqual(a.items.map(i => i.id), [next.id]);
+    assert.equal(b.items[0].openEnded, true);
+    assert.equal(Object.hasOwn(b.items[0], 'through'), false);
+  }
+  for (const change of [{ supersedes: undefined }, { issuedAt: old.issuedAt }, { sourceType: 'PRESS_RELEASE' }]) {
+    orders.records = [old, { ...next, ...change }];
+    assert.equal((await read())[0].authorityAction, 'CHECK_BOTH_SOURCES');
+  }
+  policy.providers.push({ ...policy.providers[0], issuer: 'other' });
+  orders.records = [old, { ...next, issuer: 'other' }];
+  assert.equal((await read())[0].authorityAction, 'CHECK_BOTH_SOURCES');
+  orders.records = [{ ...old, expiresAt: '2027-01-07T14:05:00Z' }];
+  assert.equal((await call(resolve, body)).code, 422);
+});
+
+test('an order reader failure is distinct from no coverage without exposing exceptions', async () => {
+  const { call, policy, store, notice } = await setup();
+  const request = load('request');
+  const offline = api(createCampusHandler(store, { readPolicy: () => policy, clock, audit() {},
+    readOrders: () => { throw new Error('private synthetic message'); } }), policy.schoolId);
+  assert.deepEqual((await call(resolve, request)).data, { error: 'UNSUPPORTED_DAY' });
+  const failure = await offline(resolve, request);
+  assert.equal(failure.code, 422);
+  assert.deepEqual(failure.data, { error: 'UNSUPPORTED_DAY', orderCheck: 'UNAVAILABLE' });
+  await submit(call, notice);
+  const child = (await offline(resolve, request)).data.children[0];
+  assert.equal(child.action, 'GO_FOR_CLASS');
+  assert.ok(child.advice.unavailable.includes('district'));
+});

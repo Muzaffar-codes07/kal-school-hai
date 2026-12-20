@@ -28,6 +28,7 @@ const safeNames = new Set([
 export function errorResponse(error) {
   const code = statuses.has(error?.code) ? error.code : 'INTERNAL_ERROR';
   const body = { error: code };
+  if (code === 'UNSUPPORTED_DAY' && error.orderCheck === 'UNAVAILABLE') body.orderCheck = 'UNAVAILABLE';
   if (code === 'STALE_REVISION') body.currentRevision = error.currentRevision;
   const status = statuses.get(code);
   if (status < 500) return [status, body];

@@ -12,24 +12,51 @@ function validDate(s) {
     && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().startsWith(s);
 }
 
+const sourceTypes = ['SIGNED_ORDER', 'PRESS_RELEASE'];
+
 export function scopeOrder(policy, provider, record, grade) {
-  const { effect, effects, qualifier, area, from, through, institutionTypes, excludedGrades = [] } = record;
+  const { effect, effects, qualifier, area, from, through, openEnded, sourceType,
+    institutionTypes, excludedGrades = [], supersedes } = record;
   const list = (xs, ok) => Array.isArray(xs) && xs.length && new Set(xs).size === xs.length && xs.every(ok);
   if (effect !== undefined) {
     // Old flags can warn about a published school plan but cannot create coverage.
-    if (['effects', 'qualifier', 'area', 'from', 'through', 'institutionTypes', 'excludedGrades']
+    if (['effects', 'qualifier', 'area', 'from', 'through', 'openEnded', 'sourceType', 'supersedes', 'institutionTypes', 'excludedGrades']
       .some(key => Object.hasOwn(record, key))) return null;
     return legacy.includes(effect) && provider.effects.includes(effect) ? { effect } : null;
   }
   if (!list(effects, e => provider.effects.includes(e) && !legacy.includes(e))
-    || area !== policy.area || !validDate(from) || !validDate(through) || from > record.day || through < record.day
+    || !list(record.grades, g => policy.grades.includes(g)) || !record.grades.includes(grade)
+    || (supersedes !== undefined && !list(supersedes,
+      id => typeof id === 'string' && id.trim() && id !== record.id))
+    || area !== policy.area || !validDate(record.day) || !validDate(from) || from > record.day
+    // "Till further orders" has no last day. The feed's own freshness and retraction still end it.
+    || (openEnded === undefined ? !validDate(through) || through < record.day : openEnded !== true || through !== undefined)
+    || (sourceType !== undefined && !sourceTypes.includes(sourceType))
     || !list(institutionTypes, t => typeof t === 'string' && t.length > 0)
     || !institutionTypes.includes(policy.institutionType)
     || !Array.isArray(excludedGrades) || excludedGrades.includes(grade)
-    || !list(record.grades, g => policy.grades.includes(g))
     || !excludedGrades.every(g => policy.grades.includes(g))
     || (qualifier !== undefined && !(qualifier === 'ONLINE_WHERE_FEASIBLE' && effects.includes('REQUIRE_HYBRID')))) return null;
-  return { id: record.id, area, from, through, effects, ...(qualifier ? { qualifier } : {}) };
+  return {
+    id: record.id, area, from, ...(openEnded ? { openEnded } : { through }), effects,
+    ...(sourceType ? { sourceType } : {}), ...(qualifier ? { qualifier } : {}),
+    ...(supersedes ? { supersedes } : {}),
+  };
+}
+
+// Called only after scope, freshness, retractions and issuer checks, separately for
+// every child. A newer timestamp alone cannot cancel an independent order.
+export function currentOrders(items) {
+  const replaced = new Set();
+  const byId = new Map(items.filter(item => item.effects).map(item => [item.id, item]));
+  for (const item of items) {
+    for (const id of item.supersedes ?? []) {
+      const old = byId.get(id);
+      if (old && old.issuer === item.issuer && old.issuedAt < item.issuedAt
+        && (old.sourceType !== 'SIGNED_ORDER' || item.sourceType === 'SIGNED_ORDER')) replaced.add(id);
+    }
+  }
+  return items.filter(item => !replaced.has(item.id));
 }
 
 export function compareOrders(items, child) {

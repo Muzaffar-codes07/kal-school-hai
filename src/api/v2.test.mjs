@@ -73,6 +73,55 @@ test('night-before example, cited kit, online sibling, separate buses and minima
   assert.equal(audit.length, 1);
 });
 
+test('S20 review candidate adds four cited campus items without changing either replay decision', async () => {
+  const kit = load('s20-preparation');
+  const read = path => JSON.parse(readFileSync(new URL('../../' + path + '.json', import.meta.url)));
+  const source = read('examples/S20');
+  const { document, schoolId, issued, sourceUrl, clauses } = read('contracts/notices/S20');
+  const { from, through, grades, activity, audience, obligation } = kit;
+  assert.equal(kit.status, 'PENDING_REVIEW');
+  assert.equal(kit.sourceDigest, source.source.sha256);
+  assert.equal(kit.document, document);
+  assert.equal(sourceUrl, source.source.url);
+  const facts = [...clauses];
+  for (const item of kit.items) {
+    const fact = source.facts.find(f => f.factId === item.id);
+    assert.deepEqual([item.page, item.anchor, fact.obligation], [fact.page, fact.anchor, 'mandatory']);
+    facts.push({ ...item, schoolId, issued, issuer: schoolId, series: 'winter', topic: 'preparation',
+      from, through, grades, activity, audience, obligation });
+  }
+  // Only this in-memory test supplies a reviewer. The candidate is not an activation policy.
+  const evidence = read('contracts/evidence');
+  const blocks = [...new Set(facts.map(f => f.anchor))].map(anchor => {
+    const group = facts.filter(f => f.anchor === anchor);
+    return { anchor, page: 1, topics: [...new Set(group.map(f => f.topic))],
+      summary: group.map(f => evidence[f.id]?.summary ?? f.value).join(' ') };
+  });
+  const policy = { schoolId, version: 's20-trial', area: 'delhi', grades, examKinds: ['UNIT'],
+    reviewers: ['fixture-reviewer'], timeZone: 'Asia/Kolkata', providers: [],
+    documents: [{ document, series: 'winter', url: sourceUrl, issued, digest: kit.sourceDigest, facts, blocks }] };
+  inspectPolicy(policy);
+  const store = fixtureStore(() => policy);
+  await store.seedSchool(schoolId);
+  const call = api(createCampusHandler(store, { readPolicy: () => policy, audit() {} }), schoolId);
+  await submit(call, reviewedNotice(policy, document));
+  const { data } = await call(resolve, read('contracts/requests/family'));
+  const [campus, hybrid] = data.children;
+  assert.deepEqual(data.children.map(c => c.action), ['GO_FOR_CLASS', 'HYBRID']);
+  assert.equal(campus.exam.newDate, '2026-01-22');
+  assert.equal(campus.pickupTime, null);
+  assert.deepEqual(tonight(hybrid).groups, []);
+  assert.deepEqual(tonight(hybrid, { attending: true }), tonight(campus));
+  const items = tonight(campus).groups[0].items;
+  assert.deepEqual(items.flatMap(i => i.evidence).sort(), ['S20-F07', 'S20-F08', 'S20-F09', 'S20-F10']);
+  for (const item of items) {
+    const params = { revision: String(data.revision), clauseId: item.evidence[0] };
+    const citation = (await call(history, null, { params })).data;
+    assert.equal(citation.sourceDigest, kit.sourceDigest);
+    assert.ok(citation.summary.includes(item.value));
+  }
+});
+
 test('unregistered sources, changed anchors, unreviewed blocks and stale policy cannot publish', async () => {
   const { call, notice, policy } = await setup();
   for (const mutate of [
@@ -493,6 +542,31 @@ test('district-only coverage keeps the empty school revision and separates remed
   assert.equal((await call(resolve, body)).code, 422);
 });
 
+test('a cited break exception is separate from the remedial timetable and never opens school', async () => {
+  const { call, orders, policy } = await districtSetup();
+  policy.providers[0].effects.push('BREAK_EXEMPT');
+  const body = load('request');
+  body.children[1].grade = 8;
+  const [vacation, remedial] = orders.records;
+  const exemption = { ...remedial, id: 'exception', effects: ['BREAK_EXEMPT'], sourceType: 'PRESS_RELEASE',
+    headline: 'The break excludes grade VIII.' };
+  orders.records.push(exemption);
+  const read = async () => (await call(resolve, body)).data.children;
+  const [younger, older] = await read();
+  assert.deepEqual(nightBefore(younger), []);
+  assert.deepEqual([older.action, older.advice.authorityAction, older.advice.showTravel],
+    ['CHECK_SCHOOL', 'CHECK_TIMETABLE', false]);
+  assert.deepEqual(nightBefore(older), [{ label: 'Break exception',
+    text: 'This break excludes your class. Check the timetable.', source: exemption.url,
+    issuer: exemption.issuer, sourceType: 'PRESS_RELEASE', orderId: 'exception' }]);
+  orders.records = [exemption];
+  assert.equal((await read())[1].advice.authorityAction, 'CHECK_SCHOOL');
+  orders.records.push({ ...vacation, excludedGrades: [] });
+  const conflict = (await read())[1];
+  assert.equal(conflict.advice.status, 'CHECK_BOTH_SOURCES');
+  assert.deepEqual(nightBefore(conflict).map(line => line.label), ['Check both sources']);
+});
+
 test('official modes retain source detail, compatible effects agree and opposing instructions stop travel', async () => {
   const { call, orders, notice } = await districtSetup();
   const [r] = orders.records;
@@ -576,6 +650,23 @@ test('hours obey reviewed weekdays and period. A request and conditional uniform
   assert.deepEqual((await read('2027-01-09')).data.children[0].hours.map(h => h.value), ['12:30']);
   assert.equal((await read('2027-01-10')).code, 422);
   assert.equal((await read('2028-01-07')).code, 422);
+});
+
+test('a bus schedule follows revised hours without establishing a trip, pickup time or attendance', async () => {
+  const { call, notice, policy } = await setup();
+  const bus = { ...notice.clauses[0], id: 'event-day-bus', topic: 'transport', value: 'FOLLOWS_NEW_HOURS' };
+  registerFacts(policy, notice, [bus]);
+  await submit(call, notice);
+  const [child, sibling] = (await call(resolve, load('request'))).data.children;
+  assert.deepEqual([child.action, child.pickupTime, child.journey, child.advice.showTravel],
+    ['CHECK_SCHOOL', null, [], false]);
+  assert.deepEqual(nightBefore(child), [{ label: 'Bus schedule',
+    text: 'Buses follow the revised school hours. Stop times are unknown.', evidence: [bus.id] }]);
+  assert.deepEqual(nightBefore(sibling), []);
+  assert.deepEqual(nightBefore({ ...child, action: 'NO_CLASS' }), []);
+  assert.deepEqual(nightBefore({ ...child, transport: { ...child.transport, evidence: [] } }), []);
+  assert.deepEqual(nightBefore({ ...child, advice: { ...child.advice, status: 'CHECK_BOTH_SOURCES' } })
+    .map(l => l.label), ['Check both sources']);
 });
 
 test('lesson end and family pickup are independent. Only a change of force for the same audience conflicts', async () => {

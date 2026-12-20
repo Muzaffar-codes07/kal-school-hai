@@ -14,7 +14,7 @@ const types = new Map([
   ['lessons', ['IN_PERSON', 'HYBRID', 'ONLINE', 'HOLIDAY']],
   ['exam', ['MOVED', 'DATE_PENDING', 'IN_PERSON']],
   ['restriction', ['CAMPUS_CLOSED', 'LIFTED']],
-  ['transport', ['REGULAR', 'SUSPENDED']],
+  ['transport', ['REGULAR', 'SUSPENDED', 'FOLLOWS_NEW_HOURS']],
   ['request', ['PREFER_CAMPUS']],
   ['onlineAttendance', ['CAMERA_EACH_LESSON']],
 ]);

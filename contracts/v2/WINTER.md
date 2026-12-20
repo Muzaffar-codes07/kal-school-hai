@@ -37,6 +37,16 @@ Each example below is a fragment of a reviewed fact. Keep the common fields and 
 | Recurring hours | Add document academicPeriod with reviewed from and through dates. Each fact must fit inside it. Use weekdays [1,2,3,4,5] for Mon–Fri, [6] for Sat. No default Sunday or later-year carryover. Do not derive the academic year from the requested date. |
 | Arrival | Send hours with slot REPORT, value 08:25, force REQUEST and audience FAMILY_DROP_OFF. Separately send GATE, 08:30, STATED, CAMPUS. Use RULE only for mandates. FAMILY_PICK_UP and CAMPUS can both have an END time. Match by slot and audience. |
 | Uniform | A cited CAMPUS preparation on an unresolved day appears under conditionalPreparation with condition IF_ATTENDING_CAMPUS. It never creates a checklist task or a journey. Confirmed online and holiday days suppress campus preparation. |
+| Revised bus hours (RJ1-07) | Use `topic=transport`, `value=FOLLOWS_NEW_HOURS` for the general timetable notice. Cite the school and keep stop times unknown. Do not manufacture two journey legs or a delay. Review the academic period and weekdays independently. |
+| Break exception (LDK1-02) | Allow-list `BREAK_EXEMPT` and send a separate scoped order with the original link and source type. Alone it gives CHECK_SCHOOL. With REMEDIAL_CONTINUES it preserves CHECK_TIMETABLE. A simultaneous applicable VACATION requires checking both sources. Never infer attendance from an exception. |
+
+### Sanskriti preparation review
+
+[S20-F07 through F10](s20-preparation.json) are a proposed mapping of [the January 20 notice](https://sanskritischool.edu.in/News2026/Jan/JAN%2020_School%20_Offline%20Class%20Advisory.pdf) to the [source record](../../examples/S20.json). The PDF supports all four instructions. The numeric grade set and January 21–22 window limit this test to the existing replay. The packing paragraphs do not specify those boundaries.
+
+The file has no reviewer or activation permissions. Confirm the original, scope and obligations before including the four clauses alongside the existing S20 clauses in a new policy version. Replacing the document with just the four items would drop its school decisions. The in-memory test checks the citations, unchanged attendance and the private campus choice for a hybrid child. The hosted v1 contract remains unchanged.
+
+Use the same child and revision across the answer, reasons, reminders and trip. For CHECK_BOTH_SOURCES, show the school citation and available order links together. Suppress actionable travel and preparation even when a reminder was previously saved. If an office is unavailable, label it unchecked. Never substitute demonstration feeds for a missing source.
 
 Run `node --test --test-isolation=none src/api/v2.test.mjs`. In #102 keep an independent expected matrix for actions, withheld answers, forbidden facts and exact error codes. Compare the entire original retry receipt and the full approved head before and after rejected imports. Record any unrepresented source clauses separately. Passing an adapter simulation does not establish source approval or live AWS behavior.
 

@@ -5,7 +5,7 @@ const modes = new Map([
   ['VACATION', 'NO_CLASS'], ['REQUIRE_ONLINE', 'ONLINE'], ['REQUIRE_HYBRID', 'HYBRID'],
   ['IN_PERSON', 'IN_PERSON'], ['REMEDIAL_CONTINUES', 'CHECK_TIMETABLE'],
 ]);
-export const authorityEffects = [...legacy, ...modes.keys(), 'STOP_IN_PERSON'];
+export const authorityEffects = [...legacy, ...modes.keys(), 'STOP_IN_PERSON', 'BREAK_EXEMPT'];
 
 export function validDate(s) {
   return typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s)
@@ -83,7 +83,10 @@ export function compareOrders(items, child) {
   const closed = effects.has('CAMPUS_CLOSED') || effects.has('STOP_IN_PERSON');
   const remote = actions.includes('ONLINE') || actions.includes('NO_CLASS');
   const physical = actions.includes('IN_PERSON') || actions.includes('HYBRID');
-  const incompatibleOrders = actions.length > 1 || (closed && (physical || effects.has('CAMPUS_OPEN')));
+  // An explicit exception does not establish attendance or supply a timetable.
+  const exempt = effects.has('BREAK_EXEMPT');
+  const incompatibleOrders = actions.length > 1 || (closed && (physical || effects.has('CAMPUS_OPEN')))
+    || (exempt && effects.has('VACATION'));
   const conflict = incompatibleOrders
     || (closed && campus)
     || (child.restriction.value === 'CAMPUS_CLOSED' && (physical || effects.has('CAMPUS_OPEN')))
@@ -94,6 +97,6 @@ export function compareOrders(items, child) {
     || (actions.includes('ONLINE') && child.action === 'NO_CLASS')
     || (actions.includes('NO_CLASS') && child.action === 'ONLINE');
   const authorityAction = incompatibleOrders && items.some(it => it.effects) ? 'CHECK_BOTH_SOURCES'
-    : actions[0] ?? (effects.has('STOP_IN_PERSON') ? 'CHECK_SCHOOL' : undefined);
+    : actions[0] ?? (effects.has('STOP_IN_PERSON') || exempt ? 'CHECK_SCHOOL' : undefined);
   return { conflict, showTravel: campus && !conflict, authorityAction };
 }

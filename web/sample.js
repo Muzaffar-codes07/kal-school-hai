@@ -43,7 +43,7 @@ export const sampleStatus = [
 ];
 export const sampleFeeds = [
   { source: 'districtAdmin', fetchedAt: '07:35', items: [] },
-  { source: 'cityNews', fetchedAt: '07:40', items: [{ id: 'n1', headline: 'Fog slows morning traffic on main roads', at: '07:20', scope: 'city' }] },
+  { source: 'cityNews', fetchedAt: '07:30', items: [{ id: 'n1', headline: 'Fog slows morning traffic on main roads', at: '07:20', scope: 'city' }] },
 ];
 
 // Forwarded notice check (#72), SAMPLE until A publishes the trusted list and the comparison.

@@ -56,3 +56,13 @@ test('equally timed reports that disagree stay disputed independently of input o
   assert.equal(result('12:00', events).key, 'unknown');
   assert.deepEqual(result('12:00', events), result('12:00', events.reverse()));
 });
+
+test('the replay follows IST across midnight and ignores invalid or off-day overrides', async () => {
+  const { replayClock } = await import('./status.js');
+  const now = new Date('2026-12-19T19:03:00Z');
+  assert.equal(+replayClock(day, now), Date.parse(at('00:33')));
+  assert.equal(+replayClock(day, now, '2026-01-21T09:00'), Date.parse(at('09:00')));
+  for (const invalid of ['2026-01-21T25:61', '2026-01-22T10:00', false]) {
+    assert.equal(+replayClock(day, now, invalid), Date.parse(at('00:33')));
+  }
+});

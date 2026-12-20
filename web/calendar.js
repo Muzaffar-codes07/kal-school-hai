@@ -1,59 +1,111 @@
-// Calendar: a week strip and, below it, the week's dated items on a timeline.
-// Only dates the plan and its notices give (#58). Every line comes from describeCalendar.
 import * as copy from './copy.js';
-import { describeCalendar } from './view.js';
+import { describeCalendar, formatDate } from './view.js';
+import { emptyOutlook } from './outlook.js';
 import { h } from './dom.js';
 
-let offset = 0; // the week shown: 0 is the plan day's week
-export const resetCalendar = () => { offset = 0; };
+let offset = 0;
+let selected = null;
+export function resetCalendar() {
+  offset = 0;
+  selected = null;
+}
 
-// The strip is a picture of the list, so only the list is read out.
-export function renderCalendar(plan, views, ref, why) {
+export function renderCalendar(plan, views, ref, why, { outlook, local = false, stale = false, evening = false } = {}) {
   const month = h('span', { class: 'cal-month' });
   const range = h('p', { class: 'visually-hidden', 'aria-live': 'polite' });
   const body = h('div', { class: 'cal-body' });
-  const go = step => { offset = step === 0 ? 0 : offset + step; draw(); };
-  const draw = () => {
-    const cal = describeCalendar(plan, views, { offset: offset, ref });
+  const details = h('div', { class: 'agenda', 'aria-live': 'polite' });
+  let sequence = 0;
+  const tomorrow = new Date(Date.parse(plan.day) + 86400000).toISOString().slice(0, 10);
+  // Like a forecast: the further past the next day, the less a date can say, so the quieter it looks.
+  const ahead = iso => Math.max(0, Math.min(3, Math.round((Date.parse(iso) - Date.parse(plan.day)) / 86400000) - 1));
+  const nextWeek = new Date(plan.day).getUTCDay() === 0 ? 1 : 0;
+  const jump = (date, label, week) => h('button', { type: 'button', 'data-jump': date, onclick: () => {
+    selected = date;
+    offset = week;
+    draw(0);
+  } }, label, h('span', {}, formatDate(date, 'short')));
+  const shortcuts = h('div', { class: 'cal-jumps' },
+    jump(plan.day, local ? 'Today' : 'Plan day', 0),
+    jump(tomorrow, local ? 'Tomorrow' : 'Next day', nextWeek));
+  if (evening && !selected && !stale) {
+    selected = tomorrow;
+    offset = nextWeek;
+  }
+  const event = item => h('li', { class: 'event is-' + item.kind + (item.hue ? ' hue-' + item.hue : '') },
+    h('p', { class: 'event-title' }, item.title),
+    item.text && h('p', { class: 'event-text' }, item.text),
+    item.basis && h('p', { class: 'event-basis' + (item.basis === copy.calendar.basis.confirmed ? '' : ' is-open') }, item.basis),
+    item.fact?.evidence.length > 0 && why(item.name, item.fact));
+  const pick = async day => {
+    selected = day.iso;
+    const seq = ++sequence;
+    for (const button of shortcuts.children) {
+      button.setAttribute('aria-current', button.dataset.jump === selected ? 'date' : 'false');
+    }
+    for (const button of body.querySelectorAll('[data-day]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.day === selected));
+    }
+    const items = (local ? [] : day.items).map(item => stale ? { ...item, basis: 'Last saved plan' } : item);
+    const list = h('ul', { class: 'events' }, items.map(event));
+    const note = h('p', { class: 'muted small' });
+    const nextDay = day.iso === tomorrow;
+    const tag = local && day.when === 'plan' ? 'Today' : nextDay ? (local ? 'Tomorrow' : 'Next day') : day.tag;
+    details.replaceChildren(h('div', { class: 'agenda-day is-' + day.when + (ahead(day.iso) ? ' is-ahead-' + ahead(day.iso) : '') },
+      h('h3', { class: 'agenda-date' }, day.heading, h('span', { class: 'chip' }, tag)), list, note));
+    if (stale) { note.textContent = 'Out of date · check again for updates.'; return; }
+    if (!local && day.when === 'plan') { note.remove(); return; }
+    note.textContent = 'Checking this date…';
+    try {
+      const extra = await outlook(day.iso);
+      if (seq !== sequence) return;
+      const applicable = extra.filter(item => (!ref || ref === item.ref) && !items.some(old =>
+        old.ref === item.ref && old.fact && old.fact.key === item.fact?.key));
+      // Keep the school outlook above secondary facts, such as bus service.
+      const main = [];
+      const secondary = [];
+      for (const item of applicable) {
+        const group = ['transport', 'exam'].includes(item.fact?.key) ? secondary : main;
+        group.push(item);
+      }
+      list.prepend(...main.map(event));
+      list.append(...secondary.map(event));
+      if (applicable.length || items.some(item => item.kind === 'moved')) note.remove();
+      else note.textContent = emptyOutlook(day);
+    } catch {
+      if (seq !== sequence) return;
+      note.replaceChildren('Couldn’t check this date. ', h('button', { type: 'button', class: 'btn small', onclick: () => pick(day) }, 'Retry'));
+    }
+  };
+  const draw = (step, focus = false) => {
+    const cal = describeCalendar(plan, views, { offset, ref });
+    const current = cal.days.find(d => d.iso === (selected ?? plan.day)) ?? cal.days[step < 0 ? 6 : 0];
     month.textContent = cal.label;
     range.textContent = cal.range;
-    body.replaceChildren(...[
-      h('ol', { class: 'strip', 'aria-hidden': 'true' }, cal.days.map(day => h('li', {
-        class: [`is-${day.when}`, day.items.length ? 'has-items' : 'is-quiet'].join(' '),
-      },
-      h('span', { class: 'wd' }, day.weekday),
-      h('span', { class: 'dn' }, day.date),
-      h('span', { class: 'marks' }, day.marks.slice(0, 3).map(hue => h('i', { class: `hue-${hue}` })))))),
-      cal.offset !== 0 && h('button', { type: 'button', class: 'btn small', onclick: () => go(0) }, copy.calendar.back),
-      h('ol', { class: 'agenda' }, cal.timeline.map(day => day.unknown
-        ? h('li', { class: 'agenda-day is-unknown' },
-          h('h3', { class: 'agenda-date' }, h('span', {}, day.heading), h('span', { class: 'chip is-open' }, day.tag)),
-          h('p', { class: 'muted small' }, day.text))
-        : h('li', { class: `agenda-day is-${day.when}` },
-          h('h3', { class: 'agenda-date' }, h('span', {}, day.heading), h('span', { class: 'chip' }, day.tag),
-            day.open && h('span', { class: 'chip is-open' }, copy.calendar.unknown)),
-          day.open && h('p', { class: 'muted small' }, day.open),
-          h('ul', { class: 'events' }, day.items.map(item => h('li', { class: `event is-${item.kind}${item.hue ? ` hue-${item.hue}` : ''}` },
-            h('p', { class: 'event-title' }, item.title),
-            item.text && h('p', { class: 'event-text' }, item.text),
-            item.basis && h('p', { class: `event-basis${item.basis === copy.calendar.basis.confirmed ? '' : ' is-open'}` }, item.basis),
-            item.fact?.evidence.length > 0 && why(item.name, item.fact),
-          ))),
-        ))),
-      h('p', { class: 'cal-note' }, cal.covers),
-    ].filter(Boolean));
+    const strip = h('ol', { class: 'strip', 'aria-label': cal.range }, cal.days.map(day =>
+      h('li', { class: (day.items.length && !local ? 'has-items' : 'is-quiet') + (ahead(day.iso) ? ' is-ahead-' + ahead(day.iso) : '') },
+        h('button', { type: 'button', 'data-day': day.iso, 'aria-label': day.long, onclick: () => pick(day) },
+          h('span', { class: 'wd' }, day.weekday),
+          h('span', { class: 'dn' }, day.date),
+          h('span', { class: 'marks', 'aria-hidden': 'true' }, !local && day.marks.slice(0, 3).map(hue => h('i', { class: 'hue-' + hue })))))));
+    body.replaceChildren(strip, details);
+    if (offset) body.append(h('button', { type: 'button', class: 'btn small', onclick: () => {
+      resetCalendar(); draw(0, true);
+    } }, local ? 'Back to today' : copy.calendar.back));
+    if (!local && cal.agenda.length) body.append(h('details', { class: 'week-notices' },
+      h('summary', {}, 'This week’s notices'),
+      cal.agenda.map(day => h('div', {}, h('h3', { class: 'agenda-date' }, day.heading),
+        h('ul', { class: 'events' }, day.items.map(item => event(stale ? { ...item, basis: 'Last saved plan' } : item)))))));
+    pick(current);
+    if (focus) strip.querySelector('[aria-pressed="true"]').focus();
   };
-  draw();
+  const go = step => { offset += step; draw(step); };
+  draw(0);
   return h('section', { class: 'calendar', 'aria-labelledby': 'cal-title' },
     h('div', { class: 'cal-head' },
-      h('h2', { id: 'cal-title' }, copy.calendar.heading),
-      month,
+      h('h2', { id: 'cal-title' }, copy.calendar.heading), month,
       h('div', { class: 'cal-nav' },
         h('button', { type: 'button', class: 'round', 'aria-label': copy.calendar.earlier, onclick: () => go(-1) }, '‹'),
-        h('button', { type: 'button', class: 'round', 'aria-label': copy.calendar.later, onclick: () => go(1) }, '›'),
-      ),
-    ),
-    range,
-    body,
-  );
+        h('button', { type: 'button', class: 'round', 'aria-label': copy.calendar.later, onclick: () => go(1) }, '›'))),
+    range, shortcuts, body);
 }

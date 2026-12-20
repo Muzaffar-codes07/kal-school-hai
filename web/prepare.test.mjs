@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import * as copy from './copy.js';
 import { pupils } from './family.js';
 import { sample } from './sample.js';
-import { clock12, describeDayPhase, describePrepare, schoolClock } from './prepare.js';
+import { clock12, describeDayPhase, describePrepare, describeWidgetTodo, schoolClock } from './prepare.js';
 import { describeChild, describeWidget } from './view.js';
 
 const after = JSON.parse(readFileSync(new URL('../contracts/responses/after.json', import.meta.url), 'utf8'));
@@ -67,11 +67,46 @@ test('getting there shows the sample times in words, and drops a time that does 
   assert.deepEqual(describePrepare(kabir, undefined, { day }).bring, []);
 });
 
-test('the widget shows only a count of what is left, never the items (#74)', () => {
-  const widget = describeWidget(after, views, {}, { K: 4, M: 0 });
-  assert.equal(widget.children[0].todo, '4 to do before school');
+test('the widget lists up to 3 items, then an accurate "+N more" (#74)', () => {
+  const list = (bring, mine = [], ticks = {}) => describeWidgetTodo(describePrepare(kabir, { ...sample.K, bring }, { day, ticks, mine }));
+  const items = n => Array.from({ length: n }, (_, i) => `Item ${i + 1}`);
+  assert.equal(list([]), null);
+  assert.deepEqual(list(items(1)), { count: 1, heading: '1 to do before school', school: ['Item 1'], yours: null, more: null });
+  assert.deepEqual(list(items(3)).school, items(3));
+  assert.equal(list(items(3)).more, null);
+  const four = list(items(4));
+  assert.deepEqual(four.school, items(3));
+  assert.equal(four.more, '+1 more');
+  assert.equal(list(items(7)).more, '+4 more');
+  // A ticked item leaves the list, and the count with it.
+  const ticked = list(items(4), [], { [`K|${day}|Item 1`]: true });
+  assert.deepEqual(ticked.school, ['Item 2', 'Item 3', 'Item 4']);
+  assert.equal(ticked.count, 3);
+  assert.equal(ticked.more, null);
+});
+
+test('the parent\'s own reminders show on the widget as a count, never their text (#74)', () => {
+  const mine = [{ id: 'r1', text: 'Call Mrs Rao about the bus' }, { id: 'r2', text: 'Inhaler in the side pocket' }];
+  const list = describeWidgetTodo(describePrepare(kabir, sample.K, { day, mine }));
+  assert.equal(list.count, sample.K.bring.length + 2);
+  assert.equal(list.yours, '2 of your reminders');
+  assert.equal(list.school.length, 2); // 2 school lines + the reminders line = 3 lines
+  assert.equal(list.more, `+${sample.K.bring.length - 2} more`);
+  assert.ok(!JSON.stringify(list).includes('Mrs Rao') && !JSON.stringify(list).includes('Inhaler'));
+  assert.equal(describeWidgetTodo(describePrepare(kabir, { bring: [] }, { day, mine: mine.slice(0, 1) })).yours, 'Your reminder');
+});
+
+test('a hybrid or unsettled day lists nothing to bring on the widget, and the widget carries each child\'s own list', () => {
+  assert.equal(describeWidgetTodo(describePrepare(mira, sample.M, { day })), null);
+  const lists = { K: describeWidgetTodo(describePrepare(kabir, sample.K, { day })), M: null };
+  const widget = describeWidget(after, views, {}, lists);
+  assert.equal(widget.day, day);
+  assert.equal(widget.children[0].todo.count, sample.K.bring.length);
   assert.equal(widget.children[1].todo, null);
-  assert.ok(!JSON.stringify(widget).includes(sample.K.bring[0]));
+  // Ticking Kabir's item never touches Mira's: tick ids carry the child.
+  const id = describePrepare(kabir, sample.K, { day }).bring[0].id;
+  assert.ok(id.startsWith('K|'));
+  assert.ok(describePrepare(mira, { ...sample.M, bring: sample.K.bring }, { day, ticks: { [id]: true } }).bring.every(i => !i.done));
 });
 
 test('the sample file says it is sample data', () => {
@@ -105,4 +140,13 @@ test('day phase follows the school clock on the plan day only, and never claims 
 
 test('the replay day is in the past, so the real clock never shows a phase', () => {
   assert.equal(describeDayPhase(kabir, sample.K, day, new Date()), null);
+});
+
+test('a changed requirement loses its tick; an unchanged one keeps it (#74)', () => {
+  const first = describePrepare(kabir, { ...sample.K, bring: ['Winter uniform', 'RFID card'] }, { day });
+  const ticks = Object.fromEntries(first.bring.map(i => [i.id, true]));
+  const next = describePrepare(kabir, { ...sample.K, bring: ['Summer uniform', 'RFID card'] }, { day, ticks });
+  assert.deepEqual(next.bring.map(i => i.done), [false, true]);
+  // A tick belongs to the school date it was made for.
+  assert.ok(describePrepare(kabir, { ...sample.K, bring: ['RFID card'] }, { day: '2026-01-22', ticks }).bring.every(i => !i.done));
 });

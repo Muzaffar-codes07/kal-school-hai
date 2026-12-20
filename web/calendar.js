@@ -25,10 +25,14 @@ export function renderCalendar(plan, views, ref, why) {
       h('span', { class: 'dn' }, day.date),
       h('span', { class: 'marks' }, day.marks.slice(0, 3).map(hue => h('i', { class: `hue-${hue}` })))))),
       cal.offset !== 0 && h('button', { type: 'button', class: 'btn small', onclick: () => go(0) }, copy.calendar.back),
-      cal.empty
-        ? h('p', { class: 'muted cal-empty' }, cal.empty)
-        : h('ol', { class: 'agenda' }, cal.agenda.map(day => h('li', { class: `agenda-day is-${day.when}` },
-          h('h3', { class: 'agenda-date' }, h('span', {}, day.heading), h('span', { class: 'chip' }, day.tag)),
+      h('ol', { class: 'agenda' }, cal.timeline.map(day => day.unknown
+        ? h('li', { class: 'agenda-day is-unknown' },
+          h('h3', { class: 'agenda-date' }, h('span', {}, day.heading), h('span', { class: 'chip is-open' }, day.tag)),
+          h('p', { class: 'muted small' }, day.text))
+        : h('li', { class: `agenda-day is-${day.when}` },
+          h('h3', { class: 'agenda-date' }, h('span', {}, day.heading), h('span', { class: 'chip' }, day.tag),
+            day.open && h('span', { class: 'chip is-open' }, copy.calendar.unknown)),
+          day.open && h('p', { class: 'muted small' }, day.open),
           h('ul', { class: 'events' }, day.items.map(item => h('li', { class: `event is-${item.kind}${item.hue ? ` hue-${item.hue}` : ''}` },
             h('p', { class: 'event-title' }, item.title),
             item.text && h('p', { class: 'event-text' }, item.text),

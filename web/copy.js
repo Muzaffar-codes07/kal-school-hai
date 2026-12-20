@@ -223,6 +223,13 @@ export const widget = {
   basis: 'From notices up to {asOf}',
   changed: 'Changed',
   todo: '{count} to do before school',
+  // The widget's short list (#74): the parent's own reminders show as a count, never their text.
+  yoursOne: 'Your reminder',
+  yours: '{count} of your reminders',
+  more: '+{count} more',
+  sample: 'Sample',
+  list: 'Before school for {name}',
+  staleLink: 'That link was for {link}. This is the plan for {day}.',
 };
 
 export const tasks = {
@@ -288,7 +295,7 @@ export const setup = {
 // What the widget page shows, and clearing this device (#76, #61).
 export const privacy = {
   heading: 'What the widget shows',
-  explain: 'The widget page and alerts can show on a screen others may see. They can show each child’s name and answer, or only that there is an update. The rest of this app always shows the details.',
+  explain: 'The widget page and alerts can show on a screen others may see, so at first they show only that there is an update. You can let them show each child’s name and answer. The rest of this app always shows the details.',
   on: 'The widget shows names and answers.',
   off: 'The widget shows no names or answers.',
   show: 'Show names and answers',
@@ -319,6 +326,9 @@ export const calendar = {
   basis: { confirmed: 'Confirmed by notice', conflict: 'Notices disagree', open: 'Not settled by the notices' },
   // Says "this plan": an older notice may exist that this plan doesn't use (S18 after S20).
   empty: 'This plan has nothing dated in this week.',
+  unknown: 'Unknown',
+  unknownOne: 'Not covered by this plan, so nothing is assumed for this day.',
+  unknownMany: 'Not covered by this plan, so nothing is assumed for these days.',
   covers: 'This replay plans {day} only. Other days show only dates the notices give.',
 };
 

@@ -196,10 +196,10 @@ main { max-width: var(--page, 46rem); margin: 0 auto; padding: 1.1rem 1rem 0; di
 .round:hover { background: var(--ink); color: var(--canvas); }
 .cal-body { display: grid; gap: 0.8rem; justify-items: stretch; }
 .cal-body > .btn { justify-self: start; }
-.strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.15rem; text-align: center; }
-.strip li { display: grid; justify-items: center; gap: 0.2rem; }
+.strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.15rem; text-align: center; }
+.strip li { display: grid; justify-items: center; gap: 0.2rem; min-width: 0; }
 .strip .wd { font-size: 0.78rem; color: var(--ink-2); }
-.strip .dn { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%; font-weight: 600; }
+.strip .dn { display: grid; place-items: center; width: min(2.2rem, 100%); aspect-ratio: 1; border-radius: 50%; font-weight: 600; }
 .strip .is-plan .dn { background: var(--ink); color: var(--canvas); }
 .strip .has-items:not(.is-plan) .dn { border: 2px solid var(--ink); }
 .strip .is-quiet { opacity: 0.5; }
@@ -373,3 +373,58 @@ body[data-page='you'] .meta-row { display: none; }
 .form-error { font-weight: 600; }
 @media (prefers-color-scheme: dark) { .choice input { accent-color: #fff; } }
 .kid-phase { grid-column: 2; font-size: 0.88rem; font-weight: 600; }
+
+/* The widget's short list (#74): attached under the child's row, its own tap target. */
+.kid-item { display: grid; }
+.kid.has-list { border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; }
+.kid-list { position: relative; margin-top: 3px; background: var(--inner); color: inherit; text-decoration: none; border-radius: 6px 6px 20px 20px;
+  padding: 0.6rem 2rem 0.7rem 4.15rem; display: grid; gap: 0.25rem; font-size: 0.92rem; }
+.kid-list:hover { background: #fff; }
+.kid-list:focus-visible { outline-color: #121212; }
+.kid-list-head { font-weight: 600; display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; }
+.kid-list ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.1rem; }
+.kid-list li.is-yours { list-style: '✎  '; font-style: italic; }
+.kid-more { font-weight: 600; color: var(--ink-2); }
+.stale-link { background: var(--surface); border: 2px dashed var(--ink); border-radius: 18px; padding: 0.7rem 0.9rem; font-weight: 600; }
+
+/* Calendar days the plan doesn't cover (#58): said in words, drawn quietly, never as a school day. */
+.chip.is-open { border-style: dashed; }
+.agenda-day.is-unknown { gap: 0.15rem; color: var(--ink-2); }
+.agenda-day.is-unknown .agenda-date { flex-wrap: wrap; font-weight: 500; font-size: 0.92rem; }
+.agenda-day.is-unknown::before { background: var(--surface); border: 2px dashed var(--ink-2); }
+
+/* Large text (#58, #74, #76): when a box is narrow for its text size, spacing and the
+   avatar give way so words never push the page sideways. Normal text at 320 px is unchanged. */
+.widget, .card, .prepare, .calendar, .tasks, .panel { container-type: inline-size; }
+@container (max-width: 14rem) {
+  .widget-head { flex-wrap: wrap; }
+  .kid { grid-template-columns: 1fr; padding: 0.65rem 1.7rem 0.65rem 0.7rem; }
+  .kid .avatar { display: none; }
+  .kid-change, .kid-phase, .kid-todo { grid-column: 1; }
+  .kid-list { padding: 0.55rem 1.7rem 0.65rem 0.7rem; }
+  .kid > *, .kid-list > * { min-width: 0; }
+  .kid, .kid-list { overflow-wrap: anywhere; }
+  .fact:has(.why) dt { padding-right: 0; }
+  .fact .why { position: static; justify-self: start; }
+  .stamp, .chip, .widget-date { white-space: normal; }
+  .agenda { padding-left: 1rem; }
+  .rows div { flex-wrap: wrap; }
+  .card-head { padding-right: 0; }
+  .card-head .avatar { display: none; }
+  .strip .dn { font-size: 0.8rem; }
+  .strip .wd { font-size: 0.65rem; }
+}
+/* Form fields never outgrow a narrow form (the class menu did, at large text). */
+.setup-child { grid-template-columns: minmax(0, 1fr); }
+.setup-child select, .setup-child input { max-width: 100%; }
+/* Phone bar: up to 5 children, the family and you share the width; past that it scrolls. */
+@media (max-width: 47.99rem) {
+  .people { overflow-x: auto; scrollbar-width: none; }
+  .people > li { flex: 0 1 auto; min-width: 0; }
+  .person { min-width: 0; }
+  .person-name { max-width: 100%; }
+}
+/* The week strip's seven columns size from the calendar, never the other way round. */
+.calendar *, .prepare * { min-width: 0; }
+.prepare { overflow-wrap: anywhere; }
+.agenda-date { flex-wrap: wrap; }

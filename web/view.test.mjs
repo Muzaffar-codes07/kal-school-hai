@@ -468,3 +468,46 @@ test('family setup: a family saved on the device is checked field by field, and 
   ];
   for (const saved of bad) assert.equal(parseFamily(saved), null, JSON.stringify(saved));
 });
+
+test('every day of the week is in the calendar timeline; days the plan does not cover say Unknown in words (#58)', () => {
+  const cal = describeCalendar(after, viewsOf(after));
+  const kinds = cal.timeline.map(e => e.unknown ? `?${e.heading}` : e.iso);
+  assert.deepEqual(kinds, [`?${formatDate('2026-01-19', 'short')}`, '2026-01-20', '2026-01-21', '2026-01-22',
+    `?${['2026-01-23', '2026-01-24', '2026-01-25'].map(d => formatDate(d, 'short')).join(' · ')}`]);
+  const unknown = cal.timeline.filter(e => e.unknown);
+  assert.ok(unknown.every(e => e.tag === 'Unknown'));
+  assert.equal(unknown[0].text, copy.calendar.unknownOne);
+  assert.equal(unknown[1].text, copy.calendar.unknownMany);
+  // Never a closure, a usual day or "no notice" without evidence.
+  for (const e of unknown) assert.doesNotMatch(`${e.heading} ${e.text}`, /closed|holiday|usual|no notice|school day/i);
+  // A week with nothing dated is one Unknown line for all seven days.
+  const later = describeCalendar(after, viewsOf(after), { offset: 2 });
+  assert.equal(later.timeline.length, 1);
+  assert.equal(later.timeline[0].heading.split(' · ').length, 7);
+  // Each weekday and date is in the words.
+  assert.match(later.timeline[0].heading, /Mon.*Tue.*Wed.*Thu.*Fri.*Sat.*Sun/);
+});
+
+test('a calendar day with only a notice still says its plan is Unknown (#58)', () => {
+  const tue = describeCalendar(after, viewsOf(after)).timeline.find(e => e.iso === '2026-01-20');
+  assert.equal(tue.open, copy.calendar.unknownOne);
+  const wed = describeCalendar(after, viewsOf(after)).timeline.find(e => e.iso === '2026-01-21');
+  assert.equal(wed.open, null);
+});
+
+test('the widget keeps whose is whose for 1, 2 and 5 children, and hides them all when names are off (#76)', () => {
+  const base = after.children.find(c => c.ref === 'K');
+  for (const n of [1, 2, 5]) {
+    const refs = ['K', 'A', 'B', 'C', 'D'].slice(0, n);
+    const names = ['Kabir', 'Asha', 'Bilal', 'Chitra', 'Dev'].slice(0, n);
+    const plan = { ...after, children: refs.map(ref => ({ ...structuredClone(base), ref })) };
+    const views = refs.map((ref, i) => describeChild(plan.children[i], { ref, name: names[i], grade: 3 + i }));
+    const widget = describeWidget(plan, views);
+    assert.equal(widget.children.length, n);
+    assert.deepEqual(widget.children.map(c => c.name), names);
+    assert.equal(new Set(widget.children.map(c => c.hue)).size, n);
+    const generic = JSON.stringify(describeGenericWidget(widget));
+    for (const name of names) assert.ok(!generic.includes(name));
+    assert.doesNotMatch(generic, /Class|Goes in|Hybrid|to do/);
+  }
+});

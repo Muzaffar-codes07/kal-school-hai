@@ -1,8 +1,9 @@
 // #75's test list: each kind of sudden change, run through the same steps the page uses.
 // diffPlans compares the plan shown before with the new one, mergeMarks keeps the widget's
 // marks until that child's page has shown them, and describeWidget reads them back.
-// The plan carries no class hours yet (A): "hours extended" and "early dismissal" use the
-// one published time it has, the bus pickup time. Add class times here when A publishes them.
+// The plan carries no class hours yet (A), so #75's "hours extended" and "early dismissal"
+// stay open. The first two tests cover the one published time it has, the bus pickup time;
+// add class-hour tests beside them when A publishes school times.
 // Offline tap and push denied run in a browser; see #75 for that check.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,7 +28,7 @@ const pickup = (plan, revision, ref, time) => revise(plan, revision, ref, { pick
 // Kabir's moved test is flagged by the plan itself; once his page showed it, it stays quiet.
 const testShown = { K: viewsOf(after)[0].facts.filter(f => f.changed).map(f => changeId('K', f)) };
 
-test('hours extended: a later published pickup marks only that child, with the new and old time', () => {
+test('bus pickup later: marks only that child, with the new and old time', () => {
   const was = pickup(after, 3, 'K', '14:40');
   const { rows, diff } = step(was, pickup(after, 4, 'K', '15:30'), {}, testShown);
   assert.deepEqual(rows.K, ['Buses run at regular timings. Pickup at 3:30\u00a0pm. Was: Buses run at regular timings. Pickup at 2:40\u00a0pm.']);
@@ -35,7 +36,7 @@ test('hours extended: a later published pickup marks only that child, with the n
   assert.deepEqual(diff.children.map(c => c.ref), ['K']);
 });
 
-test('early dismissal: an earlier pickup, or a first published one, says so without a made-up time', () => {
+test('bus pickup earlier, or first published: says so without a made-up time', () => {
   const was = pickup(after, 3, 'M', '13:30');
   assert.deepEqual(step(was, pickup(after, 4, 'M', '11:30')).rows.M, ['Buses run at regular timings. Pickup at 11:30\u00a0am. Was: Buses run at regular timings. Pickup at 1:30\u00a0pm.']);
   // From no time in the notice to a time: the old line says there was none.

@@ -183,6 +183,87 @@ test('Late and Leave still write their own letters', () => {
   }
 });
 
+const HYBRID = { en: 'hybrid', hi: 'हाइब्रिड' };
+const OTHER = { en: 'hi', hi: 'en' };
+const ASKS = /hybrid|join online|हाइब्रिड|ऑनलाइन/;
+
+test('picking Leave or Late takes the hybrid question out, also after a change of language', async () => {
+  for (const lang of ['en', 'hi']) for (const kind of ['late', 'leave']) for (const switched of [false, true]) {
+    const where = `${lang} ${kind} ${switched}`;
+    const now = switched ? OTHER[lang] : lang;
+    // The letter a parent gets without ever touching the hybrid reason.
+    const clean = open(now);
+    clean.pick('kind', kind);
+    const page = open(lang);
+    page.tap(HYBRID[lang]);
+    if (switched) page.pick('lang', now);
+    page.pick('kind', kind);
+    assert.equal(page.reason.value, '', where);
+    assert.equal(page.letter.value, clean.letter.value, where);
+    await page.press(copy.copy);
+    assert.equal(letterKind(clipboard, now), kind, where);
+    assert.doesNotMatch(clipboard, ASKS, where);
+    // The other way round: the language changes after the letter did.
+    page.tap(HYBRID[now]);
+    page.pick('kind', kind);
+    page.pick('lang', OTHER[now]);
+    assert.equal(letterKind(page.letter.value, OTHER[now]), kind, where);
+    assert.doesNotMatch(page.letter.value, ASKS, where);
+  }
+});
+
+test('the parent’s own words stay when the hybrid question goes', () => {
+  const page = open('en');
+  page.type(page.reason, 'We are travelling...');
+  page.tap('hybrid');
+  page.type(page.reason, `${page.reason.value}. Please reply by 8 am`);
+  page.pick('kind', 'leave');
+  assert.equal(page.reason.value, 'We are travelling... Please reply by 8 am');
+  // Reworded, it is the parent's text: it stays, as typed.
+  const own = open('en');
+  own.tap('hybrid');
+  const words = own.reason.value.replace('Please tell us', 'Kindly tell us');
+  own.type(own.reason, words);
+  own.pick('kind', 'late');
+  assert.equal(own.reason.value, words);
+});
+
+test('a Question letter edited by hand is kept, held, and starts again without the question', async () => {
+  for (const lang of ['en', 'hi']) for (const kind of ['late', 'leave']) {
+    const page = open(lang);
+    page.tap(HYBRID[lang]);
+    page.type(page.letter, `${page.letter.value}!`);
+    const edited = page.letter.value;
+    page.pick('kind', kind);
+    assert.equal(page.letter.value, edited, 'never rewritten on its own');
+    await page.press(copy.copy);
+    assert.equal(clipboard, null, 'and never sent as the other letter');
+    page.pick('kind', 'ask');
+    await page.press(copy.copy);
+    assert.equal(clipboard, edited, 'switching back makes it right again');
+    const again = open(lang);
+    again.tap(HYBRID[lang]);
+    again.type(again.letter, edited);
+    again.pick('kind', kind);
+    await again.press(copy.rebuild);
+    assert.equal(letterKind(again.letter.value, lang), kind);
+    assert.doesNotMatch(again.letter.value, ASKS);
+  }
+});
+
+test('a sample alert keeps its mark through every change of letter and language', async () => {
+  for (const lang of ['en', 'hi']) for (const kind of ['late', 'leave', 'ask']) for (const first of [true, false]) {
+    const page = open(lang);
+    page.tap(HYBRID[lang]);
+    page.tap(FOG[lang]);
+    if (first) { page.pick('kind', kind); page.pick('lang', OTHER[lang]); } else { page.pick('lang', OTHER[lang]); page.pick('kind', kind); }
+    assert.equal(letterKind(page.letter.value, OTHER[lang]), kind);
+    await page.press(copy.copy);
+    assert.ok(clipboard.startsWith(`${MARK[OTHER[lang]]}\n\n`), `${lang} ${kind} ${first}`);
+    assert.match(clipboard, new RegExp(FOG[OTHER[lang]]));
+  }
+});
+
 test('the mark stays on a Question letter too, when the parent keeps a sample alert in it', async () => {
   for (const lang of ['en', 'hi']) for (const how of [copy.copy, copy.share]) {
     const page = open(lang);

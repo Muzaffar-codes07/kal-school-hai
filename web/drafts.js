@@ -114,17 +114,23 @@ export function suggestReasons(child, { name, asOf, lang = 'en', advice = sample
   return { closed: false, items };
 }
 
+// Take untouched suggestions out again, each with its own full stop. A suggestion the parent
+// reworded is the parent's text, so it stays, like everything else they typed.
+export function withoutReasons(current, items) {
+  let text = cleanReason(current);
+  for (const said of items.map(i => cleanReason(i.text))) {
+    const at = said ? text.indexOf(said) : -1;
+    if (at < 0) continue;
+    text = cleanReason(`${text.slice(0, at)} ${text.slice(at + said.length).replace(/^\s*[.।]/, '')}`);
+  }
+  return text;
+}
+
 // Add a suggested reason to what is already there. A reason for the other draft (a Question
 // reason when Late is chosen) is taken out, so a draft never says both; typed words stay.
 // One that doesn't fit isn't added at all: cutting it would drop its source, and its Sample mark.
 export function addReason(current, item, items, lang = 'en') {
-  let prev = cleanReason(current);
-  if (item.kind) {
-    for (const other of items) {
-      if (other.kind && other.kind !== item.kind) prev = prev.replace(cleanReason(other.text), '');
-    }
-    prev = cleanReason(prev.replace(/([.!?।])\s*[.।]/g, '$1').replace(/^\s*[.।]\s*/, ''));
-  }
+  const prev = withoutReasons(current, item.kind ? items.filter(i => i.kind && i.kind !== item.kind) : []);
   const add = cleanReason(item.text);
   if (prev.includes(add)) return prev;
   const stop = !prev || /[.!?।]$/.test(prev) ? '' : lang === 'hi' ? '।' : '.';
@@ -168,7 +174,15 @@ export function renderDrafts(pupil, day, { child = null, asOf = null } = {}) {
   const sendButtons = [];
   const staleNote = h('div', { class: 'draft-stale', role: 'status', hidden: true },
     h('p', {}, c.stale),
-    h('button', { type: 'button', class: 'btn small', onclick: () => { state.edited = false; compose(); status.textContent = c.rebuilt; } }, c.rebuild));
+    h('button', { type: 'button', class: 'btn small', onclick: () => { state.edited = false; dropQuestion(); compose(); status.textContent = c.rebuilt; } }, c.rebuild));
+
+  // The hybrid question belongs in a Question letter only, so it goes when the parent picks Late or
+  // Leave. An edited letter isn't rewritten, so its reason waits until the parent starts again.
+  const dropQuestion = () => {
+    if (state.edited || state.kind === 'ask') return;
+    const questions = LANGS.flatMap(lang => suggestReasons(child, { name: pupil.name, asOf, lang }).items).filter(i => i.kind === 'ask');
+    reason.value = withoutReasons(reason.value, questions);
+  };
 
   const compose = () => {
     timeRow.hidden = state.kind !== 'late';
@@ -213,6 +227,7 @@ export function renderDrafts(pupil, day, { child = null, asOf = null } = {}) {
             showSuggestions();
             reason.value = switchReasons(reason.value, before, offered, value);
           }
+          if (key === 'kind') dropQuestion();
           compose();
         },
       }), label)));

@@ -371,8 +371,6 @@ export const profile = {
   answers: { YES: 'Yes', NO: 'No', UNKNOWN: 'Not sure' },
 };
 
-// Write to school (#69, #64). Nothing is sent from the app; the parent's own app sends it.
-// Hindi wording needs a native speaker's review (#60) before anyone relies on it.
 // Area heads-ups (#67, #70, #66), sample until #68. Each topic is a fixed code: an item is
 // never free text. campus: only fits a day a child goes in. conflict: an order that can
 // disagree with the school's answer, so it always shows and can't be hidden.
@@ -412,105 +410,4 @@ export const advice = {
   },
 };
 
-export const drafts = {
-  heading: 'Write to school',
-  summary: 'Late, leave or question draft',
-  intro: 'A draft for {name}’s class teacher. Nothing is sent from here: your own mail or chat app sends it, after you check the recipient.',
-  kindLabel: 'Draft',
-  late: 'Late',
-  leave: 'Leave / absent',
-  ask: 'Question',
-  langLabel: 'Language',
-  english: 'English',
-  hindi: 'हिंदी',
-  time: 'Arriving at about (optional)',
-  reason: 'Reason (optional)',
-  reasonHint: 'Only what you want the school to know. Nothing about health is added for you.',
-  preview: 'Your draft. You can edit it.',
-  notApproval: 'Sending this asks the school. It doesn’t mean they have agreed.',
-  share: 'Share to mail or chat',
-  copy: 'Copy',
-  clear: 'Clear',
-  shared: 'Handed to your app. It isn’t sent until you press send there. Nothing is kept here.',
-  copied: 'Copied. Paste it into your mail app, check the recipient, then send. Nothing is kept here.',
-  cleared: 'Cleared.',
-  failed: 'Couldn’t hand it over. Select the text and copy it yourself.',
-  speak: 'Speak the reason',
-  stop: 'Stop',
-  listening: 'Listening. Speak, then tap Stop.',
-  voiceNote: 'Your browser may send your voice to its provider (for example Google or Apple) to turn it into text, and we can’t say how long they keep it. For health or other private reasons, type instead.',
-  voiceOk: 'Use voice',
-  voiceNo: 'Type instead',
-  voiceFailed: 'Couldn’t use the microphone. You can type instead.',
-  // Reasons the app already knows (plan facts, area alerts): offered, never added on their own.
-  suggestHeading: 'Reasons the app knows about',
-  suggestHint: 'Tap one to add it. You can still edit it.',
-  added: 'Reason added. You can edit it.',
-  stale: 'You edited this draft by hand, so it wasn’t rewritten for your new choice. Start again to write it for this choice (your edits will go), or switch back.',
-  rebuild: 'Start again with this choice',
-  rebuilt: 'Draft written again for your choice. You can edit it.',
-  closedNote: 'The notice says the campus is closed on this day, so you may not need to write.',
-  sample: 'Sample',
-  markHint: 'Goes at the top when you copy or share. To write without the sample, press Clear.',
-  noRoom: 'There’s no room for this reason. Shorten yours first.',
-  reasons: {
-    en: {
-      busesSuspended: 'School buses are not running on this day',
-      // The notice says hybrid, never who comes in on which day, so the letter asks (B).
-      hybrid: 'Lessons are in hybrid mode on this day',
-      askMode: 'Please tell us whether {name} should come to school or join online',
-      fog: 'There is a dense fog warning for the area',
-      roadClosed: 'A road on our usual route is closed',
-      school: 'school notice, {date}',
-      // Area alerts are samples until #68. The words say so, because they leave the app in a letter
-      // and the Sample chip doesn't (B). Drop 'sample alert' only when a real feed supplies them.
-      area: 'sample alert: {issuer}, {time}',
-      issuers: { weatherService: 'weather service', trafficPolice: 'traffic police' },
-      withSource: '{reason} ({source})',
-    },
-    hi: {
-      busesSuspended: 'इस दिन स्कूल बसें नहीं चल रही हैं',
-      // Nothing here may depend on whether the child is a boy or a girl: the app never asks (B).
-      hybrid: 'इस दिन कक्षाएँ हाइब्रिड मोड में हैं',
-      askMode: 'कृपया बताएँ कि {name} को विद्यालय आना है या ऑनलाइन जुड़ना है',
-      fog: 'क्षेत्र में घने कोहरे की चेतावनी है',
-      roadClosed: 'हमारे रोज़ के रास्ते की एक सड़क बंद है',
-      school: 'विद्यालय की सूचना, {date}',
-      area: 'नमूना सूचना: {issuer}, {time}',
-      // Not 'मौसम विभाग': readers take that as the real IMD, and these issuers are generic (B).
-      issuers: { weatherService: 'मौसम सेवा', trafficPolice: 'यातायात पुलिस' },
-      withSource: '{reason} ({source})',
-    },
-  },
-  templates: {
-    en: {
-      sampleMark: 'SAMPLE: this letter uses a made-up alert. Don’t send it to a school.',
-      subjectLabel: 'Subject:',
-      grade: 'Class {grade}',
-      time: ', at about {time}',
-      greet: 'Dear Class Teacher,',
-      reason: 'Reason: {reason}',
-      thanks: 'Thank you,',
-      sign: 'Parent of {name}',
-      late: { subject: '{name} ({grade}) will be late on {date}', line: '{name} of {grade} will reach school late on {date}{time}.' },
-      leave: { subject: 'Leave request for {name} ({grade}) on {date}', line: 'Please grant leave to {name} of {grade} on {date}.' },
-      // A hybrid day is a question, not a request for leave (B). Its words follow without "Reason:".
-      ask: { subject: 'Question about attendance for {name} ({grade}) on {date}', line: 'We have a question about attendance for {name} of {grade} on {date}.' },
-    },
-    hi: {
-      sampleMark: 'नमूना: इस पत्र में दी गई चेतावनी असली नहीं है। इसे स्कूल को न भेजें।',
-      subjectLabel: 'विषय:',
-      grade: 'कक्षा {grade}',
-      time: ' पहुँचने का अनुमानित समय: {time}।',
-      // Parts of the day, so a letter says सुबह 8:30 बजे and not 8:30 am.
-      clock: { morning: 'सुबह {time} बजे', noon: 'दोपहर {time} बजे', evening: 'शाम {time} बजे', night: 'रात {time} बजे' },
-      greet: 'आदरणीय कक्षा अध्यापक/अध्यापिका जी,',
-      reason: 'कारण: {reason}',
-      thanks: 'धन्यवाद,',
-      sign: '{name} के अभिभावक',
-      late: { subject: '{date} को {name} ({grade}) के देर से पहुँचने की सूचना', line: '{date} को {name} ({grade}) के विद्यालय पहुँचने में देरी होगी।{time}' },
-      leave: { subject: '{name} ({grade}) के लिए {date} के अवकाश का अनुरोध', line: 'कृपया {name} ({grade}) को {date} के लिए अवकाश प्रदान करें।' },
-      ask: { subject: '{date} को {name} ({grade}) की उपस्थिति के संबंध में', line: 'हमें {date} को {name} ({grade}) की उपस्थिति व्यवस्था के बारे में आपसे पुष्टि करनी है।' },
-    },
-  },
-};
+export { drafts } from './copy-drafts.js';

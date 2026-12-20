@@ -67,3 +67,15 @@ test('stopping capture ignores a late result so cancelled text cannot reappear',
   const rec = Speech.instances[0]; speak.click(); reason.value = '';
   rec.emit('Late result'); assert.equal(reason.value, '');
 }));
+
+// Codex's review of #103: Clear, Copy and Share end capture too, keeping their own status line.
+test('cancelling capture drops a late result and keeps the status line', () => fixture(({ voice, reason, status }) => {
+  const [speak, agree] = buttons(voice); speak.click(); agree.click();
+  const rec = Speech.instances[0];
+  status.textContent = 'Cleared';
+  voice.cancel(); reason.value = '';
+  assert.equal(rec.aborted, true);
+  rec.emit('Late result'); assert.equal(reason.value, '');
+  assert.equal(status.textContent, 'Cleared');
+  voice.cancel(); // nothing running: no error
+}));

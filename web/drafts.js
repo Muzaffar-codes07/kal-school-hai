@@ -199,6 +199,7 @@ export function renderDrafts(pupil, day, { child = null, asOf = null } = {}) {
     for (const button of sendButtons) button.disabled = stale();
   };
   const clear = () => {
+    voice?.cancel(); // words still on their way must not refill a cleared draft
     reason.value = '';
     time.value = '';
     state.edited = false;
@@ -323,7 +324,9 @@ export function renderVoice(reason, lang, changed, status) {
       h('button', { type: 'button', class: 'btn ghost small', onclick: () => { note.hidden = true; reason.focus(); } }, c.voiceNo)));
   // Stop cancels: abort() drops anything not yet delivered, and a late event from an old
   // session is ignored, so a reason the parent has cleared is never filled again.
-  const stop = () => { const old = rec; rec = null; button.textContent = c.speak; status.textContent = ''; old?.abort(); };
+  // Cancel keeps the status line, so "Copied" or "Cleared" stays after a hand-off.
+  const cancel = () => { const old = rec; rec = null; button.textContent = c.speak; old?.abort(); };
+  const stop = () => { cancel(); status.textContent = ''; };
   const start = () => {
     const mine = new Speech();
     rec = mine;
@@ -347,5 +350,7 @@ export function renderVoice(reason, lang, changed, status) {
     note.hidden = false; // the provider note comes before the first use
     return undefined;
   });
-  return h('div', { class: 'voice' }, button, note);
+  const box = h('div', { class: 'voice' }, button, note);
+  box.cancel = cancel;
+  return box;
 }

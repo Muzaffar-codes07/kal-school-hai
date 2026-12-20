@@ -1,4 +1,4 @@
-// Write to school (#69): a late or leave draft for one child, in English or Hindi, with an
+// Write to school (#69): a late, leave or question draft for one child, in English or Hindi, with an
 // optional spoken reason (#64). Nothing is sent from here. The parent edits the draft, then
 // hands it to their own mail or chat app (share sheet or copy) and checks the recipient there.
 // The draft never goes into a URL, a log or this app's storage, and it is cleared after handoff.
@@ -9,7 +9,7 @@ import { classLabel, fill, formatDate } from './view.js';
 import { store } from './store.js';
 import { h } from './dom.js';
 
-const KINDS = ['late', 'leave'];
+const KINDS = ['late', 'leave', 'ask'];
 const LANGS = ['en', 'hi'];
 const MAX_REASON = 300;
 const VOICE_KEY = 'ksh:voice-ok'; // the parent read the provider note once; never any words
@@ -44,7 +44,8 @@ export function composeDraft({ kind, lang, name, grade, day, time, reason }) {
     time: at ? fill(t.time, { time: at }) : '',
   };
   const end = l === 'hi' ? '।' : '.';
-  const reasonLine = why ? fill(t.reason, { reason: /[.!?।]$/.test(why) ? why : `${why}${end}` }) : null;
+  const said = /[.!?।]$/.test(why) ? why : `${why}${end}`;
+  const reasonLine = !why ? null : k === 'ask' ? said : fill(t.reason, { reason: said });
   const subject = fill(t[k].subject, vars);
   const body = [t.greet, '', fill(t[k].line, vars), reasonLine, '', t.thanks, fill(t.sign, vars)]
     .filter(line => line !== null).join('\n');
@@ -103,7 +104,7 @@ export function suggestReasons(child, { name, asOf, lang = 'en', advice = sample
   if (known(child?.transport, 'SUSPENDED')) items.push({ id: 'buses', kind: null, text: line('busesSuspended', school), sample: false });
   if (known(child?.lessons, 'HYBRID')) {
     const text = `${line('hybrid', school)}${lang === 'hi' ? '।' : '.'} ${fill(r.askMode, { name })}`;
-    items.push({ id: 'hybrid', kind: 'leave', text, sample: false });
+    items.push({ id: 'hybrid', kind: 'ask', text, sample: false });
   }
   for (const alert of Array.isArray(advice) ? advice : []) {
     if (!r[alert?.reason] || !r.issuers[alert.issuer] || !clock12(alert.at)) continue;
@@ -113,7 +114,7 @@ export function suggestReasons(child, { name, asOf, lang = 'en', advice = sample
   return { closed: false, items };
 }
 
-// Add a suggested reason to what is already there. A reason for the other draft (a Leave
+// Add a suggested reason to what is already there. A reason for the other draft (a Question
 // reason when Late is chosen) is taken out, so a draft never says both; typed words stay.
 // One that doesn't fit isn't added at all: cutting it would drop its source, and its Sample mark.
 export function addReason(current, item, items, lang = 'en') {
@@ -260,7 +261,7 @@ export function renderDrafts(pupil, day, { child = null, asOf = null } = {}) {
     h('details', {},
       h('summary', {}, h('h2', { id: `${id}-title` }, c.heading), h('span', { class: 'muted' }, c.summary)),
       h('p', { class: 'muted' }, fill(c.intro, { name: pupil.name })),
-      radios('kind', c.kindLabel, [['late', c.late], ['leave', c.leave]], 'kind'),
+      radios('kind', c.kindLabel, [['late', c.late], ['leave', c.leave], ['ask', c.ask]], 'kind'),
       radios('lang', c.langLabel, [['en', c.english], ['hi', c.hindi]], 'lang'),
       timeRow,
       suggestions,

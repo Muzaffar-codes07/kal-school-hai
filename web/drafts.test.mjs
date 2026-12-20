@@ -27,7 +27,7 @@ test('the reason is only what the parent wrote; nothing about health is added (#
 });
 
 test('a draft asks; it never says the school has agreed (#69)', () => {
-  for (const kind of ['late', 'leave']) {
+  for (const kind of ['late', 'leave', 'ask']) {
     for (const lang of ['en', 'hi']) {
       const { text } = composeDraft({ ...kabir, kind, lang, reason: 'trip' });
       assert.doesNotMatch(text, /approved|granted|sanctioned|confirmed|स्वीकृत|मंजूर/i, `${kind} ${lang}`);
@@ -80,7 +80,7 @@ const fact = (value) => ({ state: 'KNOWN', value, evidence: [] });
 test('the plan’s own facts suggest a reason with the notice date; sample alerts say Sample', () => {
   const mira = suggestReasons(planChild('M'), { name: 'Mira', asOf: after.asOf });
   assert.equal(mira.closed, false);
-  assert.deepEqual(mira.items.map(i => [i.id, i.kind, i.sample]), [['hybrid', 'leave', false], ['fog', 'late', true], ['road', 'late', true]]);
+  assert.deepEqual(mira.items.map(i => [i.id, i.kind, i.sample]), [['hybrid', 'ask', false], ['fog', 'late', true], ['road', 'late', true]]);
   assert.equal(mira.items[0].text, 'Lessons are in hybrid mode on this day (school notice, Tue,\u00a020\u00a0Jan). Please tell us whether Mira should come to school or join online');
   assert.equal(mira.items[1].text, 'There is a dense fog warning for the area (sample alert: weather service, 7:10\u00a0am)');
   // Kabir is on campus with buses running: only the sample alerts.
@@ -118,6 +118,16 @@ test('a hybrid notice never becomes an online instruction: the letter asks the s
   }
 });
 
+test('a hybrid day gives a question, never a leave request or a late notice (#69)', () => {
+  for (const lang of ['en', 'hi']) {
+    const item = suggestReasons(planChild('M'), { name: 'Mira', asOf: after.asOf, lang }).items[0];
+    const { subject, body, text } = composeDraft({ name: 'Mira', grade: 4, day: after.day, kind: item.kind, lang, time: '08:30', reason: item.text });
+    assert.match(subject, lang === 'en' ? /^Question about attendance for Mira \(Class IV\) on Wednesday, 21 January 2026$/ : /^बुधवार, 21 जनवरी 2026 को Mira \(कक्षा 4\) की उपस्थिति के संबंध में$/);
+    assert.doesNotMatch(text, /leave|grant|late|Reason:|8:30|अवकाश|अनुरोध|देरी|कारण/i);
+    assert.ok(body.includes(`\n${cleanReason(item.text)}${lang === 'hi' ? '।' : '.'}\n`), 'the notice, then the question');
+  }
+});
+
 test('a sample alert still says it is a sample once it is in the letter (#69)', () => {
   for (const [lang, mark] of [['en', /sample alert/], ['hi', /नमूना सूचना/]]) {
     const { items } = suggestReasons(planChild('M'), { name: 'Mira', asOf: after.asOf, lang });
@@ -134,12 +144,12 @@ test('a suggested reason goes into the draft like a typed one', () => {
   assert.match(draft.body, /\nReason: Lessons are in hybrid mode on this day \(school notice, Tue, 20 Jan\)\. Please tell us whether Mira should come to school or join online\.\n/);
 });
 
-test('adding reasons: no repeats, and a draft never carries a Late and a Leave reason together', () => {
+test('adding reasons: no repeats, and a draft never carries a Late reason and the hybrid question together', () => {
   const { items } = suggestReasons(planChild('M'), { name: 'Mira', asOf: after.asOf });
   const [hybrid, fog, road] = items;
   let r = addReason('', hybrid, items);
   assert.equal(addReason(r, hybrid, items), r); // tapping twice adds nothing
-  r = addReason(r, fog, items); // a Late reason replaces the Leave one
+  r = addReason(r, fog, items); // a Late reason replaces the question
   assert.equal(r, cleanReason(fog.text));
   r = addReason(r, road, items); // two Late reasons sit together
   assert.equal(r, `${cleanReason(fog.text)}. ${cleanReason(road.text)}`);

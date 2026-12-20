@@ -127,10 +127,73 @@ test('a tapped reason follows the letter into the other language; typed words st
   const back = open('hi');
   back.tap('हाइब्रिड');
   back.pick('lang', 'en');
-  assert.match(back.letter.value, /Reason: Lessons are in hybrid mode on this day \(school notice, [^)]+\)\. Please tell us/);
+  assert.match(back.letter.value, /\nLessons are in hybrid mode on this day \(school notice, [^)]+\)\. Please tell us/);
   back.type(back.reason, 'Lessons are in hybrid mode, and Mira has a cold');
   back.pick('lang', 'hi');
   assert.equal(back.reason.value, 'Lessons are in hybrid mode, and Mira has a cold');
+});
+
+// Which of the three letters is on the page, by its main line. Exactly one, ever.
+const LINES = {
+  late: { en: 'will reach school late on', hi: 'के विद्यालय पहुँचने में देरी होगी।' },
+  leave: { en: 'Please grant leave to', hi: 'के लिए अवकाश प्रदान करें।' },
+  ask: { en: 'We have a question about attendance for', hi: 'की उपस्थिति व्यवस्था के बारे में आपसे पुष्टि करनी है।' },
+};
+const letterKind = (text, lang) => Object.keys(LINES).filter(k => text.includes(LINES[k][lang])).join('+');
+const chosen = page => ['late', 'leave', 'ask'].filter(k => page.form.querySelectorAll('input[name="draft-M-kind"]').find(e => e.value === k).checked).join('+');
+
+test('a hybrid reason writes the Question letter, in both languages, and it leaves the app as it is', async () => {
+  const want = {
+    en: 'Subject: Question about attendance for Mira (Class IV) on Wednesday, 21 January 2026\n\nDear Class Teacher,\n\nWe have a question about attendance for Mira of Class IV on Wednesday, 21 January 2026.\nLessons are in hybrid mode on this day (school notice, Tue, 20 Jan). Please tell us whether Mira should come to school or join online.\n\nThank you,\nParent of Mira',
+    hi: 'विषय: बुधवार, 21 जनवरी 2026 को Mira (कक्षा 4) की उपस्थिति के संबंध में\n\nआदरणीय कक्षा अध्यापक/अध्यापिका जी,\n\nहमें बुधवार, 21 जनवरी 2026 को Mira (कक्षा 4) की उपस्थिति व्यवस्था के बारे में आपसे पुष्टि करनी है।\nइस दिन कक्षाएँ हाइब्रिड मोड में हैं (विद्यालय की सूचना, मंगल, 20 जन॰)। कृपया बताएँ कि Mira को विद्यालय आना है या ऑनलाइन जुड़ना है।\n\nधन्यवाद,\nMira के अभिभावक',
+  };
+  const other = { en: 'hi', hi: 'en' };
+  const plain = text => text.replace(/\u00a0/g, ' ');
+  for (const lang of ['en', 'hi']) {
+    const page = open(lang);
+    page.tap({ en: 'hybrid', hi: 'हाइब्रिड' }[lang]);
+    assert.equal(chosen(page), 'ask');
+    assert.equal(plain(page.letter.value), want[lang]);
+    // Into the other language and back: still the same question.
+    page.pick('lang', other[lang]);
+    assert.equal(plain(page.letter.value), want[other[lang]]);
+    page.pick('lang', lang);
+    await page.press(copy.copy);
+    assert.equal(plain(clipboard), want[lang], 'a real notice: no Sample line');
+  }
+});
+
+test('Late and Leave still write their own letters', () => {
+  for (const lang of ['en', 'hi']) {
+    const page = open(lang);
+    assert.equal(letterKind(page.letter.value, lang), 'late', 'the form opens on Late');
+    page.pick('kind', 'leave');
+    page.type(page.reason, 'Family function');
+    assert.equal(letterKind(page.letter.value, lang), 'leave');
+    assert.match(page.letter.value, lang === 'hi' ? /\nकारण: Family function।\n/ : /\nReason: Family function\.\n/);
+    // A late reason, also after a question: the letter is Late again and the question is gone.
+    for (const first of [null, { en: 'hybrid', hi: 'हाइब्रिड' }[lang]]) {
+      const late = open(lang);
+      if (first) late.tap(first);
+      late.tap(FOG[lang]);
+      assert.equal(chosen(late), 'late');
+      assert.equal(letterKind(late.letter.value, lang), 'late');
+      assert.doesNotMatch(late.letter.value, /hybrid|हाइब्रिड/);
+    }
+  }
+});
+
+test('the mark stays on a Question letter too, when the parent keeps a sample alert in it', async () => {
+  for (const lang of ['en', 'hi']) for (const how of [copy.copy, copy.share]) {
+    const page = open(lang);
+    page.tap(FOG[lang]);
+    page.pick('kind', 'ask');
+    assert.equal(letterKind(page.letter.value, lang), 'ask');
+    page.type(page.letter, page.letter.value.replace(/\(.*\)/g, ''));
+    await page.press(how);
+    const out = how === copy.share ? shared : clipboard;
+    assert.ok(out.startsWith(`${MARK[lang]}\n\n`), `${lang} ${how}`);
+  }
 });
 
 test('a letter without a sample alert is never marked', async () => {

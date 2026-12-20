@@ -2,7 +2,7 @@
 // without a reason. No placeholder may be left over, and no fact may be lost or added.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { composeDraft, draftClock, suggestReasons } from './drafts.js';
+import { cleanReason, composeDraft, draftClock, suggestReasons } from './drafts.js';
 import * as copy from './copy.js';
 
 const day = '2026-01-21';
@@ -13,7 +13,7 @@ const broken = /[{}]|undefined|null|NaN|Invalid|\[object/;
 
 test('every combination fills every placeholder, and keeps the name, class, date and time (#69)', () => {
   let letters = 0;
-  for (const lang of ['en', 'hi']) for (const kind of ['late', 'leave']) for (const name of names) {
+  for (const lang of ['en', 'hi']) for (const kind of ['late', 'leave', 'ask']) for (const name of names) {
     const reasons = ['', 'Family travel', ...suggestReasons(child, { name, asOf: '2026-01-20', lang }).items.map(i => i.text)];
     for (const grade of [1, 4, 8, 12]) for (const time of hours) for (const reason of reasons) {
       const { subject, body, text } = composeDraft({ kind, lang, name, grade, day, time, reason });
@@ -25,11 +25,12 @@ test('every combination fills every placeholder, and keeps the name, class, date
       // Only a late letter carries a time, and only the one the parent gave.
       const at = time && draftClock(time, lang);
       if (at) assert.equal(body.includes(at), kind === 'late', where);
-      assert.equal(body.includes(copy.drafts.templates[lang].reason.split('{')[0].trim()), reason !== '', where);
+      assert.equal(body.includes(copy.drafts.templates[lang].reason.split('{')[0].trim()), reason !== '' && kind !== 'ask', where);
+      if (reason) assert.ok(body.includes(cleanReason(reason)), where);
       letters++;
     }
   }
-  assert.equal(letters, 2 * 2 * 3 * 4 * 25 * 6);
+  assert.equal(letters, 2 * 3 * 3 * 4 * 25 * 6);
 });
 
 test('both languages have the same letter strings and the same placeholders (#69)', () => {

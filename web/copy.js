@@ -361,11 +361,12 @@ export const profile = {
 // Hindi wording needs a native speaker's review (#60) before anyone relies on it.
 export const drafts = {
   heading: 'Write to school',
-  summary: 'Late or leave draft',
+  summary: 'Late, leave or question draft',
   intro: 'A draft for {name}’s class teacher. Nothing is sent from here: your own mail or chat app sends it, after you check the recipient.',
   kindLabel: 'Draft',
   late: 'Late',
   leave: 'Leave / absent',
+  ask: 'Question',
   langLabel: 'Language',
   english: 'English',
   hindi: 'हिंदी',
@@ -437,6 +438,8 @@ export const drafts = {
       sign: 'Parent of {name}',
       late: { subject: '{name} ({grade}) will be late on {date}', line: '{name} of {grade} will reach school late on {date}{time}.' },
       leave: { subject: 'Leave request for {name} ({grade}) on {date}', line: 'Please grant leave to {name} of {grade} on {date}.' },
+      // A hybrid day is a question, not a request for leave (B). Its words follow without "Reason:".
+      ask: { subject: 'Question about attendance for {name} ({grade}) on {date}', line: 'We have a question about attendance for {name} of {grade} on {date}.' },
     },
     hi: {
       sampleMark: 'नमूना: इस पत्र में दी गई चेतावनी असली नहीं है। इसे स्कूल को न भेजें।',
@@ -451,6 +454,7 @@ export const drafts = {
       sign: '{name} के अभिभावक',
       late: { subject: '{date} को {name} ({grade}) के देर से पहुँचने की सूचना', line: '{date} को {name} ({grade}) के विद्यालय पहुँचने में देरी होगी।{time}' },
       leave: { subject: '{name} ({grade}) के लिए {date} के अवकाश का अनुरोध', line: 'कृपया {name} ({grade}) को {date} के लिए अवकाश प्रदान करें।' },
+      ask: { subject: '{date} को {name} ({grade}) की उपस्थिति के संबंध में', line: 'हमें {date} को {name} ({grade}) की उपस्थिति व्यवस्था के बारे में आपसे पुष्टि करनी है।' },
     },
   },
 };

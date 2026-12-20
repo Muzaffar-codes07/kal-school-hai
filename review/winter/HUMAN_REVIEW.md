@@ -11,7 +11,7 @@ person. Every box below is for a person, and none is ticked. `second_reviewer` s
 - **LDK1-02, who it applies to, is still unresolved for Kendriya Vidyalayas.** They get no answer until that is settled.
 - **D56 still needs a personal source review by the owner of this dataset,** on the scanned page. Claude Code's reading doesn't count as one.
 - **42 of 42 means the instructions registered in `clauses.csv`.** It doesn't mean every instruction in all seven circulars, and it
-  doesn't mean that each one applies to every class. RJ1-07 is held back on purpose for some.
+  doesn't mean that each one applies to every class. RJ1-07, 09 and 10 are held back on purpose for some.
 - **Nothing here is approved by a person.** The Hindi isn't reviewed either.
 
 ## The seven originals
@@ -58,6 +58,45 @@ It isn't the owner's source review or a native speaker's review of the Hindi, so
 
 LDK1-02 and LDK1-03 quote the same sentence and are sent as two orders, so either can be traced or withdrawn alone.
 
+## Jaipur: who the uniform, the drop-off time and the gate time are for
+
+Read again from the page image on 20 December. Printed, each as a line of its own, with no class and no weekday:
+
+- RJ1-08: "Also kindly note, from Tuesday (28th Nov) onwards students have to wear winter uniform."
+- RJ1-09: "Parents are requested to drop their kids last by 8:25 AM."
+- RJ1-10: "School gate will close at 8:30 AM"
+
+The only hours printed are I to X (Monday to Friday 8:30 to 2:30, Saturday 8:30 to 12:30) and "Pre Primary Classes" (Monday to Friday 8:30
+to 12:30). The circular never mentions XI, XII, Nursery, LKG or UKG. The [CBSE record](https://saras.cbse.gov.in/SARAS/AffiliatedList/AfflicationDetails/1730830)
+shows the school as Senior Secondary, for a period that starts on 1 April 2025. That says nothing about 2023.
+
+SUPPORTED: the circular says it. INTERPRETED: a fair reading that a person has to confirm. UNKNOWN: not enough to say anything.
+
+| Instruction | Class | Day | Source support | What the parent gets | Reason |
+|---|---|---|---|---|---|
+| RJ1-08 uniform | I to X | Monday to Saturday | SUPPORTED | "If attending campus: Required" | "Students", with no exception, and school hours are printed |
+| RJ1-08 uniform | Pre Primary | Monday to Friday | SUPPORTED | Same | Same |
+| RJ1-08 uniform | Pre Primary | Saturday | INTERPRETED | Same | "Students" covers them if they come in. No Saturday hours are printed |
+| RJ1-08 uniform | XI, XII | Monday to Saturday | INTERPRETED | Same | "Students" covers them if the school has them |
+| RJ1-08 uniform | Nursery, LKG, UKG and other young classes | Monday to Saturday | INTERPRETED | Same | "Students" covers them. The class names aren't printed |
+| RJ1-09 drop-off 8:25 | I to X | Monday to Saturday | SUPPORTED | 8:25, as a request to families | The start is printed as 8:30 |
+| RJ1-09 drop-off 8:25 | Pre Primary | Monday to Friday | SUPPORTED | Same | Same |
+| RJ1-09 drop-off 8:25 | Pre Primary | Saturday | UNKNOWN | Nothing. Check with school | No start is printed, so 8:25 may not be their time |
+| RJ1-09 drop-off 8:25 | XI, XII | Monday to Saturday | UNKNOWN | Nothing. Check with school | Same |
+| RJ1-09 drop-off 8:25 | Nursery, LKG, UKG and other young classes | Monday to Saturday | UNKNOWN | Nothing. Check with school | It isn't printed that "Pre Primary" means them |
+| RJ1-10 gate 8:30 | I to X | Monday to Saturday | SUPPORTED | "Gate 8:30", apart from the lesson hours | The gate closes when their lessons start |
+| RJ1-10 gate 8:30 | Pre Primary | Monday to Friday | SUPPORTED | Same | Same |
+| RJ1-10 gate 8:30 | Pre Primary | Saturday | INTERPRETED | Held back. Check with school | True of the gate, but beside a class with no hours it looks like a timetable, and the API can't add "if attending" to a time |
+| RJ1-10 gate 8:30 | XI, XII | Monday to Saturday | INTERPRETED | Held back. Check with school | Same |
+| RJ1-10 gate 8:30 | Nursery, LKG, UKG and other young classes | Monday to Saturday | INTERPRETED | Held back. Check with school | Same |
+| All three | Every class | Sunday, and before 28 November 2023 | UNKNOWN | "Day not covered" | No Sunday hours are printed, and the notice starts on the 28th |
+
+None of these says that there is school on a given day. The answer stays "check with school" for every class.
+
+"What the parent gets" is the API's answer, with the uniform also in the phone helper. Tested on `b7b37c2`: the page's own code turns that
+answer into the stamp "Check with school" for every class. The page doesn't read v2 yet, and has no place for the uniform, the drop-off
+or the gate. The phone helper shows neither time, and has no "check with school" line of its own here.
+
 ## For a person to confirm
 
 - [ ] **Sources.** The seven originals say what `clauses.csv` says: quote, date, class, and rule or request.
@@ -71,8 +110,16 @@ LDK1-02 and LDK1-03 quote the same sentence and are sent as two orders, so eithe
       we don't assume which names that covers at this school.
 - [ ] **RJ1-07, what a family may do with it.** The line says how the school's buses run in general. It doesn't show that there is
       school that day, that this child has a seat, or when to be at the stop. For that the family has to ask the school.
-- [ ] **RJ1-08 to RJ1-10.** Winter uniform, drop-off by 8:25 and the gate at 8:30 also name no class. They are still shown to every class
-      from Monday to Saturday. Is that right for classes with no printed hours?
+- [ ] **RJ1-08, uniform.** "Students" means every student, also in a class the circular gives no hours for, and "if attending campus" is
+      enough of a limit.
+- [ ] **RJ1-08, Pre Primary.** The youngest classes have a winter uniform too. The circular makes no exception for them.
+- [ ] **RJ1-09, drop-off.** 8:25 is right for I to X from Monday to Saturday and Pre Primary from Monday to Friday, as a request and never as a
+      bus time. It is right to hold it back from everyone else.
+- [ ] **RJ1-10, gate.** Same classes and days. Held back where no hours are printed. That is a precaution. It doesn't say the gate works
+      differently for those classes.
+- [ ] **Jaipur, class names.** Does "Pre Primary Classes" cover Nursery, LKG and UKG at this school? If yes, they get the Pre Primary
+      hours, bus line, drop-off and gate time together.
+- [ ] **Jaipur, XI and XII.** Did the school have them in 2023-24? The circular never mentions them.
 - [ ] **LDK1-02.** X and XII only, for the dates of the break, and no claim that their school is open.
 - [ ] **LDK1-03.** It stands beside LDK1-02, and "check the timetable" is the right thing to tell these families.
 - [ ] **Kargil, Kendriya Vidyalayas.** Still unresolved: their own calendar has other dates, so nothing is shown for them.

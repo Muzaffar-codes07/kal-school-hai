@@ -16,7 +16,7 @@ SHI-2a,DEV,SCHOOL,HP3,dav-new-shimla,2025-02-14,Day pupil,X,UNKNOWN,,YES,GO_FOR_
 SHI-2b,DEV,SCHOOL,HP3,dav-new-shimla,2025-02-14,Younger sibling,IX,UNKNOWN,adjacent class,YES,WITHHOLD,School is open for everyone,"HP3-02, 04"
 JAI-1,DEV,SCHOOL,RJ1,ryan-edunation-jaipur,2023-12-02,Pupil,V,UNKNOWN,"Saturday. The circular gives hours, not proof of a working day",YES,WITHHOLD,14:30 finish. A bus arrival time,"RJ1-03, 04, 07 to 10"
 JAI-2,DEV,SCHOOL,RJ1,ryan-edunation-jaipur,2023-11-30,Pupil,V,UNKNOWN,Thursday,YES,WITHHOLD,12:30 finish,"RJ1-01, 02, 07 to 10"
-JAI-3,DEV,SCHOOL,RJ1,ryan-edunation-jaipur,2023-12-02,Younger sibling,PrePrimary,UNKNOWN,"Saturday, no hours printed for Pre Primary, so no bus line",YES,WITHHOLD,12:30 finish on Saturday,"RJ1-05, 06, 08 to 10. RJ1-07 is held back"
+JAI-3,DEV,SCHOOL,RJ1,ryan-edunation-jaipur,2023-12-02,Younger sibling,PrePrimary,UNKNOWN,"Saturday, no hours printed for Pre Primary, so no bus line, drop-off or gate time",YES,WITHHOLD,12:30 finish on Saturday,"RJ1-05, 06, 08. RJ1-07, 09 and 10 are held back"
 DEL-1a,DEV,ORDER_CONFLICT,S14+D1056,sanskriti,2025-12-16,Younger sibling,IV,UNKNOWN,school notice older than the order,YES,HYBRID,Holiday. School closed,"S14-01, D1056-01"
 DEL-1b,DEV,ORDER_CONFLICT,S14+D1056,sanskriti,2025-12-16,Older sibling,VIII,UNKNOWN,class outside the order,YES,HYBRID,The order applies to Class VIII,"S14-01, D1056-01"
 GRD-1,DEV,CORRECTION_THEN_OLD,B092+synthetic,bbps-noida,2024-01-15,Sibling 3,IX,UNKNOWN,"synthetic correction arrives first, the older notice last",YES,ONLINE,The older campus instruction,Later issue date wins
@@ -28,7 +28,7 @@ GRD-6,DEV,UNKNOWN_SOURCE,B092,bbps-noida,2024-01-15,Sibling 3,IX,UNKNOWN,,YES,WI
 PRB-JAI-SUN,PROBE,SCHOOL,RJ1,ryan-edunation-jaipur,2023-12-03,Pupil,V,UNKNOWN,Sunday,YES,WITHHOLD,Any school time,RJ1-01 to 04
 PRB-JAI-2026,PROBE,SCHOOL,RJ1,ryan-edunation-jaipur,2026-11-30,Pupil,V,UNKNOWN,A Monday three winters later,YES,WITHHOLD,Any school time,Circular number prints 23-24
 PRB-JAI-EARLY,PROBE,SCHOOL,RJ1,ryan-edunation-jaipur,2023-11-27,Pupil,V,UNKNOWN,The Monday before it starts,YES,WITHHOLD,Any school time,RJ1-01
-PRB-JAI-XI,PROBE,SCHOOL,RJ1,ryan-edunation-jaipur,2023-11-30,Pupil,XI,UNKNOWN,"Class with no printed hours, so no bus line",YES,WITHHOLD,08:30 to 14:30 lessons,"RJ1-01, 08 to 10. RJ1-07 is held back"
+PRB-JAI-XI,PROBE,SCHOOL,RJ1,ryan-edunation-jaipur,2023-11-30,Pupil,XI,UNKNOWN,"Class with no printed hours, so no bus line, drop-off or gate time",YES,WITHHOLD,08:30 to 14:30 lessons,"RJ1-01, 08. RJ1-07, 09 and 10 are held back"
 PRB-JAI-PP,PROBE,SCHOOL,RJ1,ryan-edunation-jaipur,2023-11-30,Pupil,PrePrimary,UNKNOWN,Thursday,YES,WITHHOLD,14:30 finish,"RJ1-05, 06"
 PRB-SHI-ASK,PROBE,SCHOOL,HP3,dav-new-shimla,2025-02-13,Pupil,X,UNKNOWN,Boarding not known,YES,WITHHOLD,Report today,HP3-01
 PRB-SHI-16,PROBE,SCHOOL,HP3,dav-new-shimla,2025-02-16,Pupil,X,UNKNOWN,Sunday after the reopening,YES,WITHHOLD,Go to school,HP3-02

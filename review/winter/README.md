@@ -63,7 +63,10 @@ All 42 family instructions reach a parent: 18 fit fully and 24 in part. It was 4
 - **RJ1-07**, "The School buses shall ply on their routes accordingly". The parent reads that buses follow the new
   hours and that stop times are unknown. No time, delay, route or trip is added, and it doesn't show that there is
   school or that a child uses a bus. **It is held back where the circular prints no hours:** XI, XII, and Pre Primary on
-  Saturday get no bus line, only "check with school". No day is printed for the buses: Monday to Saturday is our reading, like the other lines of that circular.
+  Saturday get no bus line, only "check with school". The 8:25 drop-off (RJ1-09) and the 8:30 gate (RJ1-10) are held back in
+  the same cases, as a precaution: we don't say the gate works differently for them. The winter uniform (RJ1-08) is not
+  held back: it says "students", and is shown as "if attending campus". No day is printed for any of the four: Monday to
+  Saturday is our reading. The matrix is in `HUMAN_REVIEW.md`.
 - **LDK1-02**, "this shall not apply to Class 10th and 12th students". It is sent beside LDK1-03 and doesn't replace it:
   X and XII are told that the break leaves them out, and to check the timetable. By itself it gives "check with school".
   If another order puts Class X on vacation, travel is hidden and the family is told to check both sources.
@@ -90,9 +93,9 @@ change one class, or only the morning bus, leave everything else as it was.
 disagree. Claude Code wrote the rows, the adapter and the expected answers, so they can share one mistake.
 
 **Covered isn't the same as confirmed.** 42 of 42 means each registered instruction reaches some parent, with the right
-classes. It doesn't mean it applies to every class, or that a person has confirmed it. RJ1-07 reaches I to X from Monday to
-Saturday and Pre Primary from Monday to Friday. The API gets it in two parts, `RJ1-07_1` and `RJ1-07_2`, because one fact
-holds one set of days.
+classes. It doesn't mean it applies to every class, or that a person has confirmed it. RJ1-07, 09 and 10 reach I to X from Monday to
+Saturday and Pre Primary from Monday to Friday. The API gets each in two parts, for example `RJ1-07_1` and `RJ1-07_2`, because
+one fact holds one set of days.
 
 **Our own check missed this.** The first version sent RJ1-07 to every class, and the expected answers had the same mistake, so
 the replay passed. The API side found it. The classes in `mappings.test.mjs` are now read off the circular, not off the register.

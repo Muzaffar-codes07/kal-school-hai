@@ -3,10 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { documentOf, entry, linesOf, loadApi, loadRegister, openCampus } from './adapter.mjs';
 
-const api = await loadApi(resolve(process.env.KSH_V2_CHECKOUT ?? fileURLToPath(new URL('../..', import.meta.url))));
+const checkout = resolve(process.env.KSH_V2_CHECKOUT ?? fileURLToPath(new URL('../..', import.meta.url)));
+const api = await loadApi(checkout);
 const skip = !api && !process.env.KSH_REQUIRE_REPLAY && 'this checkout has no contract from #117';
 const it = (name, fn) => test(name, { skip }, () => { assert.ok(api, 'no checkout with the winter contract'); return fn(); });
 const register = loadRegister();
@@ -44,30 +45,33 @@ it('RJ1-07 says the buses follow the new hours, and invents no trip, time, delay
 });
 
 // The whole answer, on the API and on the phone. Nothing about a bus may be left anywhere in it.
-it('a class with no printed hours that day gets no bus line at all: XI, XII, and Pre Primary on Saturday', async () => {
+it('a class with no printed hours that day gets no bus line and no clock time: XI, XII, and Pre Primary on Saturday', async () => {
   for (const [day, grade] of [[THURSDAY, 11], [THURSDAY, 12], [SATURDAY, 11], [SATURDAY, 12], [SATURDAY, 'PrePrimary']]) {
     const { answer, child, lines } = await jaipur(day, grade), who = `${grade} on ${day}`;
     assert.deepEqual(child.transport, { state: 'UNKNOWN', value: null, evidence: [] }, who);
     assert.deepEqual([child.action, child.lessons.state, child.pickupTime, child.journey, child.advice.showTravel], ['CHECK_SCHOOL', 'UNKNOWN', null, [], false], who);
-    assert.doesNotMatch(JSON.stringify(answer.data), /RJ1-07|FOLLOWS_NEW_HOURS/, who);
+    assert.doesNotMatch(JSON.stringify(answer.data), /RJ1-07|RJ1-09|RJ1-10|FOLLOWS_NEW_HOURS|\d\d:\d\d"/, who);
     assert.deepEqual(lines, {
       http: 200, revision: 1, asOf: '2023-11-24', action: 'CHECK_SCHOOL', lessons: 'UNKNOWN', transport: 'UNKNOWN', journey: [], pack: [], events: [], orders: [],
-      hours: ['GATE 08:30 CAMPUS STATED <RJ1-10>', 'REPORT 08:25 FAMILY_DROP_OFF REQUEST <RJ1-09>'],
-      packIfAttending: ['uniform Winter uniform REQUIRED <RJ1-08>'], authority: null, advice: 'UNKNOWN', travel: false,
+      hours: [], packIfAttending: ['uniform Winter uniform REQUIRED <RJ1-08>'], authority: null, advice: 'UNKNOWN', travel: false,
       device: ['If attending campus: Required • Winter uniform <RJ1-08>'],
     }, who);
     for (const direction of ['TO_SCHOOL', 'FROM_SCHOOL']) assert.doesNotMatch(JSON.stringify(api.nightBefore(child, { direction, attending: true })), /bus|stop time/i, who);
   }
 });
 
-it('every class and every day: a bus line exactly where the circular prints a start and an end', async () => {
+it('every class and every day: bus, drop-off and gate exactly where the circular prints hours, and the uniform for every student', async () => {
   const grades = [...PRINTED, 11, 12, 'Nursery', 'Prep', 'PS', 'PP', 'PrePrimary', 'LKG', 'UKG'];
   // Monday 4 to Saturday 9 December 2023. Read off the circular, not off the register.
   for (const [day, printed] of [['2023-12-04', [...PRINTED, 'PrePrimary']], ['2023-12-05', [...PRINTED, 'PrePrimary']], ['2023-12-06', [...PRINTED, 'PrePrimary']],
     ['2023-12-07', [...PRINTED, 'PrePrimary']], ['2023-12-08', [...PRINTED, 'PrePrimary']], ['2023-12-09', PRINTED]]) {
     const seen = [];
     for (const grade of grades) {
-      const { child } = await jaipur(day, grade), bus = busLines(child);
+      const { child } = await jaipur(day, grade), bus = busLines(child), who = `${grade} on ${day}`;
+      const times = child.hours.filter(h => ['REPORT', 'GATE'].includes(h.slot)).map(h => [h.slot, h.value, h.force, h.audience]).sort();
+      assert.deepEqual(times, printed.includes(grade) ? [['GATE', '08:30', 'STATED', 'CAMPUS'], ['REPORT', '08:25', 'REQUEST', 'FAMILY_DROP_OFF']] : [], who);
+      assert.deepEqual(child.conditionalPreparation.map(p => [p.value, p.obligation, p.condition, p.evidence]), [['Winter uniform', 'REQUIRED', 'IF_ATTENDING_CAMPUS', ['RJ1-08']]], who);
+      assert.deepEqual([child.action, child.lessons.state, child.preparation, child.pickupTime], ['CHECK_SCHOOL', 'UNKNOWN', [], null], who);
       assert.equal(bus.length, child.transport.state === 'KNOWN' ? 1 : 0);
       if (bus.length) {
         seen.push(grade);
@@ -95,6 +99,52 @@ it('the bus line follows the printed hours in the register, and nothing is borro
   assert.equal(await changed(later, THURSDAY, 5), 0, 'hours that start after the bus line do not cover it');
 });
 
+it('the drop-off request and the gate time stay apart, stay cited, and prove neither a bus nor a school day', async () => {
+  for (const [day, grade, part] of [[THURSDAY, 5, 1], [SATURDAY, 5, 1], [THURSDAY, 'PrePrimary', 2]]) {
+    const { campus, answer, child, lines } = await jaipur(day, grade);
+    const [gate, drop] = ['GATE', 'REPORT'].map(slot => child.hours.filter(h => h.slot === slot));
+    assert.deepEqual(gate.map(h => [h.value, h.force, h.audience, h.evidence]), [['08:30', 'STATED', 'CAMPUS', [`RJ1-10_${part}`]]]);
+    assert.deepEqual(drop.map(h => [h.value, h.force, h.audience, h.evidence]), [['08:25', 'REQUEST', 'FAMILY_DROP_OFF', [`RJ1-09_${part}`]]]);
+    assert.deepEqual([child.action, child.lessons.state, child.journey, child.pickupTime, child.advice.showTravel], ['CHECK_SCHOOL', 'UNKNOWN', [], null, false]);
+    // On the phone neither time turns into a bus time.
+    assert.doesNotMatch(lines.device.join(), /8:25|8:30/);
+    for (const [id, anchor] of [[`RJ1-09_${part}`, 'Closing lines'], [`RJ1-10_${part}`, 'Closing lines'], ['RJ1-08', 'Paragraph 5']]) {
+      const { http, data } = await campus.evidence(answer.data.revision, id);
+      assert.deepEqual([http, data.page, data.anchor, data.url, data.sourceDigest], [200, 1, anchor, source('RJ1').official_url, source('RJ1').sha256], id);
+    }
+  }
+});
+
+// The page reads v1 today. This is its own wording code, given the v2 answer. No browser is involved.
+it('the page says "Check with school" for every class, and adds no time, bus or school day where none is printed', async () => {
+  const { describeChild } = await import(pathToFileURL(resolve(checkout, 'web/view.js')));
+  for (const [day, grade] of [[THURSDAY, 5], [THURSDAY, 11], [THURSDAY, 12], [THURSDAY, 'Nursery'], [SATURDAY, 'PrePrimary'], [SATURDAY, 11]]) {
+    const { child, lines } = await jaipur(day, grade), who = `${grade} on ${day}`;
+    const view = describeChild(child, { ref: child.ref, name: 'Asha', grade, lessonScheduled: 'YES', exam: { kind: 'UNIT', originalDate: day, scheduled: 'NO' } });
+    assert.equal(view.stamp, 'Check with school', who);
+    assert.match(view.next, /Check with the school before deciding/, who);
+    assert.doesNotMatch(JSON.stringify(view), /8:25|8:30/, who);
+    if (grade !== 5) assert.equal(view.facts.find(f => f.key === 'transport').text, 'Not stated in the notices', who);
+    // Not a gap we hide: the phone helper has no such line here.
+    assert.doesNotMatch(lines.device.join(), /check with school/i, who);
+  }
+});
+
+it('drop-off and gate need a printed start, and are not borrowed from another class or day', async () => {
+  const times = async (change, day, grade) => {
+    const copy = structuredClone(register);
+    change(copy);
+    const { child } = await jaipur(day, grade, undefined, documentOf(copy, 'RJ1', JAIPUR));
+    assert.equal(child.conditionalPreparation.length, 1, 'the uniform never depends on printed hours');
+    return child.hours.filter(h => ['REPORT', 'GATE'].includes(h.slot)).length;
+  };
+  const without = (...ids) => r => { r.clauses = r.clauses.filter(c => !ids.includes(c.clause_id)); };
+  assert.deepEqual([await times(without(), SATURDAY, 5), await times(without('RJ1-03'), SATURDAY, 5), await times(without('RJ1-03'), THURSDAY, 5)], [2, 0, 2]);
+  assert.deepEqual([await times(without('RJ1-05'), THURSDAY, 'PrePrimary'), await times(without('RJ1-06'), THURSDAY, 'PrePrimary')], [0, 2]);
+  const upTo = value => r => { r.clauses.find(c => c.clause_id === 'RJ1-01').grade_or_group = value; };
+  assert.deepEqual([await times(upTo('I-XI'), THURSDAY, 11), await times(upTo('I-XI'), THURSDAY, 12), await times(upTo('I-IX'), THURSDAY, 10)], [2, 0, 0]);
+});
+
 it('siblings asked together each get the answer for their own class', async () => {
   const bus = `Bus schedule: ${BUS}`, uniform = 'If attending campus: Required • Winter uniform <RJ1-08>';
   for (const [day, want] of [
@@ -106,6 +156,7 @@ it('siblings asked together each get the answer for their own class', async () =
     for (const [i, [grade, ...line]] of want.entries()) {
       const lines = linesOf(api, { http, data: { ...data, children: [data.children[i]] } }, 'UNKNOWN');
       assert.deepEqual(lines.device, [...line, uniform], `${grade} on ${day}`);
+      assert.equal(lines.hours.filter(l => /^(GATE|REPORT)/.test(l)).length, line.length ? 2 : 0, `${grade} on ${day}`);
       assert.deepEqual(lines, (await jaipur(day, grade)).lines, `${grade} on ${day}, asked alone`);
     }
   }
@@ -122,6 +173,10 @@ it('RJ1-07 sends nobody to a bus when a later notice says there is no school', a
   for (const value of ['HOLIDAY', 'ONLINE']) {
     const { child } = await jaipur(THURSDAY, 5, lessons(THURSDAY, value));
     assert.deepEqual([child.advice.showTravel, busLines(child)], [false, []], value);
+  }
+  for (const value of ['HOLIDAY', 'ONLINE']) {
+    const { child } = await jaipur(THURSDAY, 5, lessons(THURSDAY, value));
+    assert.deepEqual([child.hours, child.conditionalPreparation ?? [], child.preparation], [[], [], []], `${value}: no time to be there, nothing to wear`);
   }
   // With lessons on campus the line stays, and is still not a trip.
   const { child } = await jaipur(THURSDAY, 5, lessons(THURSDAY, 'IN_PERSON'));

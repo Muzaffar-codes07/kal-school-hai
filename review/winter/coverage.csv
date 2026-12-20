@@ -34,8 +34,8 @@ RJ1-05,family,lesson_start,PRB-JAI-PP,yes,yes,SCENARIO
 RJ1-06,family,lesson_end,PRB-JAI-PP,yes,yes,SCENARIO
 RJ1-07,family,bus_schedule,JAI-1 JAI-2 PRB-JAI-PP,yes,yes,SCENARIO
 RJ1-08,family,uniform,JAI-1 JAI-2 JAI-3 PRB-JAI-XI PRB-JAI-PP,yes,yes,SCENARIO
-RJ1-09,family,requested_arrival,JAI-1 JAI-2 JAI-3 PRB-JAI-XI PRB-JAI-PP,yes,yes,SCENARIO
-RJ1-10,family,gate_close,JAI-1 JAI-2 JAI-3 PRB-JAI-XI PRB-JAI-PP,yes,yes,SCENARIO
+RJ1-09,family,requested_arrival,JAI-1 JAI-2 PRB-JAI-PP,yes,yes,SCENARIO
+RJ1-10,family,gate_close,JAI-1 JAI-2 PRB-JAI-PP,yes,yes,SCENARIO
 S14-01,family,lessons,DEL-1a DEL-1b,yes,yes,SCENARIO
 S14-02,family,lessons,,yes,yes,ALONE_ONLY
 D1056-01,family,physical_classes,DEL-1a PRB-DEL-1056 PRB-OPEN-ORDER,yes,yes,SCENARIO

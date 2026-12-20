@@ -58,6 +58,12 @@ old order had ended.
    that those families saw it too. The adapter now sends it only for a class and day with a printed start and end, so this
    needs no change in the API. `HOLD` isn't used for the rest: it comes out as `CONFLICT`, and the circular doesn't
    contradict itself. For Vedanshu to decide: the API still accepts `FOLLOWS_NEW_HOURS` without any hours. Should it?
+6. **A gate time for a class with no printed hours.** "School gate will close at 8:30 AM" is true of the gate for everybody, but in
+   `hours` it reads like that child's timetable. `preparation` has `IF_ATTENDING_CAMPUS`; `hours` has nothing like it. We hold the
+   gate time back for those classes. Later, could `hours` carry the same condition? Not needed for the submission.
+7. **What the page can show.** The page reads v1. Its own code, given these answers, shows "Check with school", but has no place for
+   `hours` or `conditionalPreparation`, and prints `FOLLOWS_NEW_HOURS` as it is. The phone helper has the uniform and the bus line, but
+   not `hours`, and no "check with school" line of its own here. A screen for v2 (#71) needs all four.
 
 ## Where each kind of instruction stands
 

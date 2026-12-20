@@ -86,12 +86,14 @@ const endOf = (c, s) => c.effective_through || s.reviewed_through;
 
 const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
 const daysOf = c => (c.weekdays ? listOf(c.weekdays).map(Number) : EVERY_DAY);
-// "The buses follow the new hours" means nothing for a class and day the notice prints no hours for. So the line is
-// sent only where that same notice prints both a start and an end. One part for each set of days; none means not sent.
+// These lines name no class, and mean nothing for a class and day the notice prints no hours for. So each is sent only
+// where that same notice prints what it depends on. A uniform isn't here: "students" needs no hours to make sense.
+const NEEDS = { bus_schedule: ['lesson_start', 'lesson_end'], requested_arrival: ['lesson_start'], gate_close: ['lesson_start'] };
+// One part for each set of days; none means not sent.
 function whereHoursArePrinted(register, c, s) {
   const printed = (topic, grade, day) => register.clauses.some(h => h.source_id === c.source_id && h.audience !== 'staff' && h.topic === topic
     && classes(h.grade_or_group).grades.includes(grade) && daysOf(h).includes(day) && h.effective_from <= c.effective_from && endOf(h, s) >= endOf(c, s));
-  const parts = Map.groupBy(classes(c.grade_or_group).grades, grade => daysOf(c).filter(day => printed('lesson_start', grade, day) && printed('lesson_end', grade, day)).join());
+  const parts = Map.groupBy(classes(c.grade_or_group).grades, grade => daysOf(c).filter(day => NEEDS[c.topic].every(topic => printed(topic, grade, day))).join());
   parts.delete('');
   return [...parts].map(([days, grades], i) => ({ id: parts.size > 1 ? `${c.clause_id}_${i + 1}` : c.clause_id, grades, weekdays: listOf(days).map(Number) }));
 }
@@ -108,7 +110,7 @@ export function documentOf(register, sourceId, schoolId) {
       page: Number(c.page), anchor: c.printed_anchor, from: c.effective_from, through: endOf(c, s),
       ...(c.weekdays ? { weekdays: daysOf(c) } : {}), ...FACT[c.topic](c),
     };
-    return c.topic === 'bus_schedule' ? whereHoursArePrinted(register, c, s).map(part => ({ ...fact, ...part })) : [fact];
+    return NEEDS[c.topic] ? whereHoursArePrinted(register, c, s).map(part => ({ ...fact, ...part })) : [fact];
   });
   return entry(sourceId, s.official_url, s.sha256, issued, facts,
     s.academic_from ? { academicPeriod: { from: s.academic_from, through: s.academic_through } } : {});

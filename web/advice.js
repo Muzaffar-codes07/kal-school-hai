@@ -46,7 +46,12 @@ export function collectFeeds(feeds, { day, now, sources = {} } = {}) {
       if (ahead && it.date !== day && !it.retracts) continue; // today's news isn't about a later day
       if (typeof it.retracts === 'string') { items.push({ retracts: `${feed.source}:${it.retracts}` }); continue; }
       if (typeof it.headline !== 'string' || !it.headline.trim() || !copy.advice.scopes[it.scope]) continue;
-      items.push({ ...it, key: `${feed.source}:${it.id}`, source: feed.source, kind: src.kind, ttl: src.ttl, hosts: src.hosts });
+      // Only what holds for the plan day goes on to the same-story check, so another day's copy
+      // or an expired one can never stand in for, and hide, a current item (#96 review).
+      if (it.date && it.date !== day) continue;
+      const until = TIME.test(it.until ?? '') ? it.until : hhmm(Math.min(minutes(it.at) + src.ttl, 23 * 60 + 59));
+      if (until <= it.at || (clock && clock.date === day && clock.time >= until)) continue;
+      items.push({ ...it, until, key: `${feed.source}:${it.id}`, source: feed.source, kind: src.kind, hosts: src.hosts });
     }
   }
   const gone = new Set(items.filter(i => i.retracts).map(i => i.retracts));
@@ -61,7 +66,7 @@ export function collectFeeds(feeds, { day, now, sources = {} } = {}) {
     id: it.key,
     issuer: it.source,
     at: it.at,
-    until: TIME.test(it.until ?? '') ? it.until : hhmm(Math.min(minutes(it.at) + it.ttl, 23 * 60 + 59)),
+    until: it.until,
     date: it.date,
     headline: it.headline.replace(/\s+/g, ' ').trim().slice(0, 160),
     kind: it.kind,

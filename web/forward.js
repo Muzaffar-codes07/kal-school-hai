@@ -10,6 +10,7 @@ import { h } from './dom.js';
 
 const MAX_BYTES = 20 * 1024 * 1024;
 
+const SHA256 = /^[0-9a-f]{64}$/;
 export async function fingerprint(buffer) {
   const digest = await globalThis.crypto.subtle.digest('SHA-256', buffer);
   return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -43,6 +44,9 @@ export function checkForward(file, { index, plan, pupils, schoolId, stale = fals
   if (stale || !plan) return unable('offline');
   if (!index || !Array.isArray(index.notices) || index.revision !== plan.revision) return unable('noIndex');
   if (typeof file?.digest !== 'string' || !file.digest) return unable('noCrypto');
+  // A file is compared only against verified fingerprints. If any notice on the list lacks one,
+  // nothing can be said about a match or a mismatch (#96 review).
+  if (index.notices.length === 0 || !index.notices.every(n => SHA256.test(n.digest ?? ''))) return unable('noDigests');
   const notice = index.notices.find(n => typeof n.digest === 'string' && n.digest === file.digest);
   if (!notice) {
     const named = index.notices.find(n => n.file && n.file === file.name);

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { addReason, cleanReason, composeDraft, suggestReasons } from './drafts.js';
+import { addReason, cleanReason, composeDraft, draftClock, suggestReasons } from './drafts.js';
 
 const kabir = { name: 'Kabir', grade: 8, day: '2026-01-21' };
 
@@ -40,10 +40,28 @@ test('a draft asks; it never says the school has agreed (#69)', () => {
 test('Hindi drafts use the Hindi date, class and sign-off, and the Hindi full stop (#69)', () => {
   const late = composeDraft({ ...kabir, kind: 'late', lang: 'hi', time: '08:30', reason: 'बारिश' });
   assert.match(late.text, /^विषय: बुधवार, 21 जनवरी 2026 को Kabir \(कक्षा 8\) के देर से पहुँचने की सूचना/);
-  assert.match(late.body, /विद्यालय पहुँचने में देरी होगी, लगभग 8:30\u00a0am तक।/);
+  assert.match(late.body, /विद्यालय पहुँचने में देरी होगी। पहुँचने का अनुमानित समय: सुबह 8:30 बजे।\n/);
+  assert.match(composeDraft({ ...kabir, kind: 'late', lang: 'hi' }).body, /पहुँचने में देरी होगी।\n\nधन्यवाद/);
   assert.match(late.body, /\nकारण: बारिश।\n/);
   assert.match(late.body, /धन्यवाद,\nKabir के अभिभावक$/);
-  assert.match(composeDraft({ ...kabir, kind: 'leave', lang: 'hi' }).body, /कृपया बुधवार, 21 जनवरी 2026 को Kabir \(कक्षा 8\) को अवकाश प्रदान करें।/);
+  assert.match(composeDraft({ ...kabir, kind: 'leave', lang: 'hi' }).body, /कृपया Kabir \(कक्षा 8\) को बुधवार, 21 जनवरी 2026 के लिए अवकाश प्रदान करें।/);
+});
+
+test('Hindi drafts never guess a child’s gender, and name no real agency for a sample alert (#60, #69)', () => {
+  const items = suggestReasons({ ...planChild('M'), transport: fact('SUSPENDED') }, { name: 'Mira', asOf: after.asOf, lang: 'hi' }).items;
+  const letters = items.flatMap(i => ['late', 'leave'].map(kind => composeDraft({ name: 'Mira', grade: 4, day: after.day, kind, lang: 'hi', time: '08:30', reason: i.text }).text));
+  for (const text of letters) {
+    assert.doesNotMatch(text, /Mira[^।\n]*(?:ेंगे|ेंगी|ेगा|ेगी|ूँगा|ूँगी)/);
+    assert.doesNotMatch(text, /मौसम विभाग|\b[ap]m\b/);
+  }
+});
+
+test('draft times read naturally in each language', () => {
+  assert.equal(draftClock('08:30', 'en'), '8:30\u00a0am');
+  assert.deepEqual(['00:05', '03:59', '04:00', '11:59', '12:00', '15:59', '16:00', '19:59', '20:00'].map(t => draftClock(t, 'hi')), [
+    'रात 12:05 बजे', 'रात 3:59 बजे', 'सुबह 4:00 बजे', 'सुबह 11:59 बजे', 'दोपहर 12:00 बजे',
+    'दोपहर 3:59 बजे', 'शाम 4:00 बजे', 'शाम 7:59 बजे', 'रात 8:00 बजे']);
+  assert.equal(draftClock('8.30', 'hi'), null);
 });
 
 test('the drafts module never puts a draft in a URL, a log or storage (#69, #64)', () => {
@@ -84,7 +102,7 @@ test('buses not running is offered for either draft; a closed campus needs no no
 test('suggested reasons in Hindi, and none mentions health', () => {
   const hi = suggestReasons({ ...planChild('M'), transport: fact('SUSPENDED') }, { name: 'Mira', asOf: after.asOf, lang: 'hi' });
   assert.match(hi.items[0].text, /^इस दिन स्कूल बसें नहीं चल रही हैं \(विद्यालय की सूचना, .+20 .+\)$/);
-  assert.match(hi.items.find(i => i.id === 'fog').text, /^क्षेत्र में घने कोहरे की चेतावनी है \(मौसम विभाग, 7:10\u00a0am\)$/);
+  assert.match(hi.items.find(i => i.id === 'fog').text, /^क्षेत्र में घने कोहरे की चेतावनी है \(मौसम सेवा, सुबह 7:10 बजे\)$/);
   for (const lang of ['en', 'hi']) {
     const all = suggestReasons({ ...planChild('M'), transport: fact('SUSPENDED') }, { name: 'Mira', asOf: after.asOf, lang }).items.map(i => i.text).join(' ');
     assert.doesNotMatch(all, /\b(ill|sick|fever|doctor|medical)\b|बीमार|डॉक्टर/i);

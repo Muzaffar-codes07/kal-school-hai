@@ -18,6 +18,15 @@ const hindiDate = day => new Intl.DateTimeFormat('hi-IN', {
   weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
 }).format(new Date(`${day}T00:00:00Z`));
 
+// HH:MM in the draft's language, or null when malformed.
+export function draftClock(hhmm, lang) {
+  const at = clock12(hhmm);
+  if (!at || lang !== 'hi') return at;
+  const hour = Number(hhmm.slice(0, 2));
+  const part = hour < 4 || hour >= 20 ? 'night' : hour < 12 ? 'morning' : hour < 16 ? 'noon' : 'evening';
+  return fill(copy.drafts.templates.hi.clock[part], { time: at.split('\u00a0')[0] });
+}
+
 // The reason is whatever the parent typed or said, on one line, capped. Nothing is added to it.
 export const cleanReason = reason => String(reason ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_REASON);
 
@@ -27,7 +36,7 @@ export function composeDraft({ kind, lang, name, grade, day, time, reason }) {
   const l = LANGS.includes(lang) ? lang : 'en';
   const t = copy.drafts.templates[l];
   const why = cleanReason(reason);
-  const at = k === 'late' ? clock12(time) : null;
+  const at = k === 'late' ? draftClock(time, l) : null;
   const vars = {
     name,
     grade: l === 'hi' ? fill(t.grade, { grade }) : classLabel(grade),
@@ -78,7 +87,7 @@ export function suggestReasons(child, { name, asOf, lang = 'en', advice = sample
   if (known(child?.lessons, 'HYBRID')) items.push({ id: 'hybrid', kind: 'leave', text: line('hybridOnline', school), sample: false });
   for (const alert of Array.isArray(advice) ? advice : []) {
     if (!r[alert?.reason] || !r.issuers[alert.issuer] || !clock12(alert.at)) continue;
-    const source = fill(r.area, { issuer: r.issuers[alert.issuer], time: clock12(alert.at) });
+    const source = fill(r.area, { issuer: r.issuers[alert.issuer], time: draftClock(alert.at, lang) });
     items.push({ id: alert.id, kind: KINDS.includes(alert.kind) ? alert.kind : null, text: line(alert.reason, source), sample: true });
   }
   return { closed: false, items };

@@ -407,12 +407,14 @@ export const drafts = {
     },
     hi: {
       busesSuspended: 'इस दिन स्कूल बसें नहीं चल रही हैं',
-      hybridOnline: 'इस दिन कक्षाएँ हाइब्रिड मोड में हैं, इसलिए {name} ऑनलाइन जुड़ेंगे',
+      // Nothing here may depend on whether the child is a boy or a girl: the app never asks (B).
+      hybridOnline: 'इस दिन कक्षाएँ हाइब्रिड मोड में हैं, इसलिए {name} की पढ़ाई ऑनलाइन होगी',
       fog: 'क्षेत्र में घने कोहरे की चेतावनी है',
-      roadClosed: 'हमारे सामान्य रास्ते पर एक सड़क बंद है',
+      roadClosed: 'हमारे रोज़ के रास्ते की एक सड़क बंद है',
       school: 'विद्यालय की सूचना, {date}',
       area: '{issuer}, {time}',
-      issuers: { weatherService: 'मौसम विभाग', trafficPolice: 'यातायात पुलिस' },
+      // Not 'मौसम विभाग': readers take that as the real IMD, and these issuers are generic (B).
+      issuers: { weatherService: 'मौसम सेवा', trafficPolice: 'यातायात पुलिस' },
       withSource: '{reason} ({source})',
     },
   },
@@ -431,13 +433,15 @@ export const drafts = {
     hi: {
       subjectLabel: 'विषय:',
       grade: 'कक्षा {grade}',
-      time: ', लगभग {time} तक',
+      time: ' पहुँचने का अनुमानित समय: {time}।',
+      // Parts of the day, so a letter says सुबह 8:30 बजे and not 8:30 am.
+      clock: { morning: 'सुबह {time} बजे', noon: 'दोपहर {time} बजे', evening: 'शाम {time} बजे', night: 'रात {time} बजे' },
       greet: 'आदरणीय कक्षा अध्यापक/अध्यापिका जी,',
       reason: 'कारण: {reason}',
       thanks: 'धन्यवाद,',
       sign: '{name} के अभिभावक',
-      late: { subject: '{date} को {name} ({grade}) के देर से पहुँचने की सूचना', line: '{date} को {name} ({grade}) के विद्यालय पहुँचने में देरी होगी{time}।' },
-      leave: { subject: '{date} को {name} ({grade}) के लिए अवकाश का अनुरोध', line: 'कृपया {date} को {name} ({grade}) को अवकाश प्रदान करें।' },
+      late: { subject: '{date} को {name} ({grade}) के देर से पहुँचने की सूचना', line: '{date} को {name} ({grade}) के विद्यालय पहुँचने में देरी होगी।{time}' },
+      leave: { subject: '{name} ({grade}) के लिए {date} के अवकाश का अनुरोध', line: 'कृपया {name} ({grade}) को {date} के लिए अवकाश प्रदान करें।' },
     },
   },
 };

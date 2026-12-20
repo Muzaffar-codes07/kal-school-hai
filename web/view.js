@@ -50,6 +50,7 @@ export function validatePlan(plan, request, schoolId) {
     && plan.day === request.day
     && Number.isInteger(plan.revision) && plan.revision >= 0
     && Array.isArray(plan.children)
+    && plan.children.length === request.children.length
     && request.children.every(c => plan.children.some(p => p?.ref === c.ref && typeof p.action === 'string'));
   if (!ok) throw new ApiError('BAD_RESPONSE');
   return plan;
@@ -325,7 +326,7 @@ export function describeWidget(plan, views, seen = {}, todo = {}, phases = {}, m
 // The widget page with details hidden (#76): no names, counts or answers, so nothing about a
 // child shows on a screen others can see. It says only whether a change is waiting.
 export function describeGenericWidget(widget, { stale = null, closed = false } = {}) {
-  const update = widget.children.some(child => child.changes.length > 0);
+  const update = widget.children.some(child => child.changes.length > 0 || child.state?.urgent);
   // Still said plainly in private mode (#73): it couldn't check, or a campus is closed.
   // Neither says whose.
   const line = stale ? fill(copy.privacy.stale, { age: stale })

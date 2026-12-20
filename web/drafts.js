@@ -156,7 +156,7 @@ export function switchReasons(current, from, to, lang) {
 const speechApi = () => globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition || null;
 
 // pupil: family.js entry. day: the plan day. child: the plan's entry for this child.
-export function renderDrafts(pupil, day, { child = null, asOf = null } = {}) {
+export function renderDrafts(pupil, day, { child = null, asOf = null, advice = sampleAdvice } = {}) {
   const c = copy.drafts;
   const id = `draft-${pupil.ref}`;
   const state = { kind: 'late', lang: 'en', edited: false, tapped: false, builtFor: '' };
@@ -180,7 +180,7 @@ export function renderDrafts(pupil, day, { child = null, asOf = null } = {}) {
   // Leave. An edited letter isn't rewritten, so its reason waits until the parent starts again.
   const dropQuestion = () => {
     if (state.edited || state.kind === 'ask') return;
-    const questions = LANGS.flatMap(lang => suggestReasons(child, { name: pupil.name, asOf, lang }).items).filter(i => i.kind === 'ask');
+    const questions = LANGS.flatMap(lang => suggestReasons(child, { name: pupil.name, asOf, advice, lang }).items).filter(i => i.kind === 'ask');
     reason.value = withoutReasons(reason.value, questions);
   };
 
@@ -255,7 +255,7 @@ export function renderDrafts(pupil, day, { child = null, asOf = null } = {}) {
   // One tap adds a known reason (and suggests Late or Leave); the parent can still edit or switch.
   const suggestions = h('div', { class: 'draft-suggest' });
   const showSuggestions = () => {
-    const { closed, items } = suggestReasons(child, { name: pupil.name, asOf, lang: state.lang });
+    const { closed, items } = suggestReasons(child, { name: pupil.name, asOf, advice, lang: state.lang });
     offered = items;
     suggestions.replaceChildren(...(closed ? [h('p', { class: 'hint' }, c.closedNote)] : items.length === 0 ? [] : [
       h('p', { class: 'draft-suggest-head' }, c.suggestHeading, h('span', { class: 'hint' }, ` ${c.suggestHint}`)),

@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#121212">
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- Fonts load without holding up the page: a pending stylesheet stops every script from
@@ -17,6 +18,9 @@
   <script type="module" src="app.js"></script>
   <!-- Every module app.js imports, fetched at once rather than one import level at a time.
        web/preload.test.mjs keeps this list in step with the imports. -->
+  <link rel="modulepreload" href="status.js">
+  <link rel="modulepreload" href="day.js">
+  <link rel="modulepreload" href="household.js">
   <link rel="modulepreload" href="config.js">
   <link rel="modulepreload" href="family.js">
   <link rel="modulepreload" href="copy.js">
@@ -27,7 +31,6 @@
   <link rel="modulepreload" href="copy-drafts.js">
   <link rel="modulepreload" href="final.js">
   <link rel="modulepreload" href="settings.js">
-  <link rel="modulepreload" href="status.js">
   <link rel="modulepreload" href="copy-status.js">
   <link rel="modulepreload" href="nextday.js">
   <link rel="modulepreload" href="hindi.js">
@@ -35,6 +38,7 @@
   <link rel="modulepreload" href="view.js">
   <link rel="modulepreload" href="dom.js">
   <link rel="modulepreload" href="calendar.js">
+  <link rel="modulepreload" href="outlook.js">
   <link rel="modulepreload" href="api.js">
   <link rel="modulepreload" href="store.js">
   <link rel="modulepreload" href="prepare.js">
@@ -46,7 +50,10 @@
   <link rel="modulepreload" href="season.js">
   <link rel="modulepreload" href="map.js">
   <link rel="modulepreload" href="widget.js">
+  <link rel="modulepreload" href="home.js">
   <link rel="modulepreload" href="why.js">
+  <link rel="modulepreload" href="context.js">
+  <link rel="modulepreload" href="copy-context.js">
 </head>
 <body>
   <a class="skip" href="#view-title">Skip to the plan</a>
@@ -60,7 +67,7 @@
     <div class="stage">
       <header class="top">
         <p class="brand"><img class="brand-logo" src="img/logo.svg" alt="" width="28" height="28">Kal School Hai? <small lang="hi">कल स्कूल है?</small></p>
-        <p class="tape">Historical replay · fictional family</p>
+        <p class="tape">Fictional family · Jan 2026 replay</p>
         <button id="bell" class="bell" type="button" aria-label="Notifications" hidden>
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span id="bell-count" class="bell-count" hidden></span>
@@ -98,6 +105,18 @@
         </button>
       </div>
       <div id="inbox-body"></div>
+    </div>
+  </dialog>
+
+  <dialog id="context" class="sheet" aria-labelledby="context-title">
+    <div class="sheet-inner">
+      <div class="sheet-head">
+        <h2 id="context-title">How we decided</h2>
+        <button class="close" type="button" aria-label="Close" data-close>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div id="context-body"></div>
     </div>
   </dialog>
 

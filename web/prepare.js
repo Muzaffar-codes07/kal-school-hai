@@ -150,7 +150,17 @@ const renderLeg = leg => h('div', { class: 'leg' },
         road.onRoute === 'no' && h('span', { class: 'row-note' }, copy.travel.offRoute),
         h('span', { class: 'row-note' }, `${road.source} · ${road.when}`))))));
 
-export function renderPrepare(view, extra, { day, keys, site, trip = null, now, stale = false }) {
+// Dated reports are history, never a replacement for the school's travel guidance.
+export function travelHistory(state) {
+  const events = state?.history.filter(e => ['transport', 'pickup', 'journey', 'route'].includes(e.group)) ?? [];
+  return h('div', { class: 'travel-history', hidden: !events.length },
+    h('h3', {}, 'Journey reports · latest first'),
+    h('ol', {}, events.map(e => h('li', {},
+      h('strong', {}, e.label), ' · ', clock12(schoolClock(new Date(e.time)).time),
+      h('span', { class: 'muted small' }, ' · ', e.source)))));
+}
+
+export function renderPrepare(view, extra, { day, keys, site, trip = null, now, stale = false, state, local = false }) {
   const mineAll = () => storedMap(keys.mine);
   const saveMine = list => store.set(keys.mine, { ...mineAll(), [view.ref]: list });
   const read = () => describePrepare(view, extra, { day, ticks: storedMap(keys.ticks), mine: mineAll()[view.ref], way: storedMap(keys.way)[view.ref], trip, now, stale, route: keys.route ? storedMap(keys.route)[view.ref] ?? '' : '' });
@@ -189,9 +199,16 @@ export function renderPrepare(view, extra, { day, keys, site, trip = null, now, 
   };
   drawMine();
 
+  const routeSummary = h('span', { class: 'muted small' });
   const rows = h('div', {});
   const drawRows = () => {
     const cur = read();
+    const roads = cur.trip?.legs.flatMap(leg => leg.roads) ?? [];
+    const match = roads.find(road => road.onRoute === 'yes');
+    routeSummary.textContent = cur.trip?.note ? 'Check with school'
+      : match ? (match.sample ? 'Sample · ' : '') + 'Road alert on your route'
+      : roads.length ? (roads.every(r => r.sample) ? 'Sample · ' : '') + 'Road update'
+      : cur.way ? copy.prepare.ways[cur.way] : 'Getting there';
     rows.replaceChildren(...[
       h('dl', { class: 'rows' }, cur.travel.map(row => h('div', {},
         h('dt', {}, row.label),
@@ -230,31 +247,36 @@ export function renderPrepare(view, extra, { day, keys, site, trip = null, now, 
     h('p', { class: 'muted small', id: `${routeId}-note` }, copy.travel.routeNote),
     routeStatus);
 
-  return h('section', { class: 'prepare', 'aria-labelledby': 'prep-title' },
-    h('h2', { id: 'prep-title' }, copy.prepare.heading, ' ', h('span', { class: 'h-date' }, formatDate(day, 'short'))),
-    h('div', { class: 'prep-block' },
-      h('h3', {}, copy.prepare.bring, ' ', prep.bring.length > 0 && sampleChip()),
-      prep.lead && h('p', { class: 'muted' }, prep.lead),
-      prep.bring.length > 0 && h('ul', { class: 'checks' }, prep.bring.map(item => check(item, tick(item.id))))),
-    h('div', { class: 'prep-block' },
-      h('h3', {}, copy.prepare.mine),
-      h('p', { class: 'muted small' }, copy.prepare.mineNote),
-      mineList,
-      h('form', { class: 'prep-add', onsubmit: event => { event.preventDefault(); add(); } },
-        input, h('button', { type: 'submit', class: 'btn small' }, copy.prepare.add)),
-      status),
-    prep.getting && h('div', { class: 'prep-block' },
-      h('h3', {}, copy.prepare.travel),
-      !prep.trip?.denied && [
-        h('label', { for: wayId }, fill(copy.prepare.wayLabel, { name: view.name })),
-        waySelect,
-        h('p', { class: 'muted small' }, copy.prepare.wayNote),
-        keys.route && routeInput()],
-      rows),
-    h('div', { class: 'prep-block' },
-      h('h3', {}, copy.prepare.ask),
-      h('p', {}, copy.prepare.askText, ' ',
-        h('a', { href: site, target: '_blank', rel: 'noopener noreferrer' }, copy.prepare.site, h('span', { 'aria-hidden': 'true' }, ' ↗')))),
-    h('p', { class: 'cal-note' }, copy.prepare.sampleNote),
+  return h('section', { class: 'prepare', 'data-tone': view.tone, 'aria-label': 'Travel and preparation' },
+    (prep.getting || local) && h('details', { class: 'travel-panel', open: prep.trip?.denied || prep.trip?.legs.some(leg => leg.roads.some(road => road.onRoute === 'yes')) },
+      h('summary', {}, 'Route & transport', routeSummary),
+      h('div', { class: 'prep-block' },
+        travelHistory(state),
+        local && !prep.getting && h('p', { class: 'muted small' }, 'Usual route only. Check school instructions before leaving.'),
+        !prep.trip?.denied && [
+          h('label', { for: wayId }, fill(copy.prepare.wayLabel, { name: view.name })),
+          waySelect,
+          h('p', { class: 'muted small' }, local ? 'Saved on this device. Enter bus or pickup changes under Record an update.' : copy.prepare.wayNote),
+          keys.route && routeInput()],
+        rows,
+        !prep.trip?.denied && h('p', { class: 'muted small' }, 'No live traffic, map or arrival estimate. Confirm changes with your transport provider.'))),
+    h('details', { class: 'checklist' },
+      h('summary', { id: 'prep-title' }, copy.prepare.heading, ' ', h('span', { class: 'h-date' }, formatDate(day, 'short'))),
+      h('div', { class: 'prep-block' },
+        h('h3', {}, copy.prepare.bring, ' ', prep.bring.length > 0 && sampleChip()),
+        prep.lead && h('p', { class: 'muted' }, prep.lead),
+        prep.bring.length > 0 && h('ul', { class: 'checks' }, prep.bring.map(item => check(item, tick(item.id))))),
+      h('div', { class: 'prep-block' },
+        h('h3', {}, copy.prepare.mine),
+        h('p', { class: 'muted small' }, copy.prepare.mineNote),
+        mineList,
+        h('form', { class: 'prep-add', onsubmit: event => { event.preventDefault(); add(); } },
+          input, h('button', { type: 'submit', class: 'btn small' }, copy.prepare.add)),
+        status),
+      site && h('div', { class: 'prep-block' },
+        h('h3', {}, copy.prepare.ask),
+        h('p', {}, copy.prepare.askText, ' ',
+          h('a', { href: site, target: '_blank', rel: 'noopener noreferrer' }, copy.prepare.site, h('span', { 'aria-hidden': 'true' }, ' ↗')))),
+      extra && h('p', { class: 'cal-note' }, copy.prepare.sampleNote)),
   );
 }

@@ -4,6 +4,15 @@
 import { status as words } from './copy-status.js';
 import { schoolClock, clock12 } from './prepare.js';
 
+// Only the fictional replay uses the plan date with the current school-local
+// time. Real profiles keep the real date. A preview override must match the replay.
+export function replayClock(day, now, override) {
+  const fallback = schoolClock(now).time;
+  const time = typeof override === 'string' && override.startsWith(day + 'T')
+    && clock12(override.slice(11)) ? override.slice(11) : fallback;
+  return new Date(day + 'T' + time + ':00+05:30');
+}
+
 const KINDS = {
   attendance: ['onTheWay', 'inSchool'], absent: ['absent'],
   bus: ['busDelayed'], dismissal: ['sentHomeEarly', 'schoolOver'],

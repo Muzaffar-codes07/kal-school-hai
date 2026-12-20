@@ -100,6 +100,21 @@ test('an expired heads-up goes on the day itself; a replay day keeps them as the
   assert.deepEqual(ids(replayNow), ['fog', 'cold', 'road']);
 });
 
+// Vedanshu's review of #93: an order issued at 09:00 isn't current at 07:40.
+test('before issue, hidden; at issue, shown; at expiry, hidden', () => {
+  const later = alert('o9', 'schoolsClosed', { issuer: 'districtAdmin', at: '09:00', until: '11:00', grades: 'all' });
+  const shown = now => describeAdvice([later], views, { day, grades, now }).items.map(i => [i.id, i.conflict]);
+  assert.deepEqual(shown(at('07:40')), [], 'not issued yet');
+  assert.deepEqual(shown(at('08:59')), []);
+  assert.deepEqual(shown(at('09:00')), [['o9', true]], 'at issue');
+  assert.deepEqual(shown(at('10:59')), [['o9', true]]);
+  assert.deepEqual(shown(at('11:00')), [], 'at expiry');
+  // Undated alerts stay off a future plan; one dated for it shows.
+  const tonight = new Date('2026-01-20T21:00:00+05:30');
+  assert.deepEqual(shown(tonight), []);
+  assert.deepEqual(describeAdvice([{ ...later, date: day }], views, { day, grades, now: tonight }).items.length, 1);
+});
+
 test('hiding lasts for the rest of that day only', () => {
   const stored = { date: day, ids: ['fog', 7, 'road'] };
   assert.deepEqual(hiddenToday(stored, at('09:00')), ['fog', 'road']);

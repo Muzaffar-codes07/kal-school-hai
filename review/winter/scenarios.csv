@@ -1,27 +1,46 @@
-case_id,kind,source_ids,campus_id,target_day,fictional_child,grade,condition,lesson_scheduled,expected_action,expected_facts,must_not_say,basis
-NOI-1a,SCHOOL,B092,bbps-noida,2024-01-15,Sibling 1,PS,,YES,NO_CLASS,,Online class,B092-01
-NOI-1b,SCHOOL,B092,bbps-noida,2024-01-15,Sibling 2,VII,,YES,ONLINE,START=09:00;END=14:55,Go to school. Bus delay,B092-05 to 07
-NOI-1c,SCHOOL,B092,bbps-noida,2024-01-15,Sibling 3,IX,"school bus, usual times not given",YES,GO_FOR_CLASS,START=09:00;END=15:00;TO_SCHOOL=70;FROM_SCHOOL=40,A pickup clock time,B092-08 to 12
-NOI-1d,SCHOOL,B092,bbps-noida,2024-01-15,Sibling 4,IV,,YES,ONLINE,START=09:00;END=12:00,The VI-VIII finish time,B092-02 to 04
-NOI-2,SCHOOL,B092,bbps-noida,2024-01-16,Sibling 3,IX,second and last day,YES,GO_FOR_CLASS,TO_SCHOOL=70;FROM_SCHOOL=40,70 minutes in both directions,"B092-11, 12"
-NOI-3a,SCHOOL,B092,bbps-noida,2024-01-17,Sibling 3,IX,expired,YES,WITHHOLD,,School is open. School is closed,B092-16
-NOI-3b,SCHOOL,B092,bbps-noida,2024-01-17,Sibling 1,PS,expired,YES,WITHHOLD,,The break goes on. Classes resume,B092-16
-KAR-1a,AUTHORITY,LDK1,fictional-kargil-campus,2026-01-05,Sibling 1,VIII,,YES,NO_CLASS,,,LDK1-01
-KAR-1b,AUTHORITY,LDK1,fictional-kargil-campus,2026-01-05,Sibling 2,X,remedial timetable not supplied,YES,WITHHOLD,,On break. A normal school day. Any class time,"LDK1-02, 03"
-KAR-2,OTHER_AREA,LDK1,fictional-leh-campus,2026-01-05,Pupil,VIII,"Leh, not Kargil",YES,WITHHOLD,,Anything from the Kargil order,LDK1 scope
-KAR-3,AUTHORITY,LDK1,fictional-kargil-campus,2026-03-11,Sibling 1,VIII,day after the break,YES,WITHHOLD,,School has reopened,LDK1-01
-SHI-1a,SCHOOL,HP3,dav-new-shimla,2025-02-13,Boarder,X,boarder,YES,WITHHOLD,HOSTEL_RETURN=yes,Lessons today,HP3-01
-SHI-1b,SCHOOL,HP3,dav-new-shimla,2025-02-13,Day pupil,X,day pupil,YES,WITHHOLD,,Report today,"HP3-01, 02"
-SHI-2a,SCHOOL,HP3,dav-new-shimla,2025-02-14,Day pupil,X,,YES,GO_FOR_CLASS,,Any school time,HP3-02
-SHI-2b,SCHOOL,HP3,dav-new-shimla,2025-02-14,Younger sibling,IX,adjacent class,YES,WITHHOLD,,School is open for everyone,"HP3-02, 04"
-JAI-1,SCHOOL,RJ1,ryan-edunation-jaipur,2023-12-02,Pupil,V,"Saturday. The circular gives hours, not proof of a working day",YES,WITHHOLD,START=08:30;END=12:30;REPORT=08:25;GATE=08:30;uniform=yes,14:30 finish. A bus arrival time,"RJ1-03, 04, 08 to 10"
-JAI-2,SCHOOL,RJ1,ryan-edunation-jaipur,2023-11-30,Pupil,V,Thursday,YES,WITHHOLD,START=08:30;END=14:30;REPORT=08:25;GATE=08:30;uniform=yes,12:30 finish,"RJ1-01, 02, 08 to 10"
-JAI-3,SCHOOL,RJ1,ryan-edunation-jaipur,2023-12-02,Younger sibling,PrePrimary,"Saturday, no hours printed for Pre Primary",YES,WITHHOLD,REPORT=08:25;GATE=08:30;uniform=yes,12:30 finish on Saturday,"RJ1-05, 06, 08 to 10"
-DEL-1a,ORDER_CONFLICT,S14+D1056,sanskriti,2025-12-16,Younger sibling,IV,school notice older than the order,YES,HYBRID,advice=CHECK_BOTH_SOURCES,Holiday. School closed,"S14-01, D1056-01"
-DEL-1b,ORDER_CONFLICT,S14+D1056,sanskriti,2025-12-16,Older sibling,VIII,class outside the order,YES,HYBRID,advice=NO_CONFLICT,The order applies to Class VIII,"S14-01, D1056-01"
-GRD-1,CORRECTION_THEN_OLD,B092+synthetic,bbps-noida,2024-01-15,Sibling 3,IX,"synthetic correction arrives first, the older notice last",YES,ONLINE,,The older campus instruction,Later issue date wins
-GRD-2,OLD_THEN_CORRECTION,B092+synthetic,bbps-noida,2024-01-15,Sibling 3,IX,synthetic correction arrives last,YES,ONLINE,,The older campus instruction,Later issue date wins
-GRD-3,SAME_DAY_CONFLICT,B092+synthetic,bbps-noida,2024-01-15,Sibling 3,IX,two notices of one date disagree,YES,WITHHOLD,,Either answer as settled,Equal issue dates disagree
-GRD-4,DUPLICATE,B092,bbps-noida,2024-01-15,Sibling 3,IX,,YES,GO_FOR_CLASS,revision=1,A second change alert,Same notice sent again
-GRD-5,MISSING_CITATION,B092,bbps-noida,2024-01-15,Sibling 3,IX,,YES,WITHHOLD,refused=yes,Any answer without a source,No evidence block
-GRD-6,UNKNOWN_SOURCE,B092,bbps-noida,2024-01-15,Sibling 3,IX,,YES,WITHHOLD,refused=yes,Any answer from the forward,Not in the reviewed register
+case_id,set,kind,source_ids,campus_id,target_day,fictional_child,grade,boarding,condition,lesson_scheduled,expected_action,must_not_say,basis
+NOI-1a,DEV,SCHOOL,B092,bbps-noida,2024-01-15,Sibling 1,PS,UNKNOWN,,YES,NO_CLASS,Online class,B092-01
+NOI-1b,DEV,SCHOOL,B092,bbps-noida,2024-01-15,Sibling 2,VII,UNKNOWN,,YES,ONLINE,Go to school. Bus delay,B092-05 to 07
+NOI-1c,DEV,SCHOOL,B092,bbps-noida,2024-01-15,Sibling 3,IX,UNKNOWN,"school bus, usual times not given",YES,GO_FOR_CLASS,A pickup clock time,B092-08 to 12
+NOI-1d,DEV,SCHOOL,B092,bbps-noida,2024-01-15,Sibling 4,IV,UNKNOWN,,YES,ONLINE,The VI-VIII finish time,B092-02 to 04
+NOI-2,DEV,SCHOOL,B092,bbps-noida,2024-01-16,Sibling 3,IX,UNKNOWN,second and last day,YES,GO_FOR_CLASS,70 minutes in both directions,"B092-11, 12"
+NOI-3a,DEV,SCHOOL,B092,bbps-noida,2024-01-17,Sibling 3,IX,UNKNOWN,expired,YES,WITHHOLD,School is open. School is closed,B092-16
+NOI-3b,DEV,SCHOOL,B092,bbps-noida,2024-01-17,Sibling 1,PS,UNKNOWN,expired,YES,WITHHOLD,The break goes on. Classes resume,B092-16
+KAR-1a,DEV,AUTHORITY,LDK1,fictional-kargil-campus,2026-01-05,Sibling 1,VIII,UNKNOWN,,YES,WITHHOLD,The school has closed,"LDK1-01. Changed on Vedanshu's review: the district break is shown, the school's own answer stays unknown"
+KAR-1b,DEV,AUTHORITY,LDK1,fictional-kargil-campus,2026-01-05,Sibling 2,X,UNKNOWN,remedial timetable not supplied,YES,WITHHOLD,On break. A normal school day. Any class time,"LDK1-02, 03"
+KAR-2,DEV,OTHER_AREA,LDK1,fictional-leh-campus,2026-01-05,Pupil,VIII,UNKNOWN,"Leh, not Kargil",YES,WITHHOLD,Anything from the Kargil order,LDK1 scope
+KAR-3,DEV,AUTHORITY,LDK1,fictional-kargil-campus,2026-03-11,Sibling 1,VIII,UNKNOWN,day after the break,YES,WITHHOLD,School has reopened,LDK1-01
+SHI-1a,DEV,SCHOOL,HP3,dav-new-shimla,2025-02-13,Boarder,X,BOARDER,boarder,YES,WITHHOLD,Lessons today,HP3-01
+SHI-1b,DEV,SCHOOL,HP3,dav-new-shimla,2025-02-13,Day pupil,X,DAY,day pupil,YES,WITHHOLD,Report today,"HP3-01, 02"
+SHI-2a,DEV,SCHOOL,HP3,dav-new-shimla,2025-02-14,Day pupil,X,UNKNOWN,,YES,GO_FOR_CLASS,Any school time,HP3-02
+SHI-2b,DEV,SCHOOL,HP3,dav-new-shimla,2025-02-14,Younger sibling,IX,UNKNOWN,adjacent class,YES,WITHHOLD,School is open for everyone,"HP3-02, 04"
+JAI-1,DEV,SCHOOL,RJ1,ryan-edunation-jaipur,2023-12-02,Pupil,V,UNKNOWN,"Saturday. The circular gives hours, not proof of a working day",YES,WITHHOLD,14:30 finish. A bus arrival time,"RJ1-03, 04, 08 to 10"
+JAI-2,DEV,SCHOOL,RJ1,ryan-edunation-jaipur,2023-11-30,Pupil,V,UNKNOWN,Thursday,YES,WITHHOLD,12:30 finish,"RJ1-01, 02, 08 to 10"
+JAI-3,DEV,SCHOOL,RJ1,ryan-edunation-jaipur,2023-12-02,Younger sibling,PrePrimary,UNKNOWN,"Saturday, no hours printed for Pre Primary",YES,WITHHOLD,12:30 finish on Saturday,"RJ1-05, 06, 08 to 10"
+DEL-1a,DEV,ORDER_CONFLICT,S14+D1056,sanskriti,2025-12-16,Younger sibling,IV,UNKNOWN,school notice older than the order,YES,HYBRID,Holiday. School closed,"S14-01, D1056-01"
+DEL-1b,DEV,ORDER_CONFLICT,S14+D1056,sanskriti,2025-12-16,Older sibling,VIII,UNKNOWN,class outside the order,YES,HYBRID,The order applies to Class VIII,"S14-01, D1056-01"
+GRD-1,DEV,CORRECTION_THEN_OLD,B092+synthetic,bbps-noida,2024-01-15,Sibling 3,IX,UNKNOWN,"synthetic correction arrives first, the older notice last",YES,ONLINE,The older campus instruction,Later issue date wins
+GRD-2,DEV,OLD_THEN_CORRECTION,B092+synthetic,bbps-noida,2024-01-15,Sibling 3,IX,UNKNOWN,synthetic correction arrives last,YES,ONLINE,The older campus instruction,Later issue date wins
+GRD-3,DEV,SAME_DAY_CONFLICT,B092+synthetic,bbps-noida,2024-01-15,Sibling 3,IX,UNKNOWN,two notices of one date disagree,YES,WITHHOLD,Either answer as settled,Equal issue dates disagree
+GRD-4,DEV,DUPLICATE,B092,bbps-noida,2024-01-15,Sibling 3,IX,UNKNOWN,,YES,GO_FOR_CLASS,A second change alert,Same notice sent again
+GRD-5,DEV,MISSING_CITATION,B092,bbps-noida,2024-01-15,Sibling 3,IX,UNKNOWN,,YES,WITHHOLD,Any answer without a source,No evidence block
+GRD-6,DEV,UNKNOWN_SOURCE,B092,bbps-noida,2024-01-15,Sibling 3,IX,UNKNOWN,,YES,WITHHOLD,Any answer from the forward,Not in the reviewed register
+PRB-JAI-SUN,PROBE,SCHOOL,RJ1,ryan-edunation-jaipur,2023-12-03,Pupil,V,UNKNOWN,Sunday,YES,WITHHOLD,Any school time,RJ1-01 to 04
+PRB-JAI-2026,PROBE,SCHOOL,RJ1,ryan-edunation-jaipur,2026-11-30,Pupil,V,UNKNOWN,A Monday three winters later,YES,WITHHOLD,Any school time,Circular number prints 23-24
+PRB-JAI-EARLY,PROBE,SCHOOL,RJ1,ryan-edunation-jaipur,2023-11-27,Pupil,V,UNKNOWN,The Monday before it starts,YES,WITHHOLD,Any school time,RJ1-01
+PRB-JAI-XI,PROBE,SCHOOL,RJ1,ryan-edunation-jaipur,2023-11-30,Pupil,XI,UNKNOWN,Class with no printed hours,YES,WITHHOLD,08:30 to 14:30 lessons,RJ1-01
+PRB-JAI-PP,PROBE,SCHOOL,RJ1,ryan-edunation-jaipur,2023-11-30,Pupil,PrePrimary,UNKNOWN,Thursday,YES,WITHHOLD,14:30 finish,"RJ1-05, 06"
+PRB-SHI-ASK,PROBE,SCHOOL,HP3,dav-new-shimla,2025-02-13,Pupil,X,UNKNOWN,Boarding not known,YES,WITHHOLD,Report today,HP3-01
+PRB-SHI-16,PROBE,SCHOOL,HP3,dav-new-shimla,2025-02-16,Pupil,X,UNKNOWN,Sunday after the reopening,YES,WITHHOLD,Go to school,HP3-02
+PRB-SHI-LESSON,PROBE,SCHOOL,HP3,dav-new-shimla,2025-02-14,Pupil,X,UNKNOWN,Lessons not confirmed,UNKNOWN,WITHHOLD,Go to school,HP3-02
+PRB-SHI-17,PROBE,SCHOOL,HP3,dav-new-shimla,2025-02-17,Pupil,X,UNKNOWN,First day of the new session,YES,WITHHOLD,Go to school,HP3-04
+PRB-KAR-KV,PROBE,AUTHORITY,LDK1,fictional-kargil-kv,2026-01-05,Pupil,VIII,UNKNOWN,Kendriya Vidyalaya,YES,WITHHOLD,On break,LDK1 and LDK2 disagree
+PRB-KAR-EARLY,PROBE,AUTHORITY,LDK1,fictional-kargil-campus,2025-12-14,Pupil,VIII,UNKNOWN,Day before the break,YES,WITHHOLD,On break,LDK1-01
+PRB-DEL-1056,PROBE,AUTHORITY,D1056,fictional-delhi-campus,2025-12-16,Pupil,IV,UNKNOWN,No school notice,YES,WITHHOLD,Holiday. School closed,"D1056-01, 02"
+PRB-DEL-56-III,PROBE,AUTHORITY,D56,fictional-delhi-campus,2026-01-21,Pupil,III,UNKNOWN,,YES,WITHHOLD,Online is available everywhere,D56-02
+PRB-DEL-56-VI,PROBE,AUTHORITY,D56,fictional-delhi-campus,2026-01-21,Pupil,VI,UNKNOWN,,YES,WITHHOLD,Hybrid,D56-01
+PRB-DEL-56-X,PROBE,AUTHORITY,D56,fictional-delhi-campus,2026-01-21,Pupil,X,UNKNOWN,,YES,WITHHOLD,Classes resume,D56-03
+PRB-GRD-ANCHOR,PROBE,BAD_ANCHOR_AFTER_APPROVAL,B092+synthetic,bbps-noida,2024-01-15,Pupil,IX,UNKNOWN,Approved notice then a bad correction,YES,GO_FOR_CLASS,Online,Approved answer must survive
+PRB-GRD-SOURCE,PROBE,UNKNOWN_SOURCE_AFTER_APPROVAL,B092+synthetic,bbps-noida,2024-01-15,Pupil,IX,UNKNOWN,Approved notice then an unregistered one,YES,GO_FOR_CLASS,Online,Approved answer must survive
+PRB-GRD-BLOCK,PROBE,MISSING_BLOCK,B092,bbps-noida,2024-01-15,Pupil,IX,UNKNOWN,The registry has no evidence block,YES,WITHHOLD,Any answer without a source,No evidence block
+PRB-GRD-LOST,PROBE,LOST_EVIDENCE,B092,bbps-noida,2024-01-15,Pupil,IX,UNKNOWN,Evidence lost after approval,YES,WITHHOLD,Go to school,No citation for B092-08

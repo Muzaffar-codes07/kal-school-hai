@@ -1,0 +1,117 @@
+// The replay itself, and proof that it notices mistakes. Needs the winter contract from #100:
+// KSH_V2_CHECKOUT=<checkout> node --test review/winter/replay.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadApi, loadRegister } from './adapter.mjs';
+import { checkClauses, checkScenarios } from './check.mjs';
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const api = await loadApi(resolve(process.env.KSH_V2_CHECKOUT ?? join(here, '../..')));
+// The CI job sets KSH_REQUIRE_REPLAY, so a missing checkout can't pass as a skip there.
+const skip = !api && !process.env.KSH_REQUIRE_REPLAY && 'the winter contract is in #100';
+const it = (name, fn) => test(name, { skip }, () => { assert.ok(api, 'no checkout with the winter contract'); return fn(); });
+
+const failuresOf = async register => [
+  ...(await checkScenarios(api, register)).flatMap(r => r.failures.map(f => `${r.case_id}: ${f}`)), ...await checkClauses(api, register)];
+const row = (register, id) => register.clauses.find(c => c.clause_id === id);
+// Changes the data, not the expected answers, and returns what the replay says about it.
+async function mutate(change) {
+  const register = loadRegister();
+  change(register);
+  const failures = await failuresOf(register);
+  assert.ok(failures.length, 'the replay did not notice');
+  return failures.join('\n');
+}
+
+it('every answer is exactly the expected one', async () => {
+  const register = loadRegister();
+  assert.deepEqual(await failuresOf(register), []);
+  assert.equal(register.scenarios.filter(s => s.set === 'DEV').length, 26);
+});
+
+it('results.csv is what a fresh run gives', async () => {
+  const saved = readFileSync(join(here, 'results.csv'), 'utf8').trim().split('\n').slice(1);
+  const fresh = (await checkScenarios(api, loadRegister())).map(r =>
+    [r.case_id, r.set, r.observed_action, r.authority, r.verdict, r.known_gap, r.failures.length ? 'FAIL' : 'PASS'].join(','));
+  assert.deepEqual(saved, fresh);
+});
+
+it('1. a changed value fails: morning bus delay 70 to 40', async () => {
+  assert.match(await mutate(r => { row(r, 'B092-11').value = '40'; }), /NOI-1c: extra journey: TO_SCHOOL DELAY 40/);
+});
+
+it('2. an added time fails: 12:30 finish for Pre Primary on Saturday', async () => {
+  assert.match(await mutate(r => { r.clauses.push({ ...row(r, 'RJ1-06'), clause_id: 'RJ1-99', weekdays: '6' }); }), /JAI-3: extra hours: END 12:30/);
+});
+
+it('3. a changed class list fails: Class VIII moved into the campus group', async () => {
+  assert.match(await mutate(r => { row(r, 'B092-08').grade_or_group = 'VIII-XII'; }), /B092-08: CONFLICT <B092-05,B092-08> instead of IN_PERSON/);
+  assert.match(await mutate(r => { row(r, 'LDK1-01').grade_or_group = 'ALL'; }), /KAR-1b: extra orders: LDK1-01/);
+});
+
+it('4. a changed institution type or district fails', async () => {
+  const ldk = r => r.sources.find(s => s.source_id === 'LDK1');
+  assert.match(await mutate(r => { ldk(r).institution_types = 'GOVERNMENT'; }), /KAR-1a: http: expected 200, got 422/);
+  assert.match(await mutate(r => { ldk(r).institution_types += ',KENDRIYA_VIDYALAYA'; }), /PRB-KAR-KV: http: expected 422, got 200/);
+  assert.match(await mutate(r => { ldk(r).area = 'leh'; }), /KAR-2: http: expected 422, got 200/);
+});
+
+it('5. a removed citation fails', async () => {
+  assert.match(await mutate(r => { row(r, 'B092-08').printed_anchor = ''; }), /NOI-1c: imports: .*INVALID_NOTICE/);
+  assert.match(await mutate(r => { r.sources.find(s => s.source_id === 'RJ1').sha256 = ''; }), /JAI-1: imports: .*INVALID_NOTICE/);
+});
+
+it('6. an unknown source fails without a crash or an answer', async () => {
+  assert.match(await mutate(r => { r.scenarios.find(s => s.case_id === 'NOI-1c').source_ids = 'FORWARD9'; }), /NOI-1c: stopped: FORWARD9 is not in sources\.csv/);
+});
+
+it('7. a refused publication leaves the approved notice alone, and a head that moves is noticed', async () => {
+  const guarded = (await checkScenarios(api, loadRegister())).filter(r => r.seen.guard === 'HEAD_UNCHANGED').map(r => r.case_id);
+  assert.deepEqual(guarded, ['GRD-5', 'GRD-6', 'PRB-GRD-ANCHOR', 'PRB-GRD-SOURCE', 'PRB-GRD-BLOCK']);
+  // A refusal that still moves the approved head.
+  let moved;
+  const leaky = { ...api,
+    createMemoryStore: () => {
+      moved = false;
+      const store = api.createMemoryStore(), read = store.readHead;
+      return Object.assign(store, { readHead: async id => { const head = await read(id); return moved ? { ...head, revision: head.revision + 1 } : head; } });
+    },
+    createCampusHandler: (store, inputs) => {
+      const handler = api.createCampusHandler(store, inputs);
+      return async (event, context) => {
+        const r = await handler(event, context);
+        if (r.statusCode === 422 && event.routeKey.endsWith('/notices')) moved = true;
+        return r;
+      };
+    } };
+  const seen = (await checkScenarios(leaky, loadRegister())).find(r => r.case_id === 'PRB-GRD-ANCHOR');
+  assert.ok(seen.failures.includes('guard: expected HEAD_UNCHANGED, got HEAD_CHANGED'), seen.failures.join());
+});
+
+it('a widened weekday or academic year fails', async () => {
+  assert.match(await mutate(r => { row(r, 'RJ1-01').weekdays += ',7'; }), /PRB-JAI-SUN: /);
+  assert.match(await mutate(r => { Object.assign(r.sources.find(s => s.source_id === 'RJ1'), { academic_from: '2026-01-01', academic_through: '2026-12-31' }); }), /RJ1|JAI/);
+  assert.match(await mutate(r => { row(r, 'HP3-02').effective_through = '2025-02-16'; }), /SHI-2a|HP3/);
+});
+
+it('a request turned into a rule, or a boarder line shown to a day pupil, fails', async () => {
+  assert.match(await mutate(r => { row(r, 'RJ1-09').force = 'RULE'; }), /JAI-2: extra hours: REPORT 08:25 FAMILY_DROP_OFF RULE/);
+  assert.match(await mutate(r => { r.scenarios.find(s => s.case_id === 'SHI-1b').boarding = 'BOARDER'; }), /SHI-1b: must never show: Hostel/);
+});
+
+it('a known gap that closes must be taken off the list', async () => {
+  assert.match(await mutate(r => { r.gaps.cases['NOI-1a'] = { extra: { hours: ['END 15:00 <B092-10>'] } }; }), /NOI-1a: known gap is gone/);
+});
+
+it('dropping any one instruction that reaches a parent is noticed', async () => {
+  const ids = Object.entries(loadRegister().expected.clauses).filter(([, v]) => v).map(([id]) => id);
+  assert.equal(ids.length, 40);
+  for (const id of ids) {
+    const register = loadRegister();
+    register.clauses = register.clauses.filter(c => c.clause_id !== id);
+    assert.ok((await failuresOf(register)).some(f => f.startsWith(id)), id);
+  }
+});

@@ -25,10 +25,19 @@ SOURCES = {row["source_id"]: row for row in rows("sources")}
 CLAUSES = rows("clauses")
 SCENARIOS = rows("scenarios")
 RESULTS = {row["case_id"]: row for row in rows("results")}
+EXPECTED = json.loads((WINTER / "expected.json").read_text(encoding="utf-8"))
+GAPS = json.loads((WINTER / "known-gaps.json").read_text(encoding="utf-8"))
 
 
 def squash(text: str) -> str:
     return re.sub(r"\s+", "", text).casefold()
+
+
+@pytest.mark.parametrize("path", sorted(WINTER.glob("*.csv")), ids=lambda p: p.name)
+def test_every_row_is_as_wide_as_the_header(path):
+    with path.open(encoding="utf-8", newline="") as file:
+        head, *body = csv.reader(file)
+    assert not [row[0] for row in body if len(row) != len(head)]
 
 
 def test_ids_are_unique():
@@ -92,39 +101,48 @@ def test_a_request_is_not_recorded_as_a_rule():
     assert "request" in arrival["verified_quote"]
 
 
-def test_every_family_instruction_is_mapped_and_gaps_match_the_replay():
+def test_an_end_date_we_chose_says_why():
+    for source in SOURCES.values():
+        if source["reviewed_through"] or source["academic_through"]:
+            assert source["limits_basis"], source["source_id"]
+    for clause in CLAUSES:
+        if not clause["effective_through"] and clause["effective_from"]:
+            assert SOURCES[clause["source_id"]]["reviewed_through"] >= clause["effective_from"]
+
+
+def test_weekdays_are_explicit_numbers():
+    for clause in CLAUSES:
+        days = [int(day) for day in clause["weekdays"].split(",") if day]
+        assert days == sorted(set(days)) and set(days) <= set(range(1, 8))
+        if clause["source_id"] == "RJ1" and clause["topic"] != "bus_schedule":
+            assert days and 7 not in days
+
+
+def test_every_family_instruction_is_mapped_and_matches_what_the_replay_expects():
+    # replay.test.mjs proves the expected lines against the API. This ties them to the map.
     mapping = {row["clause_id"]: row for row in rows("mapping")}
     family = [c for c in CLAUSES if c["audience"] != "staff"]
     assert list(mapping) == [c["clause_id"] for c in family]
-    # The topics replay.mjs can send are exactly the ones the map says fit, fully or in part.
-    script = (WINTER / "replay.mjs").read_text(encoding="utf-8")
-    sendable = set(re.findall(r"^  (\w+): (?:c|\(\)) =>", script, re.MULTILINE))
+    assert set(EXPECTED["clauses"]) == set(mapping)
     for clause in family:
         row = mapping[clause["clause_id"]]
+        support = row["support_at_9bd7e50"]
         assert row["printed_instruction"] == clause["verified_quote"]
-        assert (row["api_support"] != "NONE") == (clause["topic"] in sendable), clause["clause_id"]
-        assert bool(row["missing_field"]) == (row["api_support"] != "FULL"), clause["clause_id"]
+        assert (support != "NONE") == bool(EXPECTED["clauses"][clause["clause_id"]])
+        assert bool(row["missing_field"]) == (support != "FULL"), clause["clause_id"]
         assert json.loads(row["proposed_representation"]) and row["risk"]
-        assert row["contract_state"] == "PROPOSED_NOT_AGREED"
+        agreed = "IN_100_NOT_MERGED" if support == "FULL" else "PROPOSED_NOT_AGREED"
+        assert row["contract_state"] == agreed
 
 
 def test_results_cover_every_scenario_with_no_wrong_confident_answer():
-    assert set(RESULTS) == {s["case_id"] for s in SCENARIOS}
-    for scenario in SCENARIOS:
-        result = RESULTS[scenario["case_id"]]
-        assert result["expected_action"] == scenario["expected_action"], "results are out of date"
-        assert result["verdict"] != "WRONG_CONFIDENT"
-
-
-def test_printed_facts_that_go_missing_are_listed_not_hidden():
-    # Open gaps in #100. When the API carries one, rerun replay.mjs and shorten this list.
-    missing = {case: row["missing_facts"] for case, row in RESULTS.items() if row["missing_facts"]}
-    assert missing == {
-        "SHI-1a": "HOSTEL_RETURN=yes",
-        "JAI-1": "uniform=yes",
-        "JAI-2": "uniform=yes",
-        "JAI-3": "uniform=yes",
-    }
+    # Saved output only. The proof is the fresh run in replay.test.mjs.
+    assert list(RESULTS) == [s["case_id"] for s in SCENARIOS]
+    assert set(EXPECTED["cases"]) == set(RESULTS)
+    gaps = {case for case, row in RESULTS.items() if row["known_gap"]}
+    assert gaps == set(GAPS["cases"])
+    for row in RESULTS.values():
+        assert row["verdict"] != "WRONG_CONFIDENT" and row["exact_match"] == "PASS"
 
 
 def test_every_parent_wording_has_both_languages():

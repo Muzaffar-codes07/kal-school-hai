@@ -1,0 +1,26 @@
+# Runs the winter notices against the winter contract, afresh. The contract is still in #100, so a
+# reviewed commit of it is pinned here. Once #100 is merged, `npm test` runs the same checks and this can go.
+name: winter replay
+on:
+  pull_request:
+    paths: ['review/winter/**', '.github/workflows/winter-replay.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 9bd7e5021c035fba5e01dacd8da3d77e6109f9a3
+          path: contract
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: contract
+      - run: node --test review/winter/replay.test.mjs
+        env:
+          KSH_V2_CHECKOUT: contract
+          KSH_REQUIRE_REPLAY: '1'

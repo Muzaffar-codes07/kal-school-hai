@@ -1,0 +1,9 @@
+campus_id,fictional,area,institution_type,basis
+bbps-noida,no,gautam-buddha-nagar,PRIVATE,The district is printed. The type is our reading and no order uses it
+dav-new-shimla,no,shimla,PRIVATE,Type is our reading. No order uses it
+ryan-edunation-jaipur,no,jaipur,PRIVATE,Type is our reading. No order uses it
+sanskriti,no,delhi,PRIVATE,Type is our reading. The Delhi orders cover government aided and private schools alike
+fictional-kargil-campus,yes,kargil,PRIVATE,Made up so that the release covers it
+fictional-kargil-kv,yes,kargil,KENDRIYA_VIDYALAYA,Made up. Two calendars disagree for this school system so nothing may be answered
+fictional-leh-campus,yes,leh,PRIVATE,Made up. Same type as the Kargil campus but another district
+fictional-delhi-campus,yes,delhi,PRIVATE,Made up. It has no notice of its own

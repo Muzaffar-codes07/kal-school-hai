@@ -5,15 +5,17 @@ orders needed for #65. Test data only. Nothing here is published, and nothing he
 
 | File | What it holds |
 |---|---|
-| `sources.csv` | Seven originals: who issued them, where and when they were fetched, SHA-256, and what the handoff had wrong |
+| `sources.csv` | Seven originals: who issued them, where and when they were fetched, SHA-256, what the handoff had wrong, and the dates and area we accept them for |
 | `clauses.csv` | One instruction per row. Printed quote, our interpretation and what is unknown are separate columns |
-| `scenarios.csv` | Fictional children and the answer expected from the notice, written before the code was run. One was corrected later, see below |
-| `results.csv` | What the code answered. Written by `replay.mjs`, never by hand |
-| `mapping.csv` | Each of the 41 family instructions against the v2 API: the field it fits today, what is missing, a proposed shape and the risk |
+| `campuses.csv` | The schools in the scenarios. Four are made up |
+| `scenarios.csv` | Fictional children. `DEV` is the original set of 26. `PROBE` was added for Vedanshu's review |
+| `expected.json` | The whole answer expected for each scenario, and the one line each instruction must produce, with its classes |
+| `known-gaps.json` | Differences we accept for now, each with an owner. One that no longer happens fails the replay |
+| `results.csv` | What the code answered. Written by `replay.mjs`, never by hand. It proves nothing by itself |
+| `mapping.csv` | Each of the 42 family instructions against the v2 API: what it fits, what is missing, a proposed shape and the risk |
 | `wording.csv` | What to say to a parent, in English and Hindi, and what never to say |
 
-These columns are for review. They are not an API contract; A decides that. Every shape in `mapping.csv` is
-`PROPOSED_NOT_AGREED`.
+These columns are for review. They are not an API contract; A decides that.
 
 **Who checked what.** Claude Code read each original and filled in the rows. `CHECKED_AGAINST_ORIGINAL` means
 that and nothing more. Shivam has not confirmed them yet, `second_reviewer` is `PENDING` for Vedanshu, and the
@@ -21,11 +23,15 @@ Hindi still needs a native speaker.
 
 ## Run it
 
-The campus API is in #100, so until that merges, pass a checkout that has it. It runs in memory: no AWS, no network.
+The winter contract is in #100, so until that merges, pass a checkout that has it. It runs in memory: no AWS, no network.
 
 ```sh
-node review/winter/replay.mjs <checkout of a/evidence-plans> --write
+node review/winter/replay.mjs <checkout of a/evidence-plans>
+KSH_V2_CHECKOUT=<checkout of a/evidence-plans> node --test review/winter/replay.test.mjs
 ```
+
+The second command also breaks the data on purpose, for example a 40-minute bus delay instead of 70, and checks
+that the replay fails. CI runs it against a pinned commit of #100.
 
 To check the quotes against the originals, which are not in git, put them in one folder as `<source_id>.pdf`:
 
@@ -33,25 +39,35 @@ To check the quotes against the originals, which are not in git, put them in one
 cd src/ingest && KSH_WINTER_ORIGINALS=<folder> uv run pytest tests/test_winter_handoff.py
 ```
 
-## Result on `c06fc720` (#100), 20 December 2026
+## Result on `9bd7e50` (#100), 20 December 2026
 
-26 cases: 11 correct actions, 14 correctly withheld, 1 unsupported, **0 wrong confident answers**. In 4 of
-them a printed fact is missing: SHI-1a, JAI-1, JAI-2 and JAI-3. This is a development set, not a blind test.
+| | Cases | Right action | Right to withhold | Wrong confident | Whole answer as expected |
+|---|---|---|---|---|---|
+| `DEV` | 26 | 11 | 15 | 0 | 26, two of them with a known gap |
+| `PROBE` | 19 | 2 | 17 | 0 | 19 |
 
-The first run counted 3. JAI-3 was wrong in our own list: the uniform line names no class, so it covers Pre
-Primary too, and the expected answer had left it out. No other expectation changed after the first run.
+"Whole answer" means every time, direction, class, order, date and citation, and what the phone shows. Nothing may
+be extra. These are development cases written by the same person who read the notices, **not a blind test**.
 
-The 4 are only what a case can show. Of the 41 clauses meant for families, **13 have no field in the v2 API at
-all**, for example the remedial classes, the private drop-off times and "to be announced later". Another 18
-fit only in part: no end date, weekdays, "requested" or order type. 10 fit fully. See `mapping.csv`.
+The four facts that went missing on `c06fc72` are back: the New Shimla hostel return and the winter uniform in three
+Jaipur cases. 40 of the 42 family instructions now reach a parent. 11 fit fully and 29 in part.
 
-| Gap | Case | What happens |
+**Known gaps**
+
+| Gap | Where | Effect |
 |---|---|---|
-| A district break can't reach a parent on its own | KAR-1a | With no school notice, the plan says the day isn't covered and the order isn't shown |
-| No field for boarders | SHI-1a | The hostel return on 13 February can't be stored, so nothing is said |
-| A uniform rule needs a campus answer | JAI-1, JAI-2, JAI-3 | The circular gives hours but no proof of a working day. The answer is withheld, and the uniform goes with it |
-| `REPORT` has no "request" | RJ1-09 | 08:25 is a request. The API stores it like a rule |
-| An order can only say closed or open | DEL-1a | D1056 stops in-person classes and requires online ones. `CAMPUS_CLOSED` is the nearest value, and it says too much |
+| Old campus hours stay after a correction moves the class online | GRD-1, GRD-2 | The parent could still see "drop off at 09:00", marked as a rule |
+| No open end date | RJ1, S14, D1056, D56 | We send a reviewed limit, and an order shows it as if it were printed |
+| "To be announced" lasts one day | B092-16 | From 18 January the answer is "day not covered" |
+| A press release can't be told from a signed order | LDK1 | The parent sees a district order |
+| Bus change with no time | RJ1-07 | Not sent. The parent isn't told that bus times moved |
+| "The break does not apply to X and XII" | LDK1-02 | Not said by itself. X and XII are left out of the break and told to check the remedial timetable |
+
+**One expected answer changed on review.** KAR-1a was `NO_CLASS`. It is now `CHECK_SCHOOL` with the district's
+`NO_CLASS` shown beside it, because the school itself has said nothing.
+
+**Dates we chose, not printed.** They are in `sources.csv` with the reason. The one to check is Jaipur: the circular
+number says 23-24, and we end that session on 31 March 2024.
 
 ## Still open
 

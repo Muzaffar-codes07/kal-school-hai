@@ -52,7 +52,7 @@ test('every road advisory shows its source and time, and the window it applies t
 
 test('no advisory without an issuer, a time or an expiry', () => {
   for (const change of [{ issuer: 'someone' }, { issuer: undefined }, { issuedAt: undefined }, { issuedAt: '7:30' },
-    { expiresAt: undefined }, { verifiedAt: undefined }, { headline: ' ' }, { expiresAt: road.issuedAt }, { kind: 'NEWS' }, { direction: 'BOTH' }]) {
+    { expiresAt: undefined }, { fetchedAt: undefined }, { fetchedAt: road.expiresAt }, { verifiedAt: undefined }, { headline: ' ' }, { expiresAt: road.issuedAt }, { kind: 'NEWS' }, { direction: 'BOTH' }]) {
     const t = travel(child({}, { items: [{ ...road, ...change }] }), { way: 'drop' });
     assert.equal(t.legs.length, 0, JSON.stringify(change));
   }
@@ -65,8 +65,8 @@ test('old data is never shown as current: past its refresh time it asks for a fr
   assert.ok(at('2027-01-07T14:01:00Z').recheck); // fetched but not yet verified
   assert.equal(at('2027-01-08T04:00:00Z'), undefined);
   assert.equal(at('2027-01-07T13:59:00Z'), undefined); // not issued yet
-  // A day already past (the replay) keeps its advisory as it stood.
-  assert.ok(at('2027-01-20T10:00:00Z').headline);
+  // A later day cannot bring an expired advisory back.
+  assert.equal(at('2027-01-20T10:00:00Z'), undefined);
 });
 
 test('a source that couldn\'t be read is named, and never read as clear roads', () => {

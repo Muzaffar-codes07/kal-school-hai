@@ -57,12 +57,13 @@ export function describeFinal(views, advice, { stale = false, planAdvice = {} } 
     // Only an order whose class scope covers this child (#96 review).
     const conflict = ATTENDS.has(view.tone) ? advice.items.find(a => a.conflict && a.refs?.includes(view.ref)) : null;
     if (conflict) return [view.ref, { tone: 'conflict', sample, line: fill(t.conflict, { title: conflict.title, source: conflict.source, stamp: view.stamp }) }];
-    if (ATTENDS.has(view.tone) && planAdvice[view.ref]?.status === 'CHECK_BOTH_SOURCES') return [view.ref, { tone: 'conflict', sample: false, line: fill(t.planConflict, { stamp: view.stamp }) }];
+    if (planAdvice[view.ref]?.status === 'CHECK_BOTH_SOURCES') return [view.ref, { tone: 'conflict', sample: false, line: fill(t.planConflict, { stamp: view.stamp }) }];
     // A failed or old feed is named, for this child; it never reads as all clear.
     const failed = advice.failedFor?.[view.ref] ?? advice.failed;
     if (failed.length) return [view.ref, { tone: 'unchecked', sample, line: fill(t.unchecked, { names: failed.join(copy.advice.and) }) }];
     const n = [...advice.items, ...advice.more].filter(i => !i.for || i.for.includes(view.ref)).length;
-    const [one, many, calm] = sample ? [t.headsUp, t.headsUps, t.calm] : [t.headsUpPlan, t.headsUpsPlan, t.calmPlan];
+    if (!sample && !n) return [view.ref, { tone: 'unchecked', sample, line: t.coverageUnknown }];
+    const [one, many, calm] = sample ? [t.headsUp, t.headsUps, t.calm] : [t.headsUpPlan, t.headsUpsPlan];
     return [view.ref, n ? { tone: 'headsUp', sample, line: fill(n === 1 ? one : many, { n }) } : { tone: 'calm', sample, line: calm }];
   }));
 }

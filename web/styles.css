@@ -213,9 +213,11 @@ main { max-width: var(--page, 46rem); margin: 0 auto; padding: 1.1rem 1rem 0; di
 .week-notices summary { cursor: pointer; padding-block: .65rem; font-weight: 600; }
 .week-notices h3 { margin-block: .6rem; }
 .week-notices .events { margin-bottom: .8rem; }
-.strip .marks { display: flex; gap: 3px; min-height: 8px; }
-.strip .marks i { width: 8px; height: 8px; border-radius: 50%; background: var(--hue-2); }
-.strip .marks i.hue-ink { background: var(--ink); }
+.strip.with-status { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .4rem; }
+.strip.with-status button { padding: .5rem; background: var(--inner); }
+.strip.with-status [aria-pressed="true"] { outline: 2px solid var(--ink); }
+.certainty { display: grid; gap: .35rem; font-size: .8rem; line-height: 1.35; overflow-wrap: anywhere; }
+
 .agenda { position: relative; display: grid; gap: 0.9rem; padding-left: 1.3rem; }
 .agenda::before { content: ''; position: absolute; left: 0.4rem; top: 0.7rem; bottom: 0.7rem; border-left: 2px dashed var(--green); }
 .agenda-day { position: relative; display: grid; gap: 0.45rem; }
@@ -802,12 +804,7 @@ main, #content { grid-template-columns: minmax(0, 1fr); }
   }
   body[data-page='family'] .stream-stack .fold > summary { position: sticky; top: 0; }
 }
-/* Calendar certainty: later dates fade step by step; nothing gets a number it doesn't have. */
-.strip li.is-ahead-1 button { opacity: .82; }
-.strip li.is-ahead-2 button { opacity: .64; }
-.strip li.is-ahead-3 button { opacity: .5; }
-.strip li[class*='is-ahead'] button[aria-pressed='true'] { opacity: 1; }
-.agenda-day.is-ahead-1 .event, .agenda-day.is-ahead-2 .event, .agenda-day.is-ahead-3 .event { background: transparent; border: 1px dashed var(--line); }
+/* Certainty is shown in words, independent of distance. */
 .event-basis.is-open { color: var(--ink-2); }
 /* Standalone preview only (web/preview/build.mjs): a fixed demo time beside the bell. */
 .demo-switch { order: 4; margin-left: auto; }

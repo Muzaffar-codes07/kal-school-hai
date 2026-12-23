@@ -22,16 +22,16 @@ Baseline npm test stopped at listen EPERM. Direct node --test passed 32 of 34 fi
 
 ## Original widget restoration
 
-Restored the original widget renderer and styling from 240abcd. The historical replay preserves its original rows, reasons, optional reports, preparation list and next-weekday display. The pill now follows the day phase and available reports. The daily notebook uses those same original rows with parent entries. The child page now puts Route & transport below the decision. School notices and reasons, travel controls and the Before school checklist expand separately. The family home has its own presentation as described below.
+Restored the original widget renderer and styling from 240abcd. The historical replay preserves its original rows, reasons, optional reports, preparation list and dated next-day check. The pill now follows the day phase and available reports. The daily notebook uses those same original rows with parent entries. The child page now puts Route & transport below the decision. School notices and reasons, travel controls and the Before school checklist expand separately. The family home has its own presentation as described below.
 
 ## Selectable calendar and widget status
 
 The standalone preview is `Kal-School-Preview.html`, one folder above the repository (build it with `node web/preview/build.mjs`). Refresh an open tab. The replay follows the current IST clock on the historical plan day. Preview time selects a fixed demonstration time. A timetable never establishes attendance or dismissal.
 
-Each date is a button. The detail section follows the selected date independently of the family widget. Switching weeks does not change the active school day. The calendar retains the weekly list under This week’s notices. The standalone preview uses the existing resolver on the S18 and S20 replay fixtures. The hosted UI requests the selected date with lesson membership unknown, checks school, date, family and revision, and preserves dated exam facts. The fixed mock can fall back to the winning citation and its matching replay date range.
+Each date is a button. The detail section follows the selected date independently of the family widget. Switching weeks does not change the active school day. The calendar retains the weekly list under This week’s notices. The standalone preview uses the existing resolver on the S18 and S20 replay fixtures. The hosted UI requests the selected date with lesson membership unknown, checks school, date, family and revision, and preserves dated exam facts. A failed lookup leaves the day unknown. A moved test keeps its own date and evidence.
 
 - January 19 and 20 show the older hybrid notice in the standalone replay. January 22 shows the new grade-specific lesson modes and the moved test. Verify the timetable separately.
-- Without date-specific coverage, a weekday up to two calendar days after the plan can show the last supported lesson mode as an unconfirmed possibility. This is a short extrapolation, with no live news, traffic, weather or probability model. Weekends and more distant dates stay unresolved without evidence.
+- Without date-specific coverage, the school day remains unknown. After dismissal the detailed widget and child page check the next date for that child, skipping only cited holidays for up to a week. They never copy today’s packing list or private reminders.
 - In the daily notebook, a local estimate requires opening records for the previous two matching weekdays, no contrary records in the four-week lookback, and a date within seven days. Explicit entries take precedence.
 - calendar.js, outlook.js, household.js, status.js and app.js connect date selection and status to the original UI. outlook.test.mjs and status.test.mjs cover scope, date validation, overrides and estimates. DOM checks exercised the seven dates, navigation, child filtering, time transitions, retry, privacy and late responses.
 
@@ -99,7 +99,7 @@ Each date is a button. The detail section follows the selected date independentl
 | The same area heads-up would repeat on every card | Under the cards, one strip shows what holds for everyone going in, plus the sources checked. A card shows only that child's own context |
 | Heads-ups lived apart from Changes & reminders | The family stream now holds alerts, then changes, then trip heads-ups (who, what to do, source, Sample), then to-dos, then news. The separate fold is gone. The bell still carries only changes and alerts |
 | The widget repeated the dashboard (lists, change boxes, phase lines) | Each child gets a status, one line (the latest named report, or the next school day in the evening) and at most one note: a disruption before the trip, otherwise the notice's change |
-| Later calendar dates looked as certain as the plan day | Dates after the next day fade step by step, and their events are outlined, not filled. No numbers are added |
+| Later calendar dates looked as certain as the plan day | Per-child certainty labels follow the evidence on the selected date. No fading by distance |
 | Wide screens left a gap between the rail and the content | At 80rem and up the page fills the stage. At 100rem and up the rail and page are centred together, and the family page is plan, stream and calendar side by side |
 
 Honesty rules held: only the school notice sets the answer. Air quality and the school calendar show as not connected. A failed or old feed says it couldn't check, never "all clear". Arrival comes only from a named report, and a bus delay reported before arrival stops asking anything of the parent. Outside the replay, every non-school source shows as not connected.

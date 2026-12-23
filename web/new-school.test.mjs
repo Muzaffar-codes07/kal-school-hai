@@ -6,6 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { plan } from '../src/domain/plan.mjs';
 import { describeChild } from './view.js';
+import { schoolAnswer } from './home.js';
+import { dayState } from './day.js';
 
 const schoolId = 'sample-valley'; // fictional
 const clause = (id, topic, value, grades, extra = {}) => ({
@@ -63,4 +65,22 @@ test('a new school: every first-screen answer matches the one written first, wit
   assert.deepEqual(wrong, []);
   assert.equal(wrongConfident, 0);
   assert.equal(unsupported, 1); // only the uncovered day
+});
+
+test('online and holiday answers are explicit, without sample attendance or travel', () => {
+  const day = '2027-01-06';
+  for (const [action, reason, value, answer] of [
+    ['ONLINE', 'REMOTE_LESSONS', 'ONLINE', 'Online'],
+    ['NO_CLASS', 'SCHOOL_HOLIDAY', 'HOLIDAY', 'No class'],
+  ]) {
+    const pupil = { ref: 'A', name: 'Asha', grade: 7, lessonScheduled: 'YES', exam: noTest };
+    const child = plan(snapshot, { schoolId, day, children: [pupil] }).children[0];
+    const view = describeChild({ ...child, action, reason, lessons: { ...child.lessons, value } }, pupil);
+    const state = dayState({ view, day, now: new Date(day + 'T06:00Z'), times: { start: '08:00', end: '14:00' },
+      events: [{ ref: 'A', kind: 'present', at: day + 'T05:00Z', source: 'Sample' }] });
+    assert.equal(schoolAnswer(view, state), answer);
+    assert.equal(state.phase, null);
+    assert.deepEqual(state.history, []);
+    assert.equal(schoolAnswer(view, { conflict: true }), 'Check with school');
+  }
 });

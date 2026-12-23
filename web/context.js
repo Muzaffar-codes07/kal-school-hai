@@ -42,7 +42,7 @@ export function describeContext({ view, state = null, advice = null, final = nul
   // Only what applies to this child: the plan's own advice names its children (for), samples don't.
   const items = advice ? [...advice.items, ...advice.more].filter(i => !i.for || i.for.includes(view.ref)) : [];
   const failed = new Set(advice?.failedFor?.[view.ref] ?? advice?.failed ?? []);
-  const checked = new Map((advice?.checkedFor?.[view.ref] ?? advice?.checked ?? []).map(c => [c.source, c.at]));
+  const checked = new Map((advice?.checked ?? []).map(c => [c.source, c.at]));
   const checkedBy = (key, source) => (checked.get(key) ? fill(t.checkedAt, { source, time: clock12(checked.get(key)) }) : source);
   const from = item => [item.source, item.until].filter(Boolean).join(' · ');
   const external = { sample: advice?.sample ?? demo };
@@ -50,7 +50,7 @@ export function describeContext({ view, state = null, advice = null, final = nul
   const held = final?.tone === 'conflict';
 
   // Government and district orders: an official order that disagrees with the school.
-  const orders = items.filter(i => i.issuer === 'districtAdmin' || i.reason === 'schoolsClosed');
+  const orders = items.filter(i => i.signal === 'AUTHORITY' || i.issuer === 'districtAdmin' || i.reason === 'schoolsClosed');
   const order = orders.find(i => i.conflict && i.refs.includes(view.ref)) ?? orders[0];
   if (order) {
     const differs = order.conflict && order.refs.includes(view.ref);
@@ -70,13 +70,14 @@ export function describeContext({ view, state = null, advice = null, final = nul
         source: found.map(from).join(' · '), short: acts ? t.topics[found[0].reason] ?? found[0].title : null,
       });
     } else if (failed.has(source)) add(area, 'outdated', t.failed, null, external);
+    else if (area === 'roads' && held) add(area, 'unavailable', t.travelHeld, null, external);
     else if (none) add(area, 'none', none, 'none', external);
     else add(area, 'unavailable', area === 'air' ? t.airMissing : null, null);
   };
-  // "Nothing found" only from a source that was read: the replay's sample feeds, or the plan's own.
-  topical('weather', i => WEATHER.has(i.reason), external.sample && t.weatherNone, 'weather service');
+  // Only the sample feeds currently supply proof of a successful empty check.
+  topical('weather', i => i.signal === 'WEATHER' || WEATHER.has(i.reason), external.sample && t.weatherNone, 'weather service');
   topical('air', i => i.reason === 'air', null, 'air quality board');
-  topical('roads', i => i.reason === 'roadClosed', (external.sample || checked.has('trafficPolice')) && t.roadsNone, 'traffic police');
+  topical('roads', i => i.reason === 'roadClosed', external.sample && t.roadsNone, 'traffic police');
 
   // School transport: the notice's own line, unless a later report says otherwise.
   const report = state?.latest?.transport;
